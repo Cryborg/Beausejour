@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hôtel Beauséjour</title>
+  <!-- Démo montrée sur lien direct : pas d'indexation par les moteurs de recherche. -->
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="fx" aria-hidden="true">
+    <canvas id="grain" width="192" height="108"></canvas>
+    <div class="scanlines"></div>
+    <div class="vignette"></div>
+    <div id="flash"></div>
+  </div>
+
+  <div id="fade"></div>
+
+  <div id="hud" hidden>
+    <div id="objective"></div>
+    <div id="crosshair"></div>
+    <div id="prompt"></div>
+    <div id="toast"></div>
+    <div id="subtitle"></div>
+    <div id="inventory"></div>
+    <aside id="help" hidden><h3>Commandes</h3></aside>
+    <div id="help-hint">H : commandes</div>
+    <div id="noise"><span>Bruit</span><div class="bar"><div id="noise-fill"></div></div></div>
+  </div>
+
+  <div id="camera-view" hidden>
+    <div class="cam-top"><span class="cam-rec">● REC</span><span id="cam-label"></span></div>
+    <div class="cam-status"><div id="cam-clock"></div><div id="cam-zoom"></div></div>
+    <ul class="cam-keys">
+      <li><b>Souris · flèches</b> orienter</li>
+      <li><b>Q / D</b> pivoter</li>
+      <li><b>Molette · Z / S</b> zoomer</li>
+      <li id="cam-switch"><b>Clic · Espace</b> caméra suivante</li>
+      <li><b>E</b> quitter</li>
+    </ul>
+  </div>
+
+  <div id="note" class="overlay" hidden>
+    <div class="paper">
+      <h2 id="note-title"></h2>
+      <p id="note-body"></p>
+      <small>E ou Espace pour fermer</small>
+    </div>
+  </div>
+
+  <div id="keypad" class="overlay" hidden>
+    <div class="keypad">
+      <div class="kp-label" id="keypad-label"></div>
+      <div id="keypad-display">____</div>
+      <small>Chiffres pour saisir · Retour arrière pour effacer · Entrée pour valider · E pour fermer</small>
+    </div>
+  </div>
+
+  <section id="screen-title" class="screen">
+    <h1>HÔTEL BEAUSÉJOUR</h1>
+    <p class="pitch">3 h 12. Le téléphone de ta chambre sonne. L'hôtel est plongé dans le noir, l'ascenseur
+      est en panne, et les autres clients ne sont plus vraiment des clients.
+      Ta voiture t'attend au parking, au sous-sol.</p>
+    <ul class="controls">
+      <li><b>ZQSD / WASD</b> se déplacer</li>
+      <li><b>Souris</b> regarder</li>
+      <li><b>Maj</b> courir (bruyant)</li>
+      <li><b>C</b> s'accroupir ou se relever (silencieux)</li>
+      <li><b>E</b> interagir</li>
+      <li><b>F</b> lampe torche</li>
+      <li><b>Clic droit / G</b> lancer un objet (diversion)</li>
+      <li><b>H</b> afficher ou cacher les commandes</li>
+      <li><b>Échap</b> pause</li>
+    </ul>
+    <p class="warn">Ils sont aveugles, mais ils entendent tout. Et un téléphone qui sonne, ça s'entend de loin.
+      Joue au casque.</p>
+    <button id="btn-start" type="button">Sortir de la chambre 304</button>
+  </section>
+
+  <section id="screen-pause" class="screen" hidden>
+    <h2>Pause</h2>
+    <p>Clique pour reprendre.</p>
+  </section>
+
+  <section id="screen-dead" class="screen" hidden>
+    <h2>Ils t'ont entendu.</h2>
+    <button id="btn-retry" type="button">Reprendre à ton arrivée sur l'étage</button>
+    <button id="btn-restart" class="secondary" type="button">Recommencer la partie</button>
+  </section>
+
+  <section id="screen-won" class="screen" hidden>
+    <h2>Tu as quitté l'hôtel Beauséjour.</h2>
+    <p id="won-stats"></p>
+    <p class="warn">M. Sorel te souhaite un bon retour. Il garde ta chambre.</p>
+    <button id="btn-replay" type="button">Rejouer</button>
+  </section>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

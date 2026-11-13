@@ -1,0 +1,391 @@
+// Personnages low poly (clients et personnel devenus monstres) et leur animation procédurale.
+import * as THREE from 'three';
+import { lambert, block, mergeMeshes } from './props.js';
+import * as T from './textures.js';
+
+/**
+ * Silhouettes. `arm` est la longueur du bras rapportée à la taille ; les monstres ont des
+ * bras qui pendent jusqu'aux genoux. `hunch` voûte le dos, `tilt` penche la tête sur le
+ * côté (rad), `limp` (0 à 1) raidit la jambe droite, qui traîne. `eyeless` : un monstre,
+ * aux yeux cousus, à la peau morte, aux longs doigts griffus. `outfit` : la tenue (voir
+ * OUTFITS), `accessory` : ce qu'il porte sur la tête, `staff` : un badge du personnel.
+ */
+export const LOOKS = {
+  groom: {
+    height: 2.1, skin: 0xa3ad9c, shirt: 0x7a1414, pants: 0x1a1a20, sleeves: 'long',
+    arm: 0.5, hunch: 0.32, spread: 0.15, tilt: 0.25, limp: 0.4, eyeless: true, accessory: 'pillbox', outfit: 'buttons', staff: true,
+  },
+  bather: {
+    height: 2.2, skin: 0xb0a89e, shirt: 0xd8d2c4, pants: 0xb0a89e, sleeves: 'long',
+    arm: 0.52, hunch: 0.36, spread: 0.16, tilt: -0.3, limp: 0.2, eyeless: true, outfit: 'robe',
+  },
+  chef: {
+    height: 2.25, skin: 0x9aa39a, shirt: 0xe4e0d6, pants: 0x2a2a2e, sleeves: 'long',
+    arm: 0.5, hunch: 0.22, spread: 0.13, tilt: 0.12, limp: 0.3, eyeless: true, accessory: 'toque', outfit: 'apron', staff: true,
+  },
+  maid: {
+    height: 2.05, skin: 0xb0a89e, shirt: 0x1d1d24, pants: 0x1d1d24, hair: 0x2a2320, sleeves: 'long',
+    arm: 0.48, hunch: 0.28, spread: 0.14, tilt: -0.32, limp: 0, eyeless: true, outfit: 'apron', staff: true,
+  },
+  valet: {
+    height: 2.3, skin: 0x9aa39a, shirt: 0x23272f, pants: 0x161a24, sleeves: 'long',
+    arm: 0.52, hunch: 0.2, spread: 0.12, tilt: 0.1, limp: 0.25, eyeless: true, accessory: 'cap', outfit: 'buttons', staff: true,
+  },
+  tourist: {
+    height: 2.15, skin: 0xa8a294, shirt: 0x2a7a7a, pants: 0x8a7a5a, sleeves: 'short',
+    arm: 0.5, hunch: 0.38, spread: 0.16, tilt: 0.22, limp: 0.45, eyeless: true, outfit: 'camera',
+  },
+};
+
+const DARK = lambert(0x0c0c0e);
+const SHOE = lambert(0x161416);
+const BADGE = lambert(0xf2f2ee);
+const MOUTH = lambert(0x2a0707);
+const TEETH = lambert(0xc4b896);
+const NAIL = lambert(0x2e2820);
+const THREAD = lambert(0x140808);
+const CAP = lambert(0x141a2b);
+const GOLD = lambert(0xc9a43a);
+const RED = lambert(0x7a1414);
+const WHITE = lambert(0xe8e4da);
+const ROBE = lambert(0xd8d2c4);
+
+/** Articulation : un pivot placé en (x, y, z) dans son parent. */
+function joint(parent, x, y, z) {
+  const pivot = new THREE.Group();
+  pivot.position.set(x, y, z);
+  parent.add(pivot);
+  return pivot;
+}
+
+function mesh(geometry, material, parent, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(geometry, material);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+/** Segment de membre effilé, suspendu sous son articulation. */
+function segment(pivot, length, rTop, rBottom, material, sides = 6) {
+  return mesh(new THREE.CylinderGeometry(rTop, rBottom, length, sides), material, pivot, 0, -length / 2, 0);
+}
+
+/** Tronc hexagonal aplati d'avant en arrière, une face plate devant. */
+function trunk(rTop, rBottom, height, depth, material, parent, y) {
+  const geometry = new THREE.CylinderGeometry(rTop, rBottom, height, 6).rotateY(Math.PI / 6);
+  const m = mesh(geometry, material, parent, 0, y, 0);
+  m.scale.z = depth;
+  return m;
+}
+
+export function buildCharacter(lookName) {
+  const look = LOOKS[lookName];
+  const H = look.height;
+  const monster = look.eyeless;
+  const build = monster ? 0.82 : 1; // les monstres sont décharnés
+  const mat = {
+    skin: lambert(0xffffff, { map: T.skinTexture(look.skin, monster) }),
+    shirt: lambert(0xffffff, { map: T.clothTexture(look.shirt, monster) }),
+    pants: lambert(0xffffff, { map: T.clothTexture(look.pants, monster) }),
+  };
+  const legLength = H * 0.46;
+  const torsoLength = H * 0.3;
+  const headRadius = H * 0.075;
+  const armLength = H * look.arm;
+  const shoulder = H * 0.12;
+
+  const root = new THREE.Group();
+  const hips = joint(root, 0, legLength, 0);
+  trunk(shoulder * 0.8, shoulder * 0.74, H * 0.08, 0.62, mat.pants, hips, 0);
+  trunk(shoulder * 0.82, shoulder * 0.82, H * 0.016, 0.64, DARK, hips, H * 0.035);
+
+  const legs = [-1, 1].map((side) => buildLeg(hips, side, H, legLength, build, mat.pants));
+
+  const torso = joint(hips, 0, H * 0.035, 0);
+  // Thorax sur sa propre articulation : la respiration le gonfle sans déformer le reste.
+  const chest = joint(torso, 0, torsoLength / 2, 0);
+  trunk(shoulder * 1.05, shoulder * 0.8, torsoLength, 0.58, mat.shirt, chest, 0);
+  /** Devant du torse (z) à la hauteur `y` : la face plate de l'hexagone aplati. */
+  const chestFront = (y) => (shoulder * (0.8 + 0.25 * y / torsoLength)) * Math.cos(Math.PI / 6) * 0.58;
+  mesh(new THREE.CylinderGeometry(H * 0.03, H * 0.036, H * 0.025, 6), mat.shirt, torso, 0, torsoLength, 0);
+  for (const side of [-1, 1]) {
+    mesh(new THREE.IcosahedronGeometry(H * 0.036, 0), mat.shirt, torso, side * shoulder * 0.98, torsoLength * 0.93, 0);
+  }
+  OUTFITS[look.outfit]?.({ torso, hips, H, shoulder, torsoLength, chestFront, legLength });
+  if (look.staff) {
+    // Badge doré du personnel de l'hôtel, épinglé sur la poitrine.
+    const badgeY = torsoLength * 0.74;
+    torso.add(block(0.07, 0.025, 0.01, GOLD, -shoulder * 0.5, badgeY, chestFront(badgeY) + 0.006));
+  }
+
+  // Cou : les monstres l'ont long, et la tête y pend de travers.
+  const neckLength = H * (monster ? 0.055 : 0.03);
+  const neck = joint(torso, 0, torsoLength, 0);
+  mesh(new THREE.CylinderGeometry(H * 0.019, H * 0.024, neckLength + H * 0.02, 6), mat.skin, neck, 0, neckLength / 2, 0);
+  const head = joint(neck, 0, neckLength + headRadius * 0.85, 0);
+  const jaw = buildHead(head, look, headRadius, mat.skin);
+
+  const arms = [-1, 1].map((side) => buildArm(torso, side, {
+    H, build, monster, mat,
+    length: armLength,
+    at: [side * (shoulder + H * 0.02), torsoLength * 0.9],
+    sleeve: look.sleeves === 'short' ? mat.skin : mat.shirt,
+  }));
+
+  mergeRigidParts(root);
+  return {
+    root,
+    look,
+    legLength,
+    seed: Math.random() * 100, // désynchronise les tics d'un monstre à l'autre
+    parts: {
+      hips, torso, chest, jaw,
+      head: neck,
+      legL: legs[0].leg, legR: legs[1].leg,
+      kneeL: legs[0].knee, kneeR: legs[1].knee,
+      ankleL: legs[0].ankle, ankleR: legs[1].ankle,
+      armL: arms[0].arm, armR: arms[1].arm,
+      elbowL: arms[0].elbow, elbowR: arms[1].elbow,
+      fingers: arms.flatMap((a) => a.fingers),
+    },
+  };
+}
+
+/**
+ * Fusionne, articulation par articulation, les pièces qui bougent ensemble (crâne, dents,
+ * points de suture, casque…) : un personnage passe d'une centaine d'appels de rendu à
+ * une trentaine, sans rien perdre de son animation.
+ */
+function mergeRigidParts(root) {
+  const joints = [];
+  root.traverse((object) => { if (!object.isMesh) joints.push(object); });
+  for (const joint of joints) {
+    const pieces = joint.children.filter((c) => c.isMesh);
+    pieces.forEach((piece) => piece.updateMatrix());
+    joint.remove(...pieces);
+    if (pieces.length) joint.add(...mergeMeshes(pieces, (m) => m.matrix));
+  }
+}
+
+function buildLeg(hips, side, H, legLength, build, pants) {
+  const footHeight = H * 0.035;
+  const thigh = legLength * 0.5;
+  const shin = legLength - thigh - footHeight;
+  const leg = joint(hips, side * H * 0.052, 0, 0);
+  segment(leg, thigh, H * 0.042 * build, H * 0.03 * build, pants);
+  const knee = joint(leg, 0, -thigh, 0);
+  segment(knee, shin, H * 0.03 * build, H * 0.022 * build, pants);
+  // Cheville : garde le pied à plat quand la jambe plie.
+  const ankle = joint(knee, 0, -shin, 0);
+  ankle.add(block(H * 0.05, footHeight, H * 0.11, SHOE, 0, -footHeight / 2, H * 0.025));
+  return { leg, knee, ankle };
+}
+
+function buildArm(torso, side, { H, build, monster, mat, length, at, sleeve }) {
+  const upper = length * 0.44;
+  const fore = length * 0.4;
+  const arm = joint(torso, at[0], at[1], 0);
+  segment(arm, upper, H * 0.03 * build, H * 0.023 * build, mat.shirt);
+  const elbow = joint(arm, 0, -upper, 0);
+  segment(elbow, fore, H * 0.022 * build, H * 0.016 * build, sleeve);
+  const hand = joint(elbow, 0, -fore, 0);
+  return { arm, elbow, fingers: buildHand(hand, side, H, monster, mat.skin) };
+}
+
+/**
+ * Main, paume tournée vers le corps. Celles des monstres ont quatre longs doigts
+ * articulés, aux ongles noirs, qui se crispent (renvoyés pour l'animation).
+ */
+function buildHand(hand, side, H, clawed, skin) {
+  const palm = H * 0.045;
+  hand.add(block(H * 0.016, palm, H * 0.04, skin, 0, -palm / 2, 0));
+  hand.add(block(H * 0.012, H * 0.03, H * 0.012, skin, side * -H * 0.006, -palm * 0.4, H * 0.026));
+  if (!clawed) {
+    hand.add(block(H * 0.013, H * 0.03, H * 0.036, skin, 0, -palm - H * 0.012, 0));
+    return [];
+  }
+  const phalanx = H * 0.03;
+  return [-1.5, -0.5, 0.5, 1.5].map((offset, i) => {
+    const finger = joint(hand, 0, -palm, offset * H * 0.0105);
+    const length = phalanx * (i === 1 || i === 2 ? 1.1 : 0.9);
+    finger.add(block(H * 0.008, length, H * 0.008, skin, 0, -length / 2, 0));
+    const tip = joint(finger, 0, -length, 0);
+    tip.add(block(H * 0.007, length * 0.8, H * 0.007, skin, 0, -length * 0.4, 0));
+    tip.add(block(H * 0.0075, length * 0.35, H * 0.0075, NAIL, 0, -length * 0.85, 0));
+    return { finger, tip, side, i };
+  });
+}
+
+/** Tête : crâne, mâchoire articulée (renvoyée), visage, cheveux et accessoire. */
+function buildHead(head, look, r, skin) {
+  const cranium = mesh(new THREE.IcosahedronGeometry(r, 1), skin, head, 0, r * 0.1, 0);
+  cranium.scale.set(0.88, 1.06, 1);
+  // Gosier sombre, découvert quand la mâchoire s'ouvre.
+  head.add(block(r * 0.9, r * 0.32, r * 0.4, MOUTH, 0, -r * 0.48, r * 0.6));
+  const jaw = joint(head, 0, -r * 0.32, -r * 0.2);
+  jaw.add(block(r * 1.12, r * 0.4, r * 1.05, skin, 0, -r * 0.22, r * 0.55));
+  for (const side of [-1, 1]) head.add(block(r * 0.1, r * 0.3, r * 0.22, skin, side * r * 0.88, r * 0.05, -r * 0.05));
+
+  decorateMonsterFace(head, jaw, r, skin);
+  if (look.hair) addHair(head, look, r);
+  ACCESSORIES[look.accessory]?.(head, r);
+  return jaw;
+}
+
+/** Orbites creuses cousues de gros points, nez rongé, rictus de dents jaunies. */
+function decorateMonsterFace(head, jaw, r, skin) {
+  const socket = lambert(0x2b2222);
+  for (const side of [-1, 1]) {
+    const x = side * r * 0.34;
+    const y = r * 0.22;
+    head.add(block(r * 0.4, r * 0.2, r * 0.14, socket, x, y, r * 0.8));
+    for (let i = -1; i <= 1; i++) {
+      const stitch = block(r * 0.05, r * 0.34, r * 0.04, THREAD, x + i * r * 0.12, y, r * 0.88);
+      stitch.rotation.z = side * 0.35 + i * 0.1;
+      head.add(stitch);
+    }
+  }
+  for (const side of [-1, 1]) head.add(block(r * 0.06, r * 0.16, r * 0.06, MOUTH, side * r * 0.07, -r * 0.08, r * 0.92));
+  head.add(block(r * 0.3, r * 0.12, r * 0.2, skin, 0, r * 0.04, r * 0.86));
+  [-3, -2, -1, 0, 1, 2, 3].forEach((i) => {
+    const length = r * (0.12 + Math.random() * 0.1);
+    head.add(block(r * 0.1, length, r * 0.06, TEETH, i * r * 0.115, -r * 0.33 - length / 2, r * 0.82));
+    jaw.add(block(r * 0.1, length * 0.8, r * 0.06, TEETH, i * r * 0.11, -r * 0.02 + length * 0.4, r * 1.02));
+  });
+}
+
+/** Calotte, nuque, et de longues mèches raides qui retombent jusque sur le visage. */
+function addHair(head, look, r) {
+  const hair = lambert(0xffffff, { map: T.clothTexture(look.hair, false), side: THREE.DoubleSide });
+  mesh(new THREE.SphereGeometry(r * 1.06, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.36), hair, head, 0, r * 0.14, -r * 0.04);
+  mesh(new THREE.SphereGeometry(r * 1.05, 8, 5, Math.PI, Math.PI, 0, Math.PI * 0.72), hair, head, 0, r * 0.12, -r * 0.02);
+  // Mèches raides tout autour, sauf devant, plus deux qui barrent le visage.
+  for (let i = 0; i < 13; i++) {
+    const angle = Math.PI * (0.32 + (i / 12) * 1.36);
+    const length = r * (1.6 + Math.random() * 1.1);
+    const strand = block(r * 0.16, length, r * 0.08, hair, Math.sin(angle) * r * 0.98, r * 0.45 - length / 2, Math.cos(angle) * r * 0.98);
+    strand.rotation.y = angle;
+    strand.rotation.x = 0.06;
+    head.add(strand);
+  }
+  for (const x of [-0.22, 0.12]) head.add(block(r * 0.12, r * 1.5, r * 0.06, hair, x * r, -r * 0.05, r * 0.98));
+}
+
+const ACCESSORIES = {
+  /** Calot de groom, rouge à galon doré, posé de travers. */
+  pillbox(head, r) {
+    const hat = mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.66, r * 0.5, 10), RED, head, r * 0.2, r * 0.98, 0);
+    hat.rotation.z = -0.25;
+    const band = mesh(new THREE.CylinderGeometry(r * 0.67, r * 0.67, r * 0.1, 10), GOLD, head, r * 0.2, r * 0.8, 0);
+    band.rotation.z = -0.25;
+  },
+  /** Toque de cuisinier, haute et plissée. */
+  toque(head, r) {
+    mesh(new THREE.CylinderGeometry(r * 0.95, r * 0.85, r * 0.3, 10), WHITE, head, 0, r * 0.82, 0);
+    mesh(new THREE.CylinderGeometry(r * 1.15, r * 0.9, r * 1.1, 10), WHITE, head, 0, r * 1.45, 0);
+  },
+  /** Casquette de voiturier, visière vers l'avant, insigne doré. */
+  cap(head, r) {
+    mesh(new THREE.CylinderGeometry(r * 1.0, r * 0.98, r * 0.5, 8), CAP, head, 0, r * 0.82, 0);
+    const visor = block(r * 1.5, r * 0.07, r * 0.8, CAP, 0, r * 0.6, r * 1.1);
+    visor.rotation.x = 0.2;
+    head.add(visor, block(r * 0.26, r * 0.24, r * 0.05, GOLD, 0, r * 0.86, r * 0.98));
+  },
+};
+
+/** Tenues : ce qui s'ajoute au torse et aux hanches selon le personnage. */
+const OUTFITS = {
+  /** Veste à double rangée de boutons dorés (groom, voiturier). */
+  buttons({ torso, torsoLength, chestFront }) {
+    for (let i = 0; i < 4; i++) {
+      const y = torsoLength * (0.25 + i * 0.17);
+      for (const side of [-1, 1]) torso.add(block(0.022, 0.022, 0.012, GOLD, side * 0.045, y, chestFront(y) + 0.006));
+    }
+  },
+  /** Peignoir de l'hôtel : pans qui battent les genoux, ceinture nouée. */
+  robe({ hips, H, shoulder, torsoLength, chestFront, torso }) {
+    const skirt = mesh(new THREE.CylinderGeometry(shoulder * 0.86, shoulder * 1.05, H * 0.24, 6).rotateY(Math.PI / 6), ROBE, hips, 0, -H * 0.1, 0);
+    skirt.scale.z = 0.7;
+    const beltY = torsoLength * 0.12;
+    torso.add(block(shoulder * 1.7, H * 0.02, H * 0.02, ROBE, 0, beltY, chestFront(beltY) * 0.3));
+    torso.add(block(H * 0.012, H * 0.09, H * 0.012, ROBE, shoulder * 0.3, beltY - H * 0.04, chestFront(beltY) + 0.01));
+    for (const side of [-1, 1]) {
+      const lapel = block(H * 0.03, torsoLength * 0.5, H * 0.008, ROBE, side * shoulder * 0.25, torsoLength * 0.72, chestFront(torsoLength * 0.72) + 0.006);
+      lapel.rotation.z = side * 0.35;
+      torso.add(lapel);
+    }
+  },
+  /** Tablier blanc noué dans le dos (cuisinier, femme de chambre). */
+  apron({ hips, torso, H, shoulder, torsoLength, chestFront }) {
+    hips.add(block(shoulder * 1.2, H * 0.24, H * 0.01, WHITE, 0, -H * 0.1, shoulder * 0.5));
+    const bibY = torsoLength * 0.35;
+    torso.add(block(shoulder * 0.9, torsoLength * 0.45, H * 0.008, WHITE, 0, bibY, chestFront(bibY) + 0.004));
+  },
+  /** Appareil photo du touriste, qui ballotte au bout de sa sangle. */
+  camera({ torso, H, torsoLength, chestFront }) {
+    const y = torsoLength * 0.45;
+    torso.add(block(H * 0.006, torsoLength * 0.55, H * 0.006, DARK, -0.04, torsoLength * 0.72, chestFront(torsoLength * 0.72) + 0.01));
+    torso.add(block(H * 0.006, torsoLength * 0.55, H * 0.006, DARK, 0.04, torsoLength * 0.72, chestFront(torsoLength * 0.72) + 0.01));
+    torso.add(block(H * 0.06, H * 0.04, H * 0.03, DARK, 0, y, chestFront(y) + H * 0.02));
+    const lens = mesh(new THREE.CylinderGeometry(H * 0.012, H * 0.014, H * 0.025, 8), BADGE, torso, 0, y, chestFront(y) + H * 0.045);
+    lens.rotation.x = Math.PI / 2;
+  },
+};
+
+/**
+ * Pose de marche. `stride` (0 à 1) dose l'amplitude, `lean` penche le buste,
+ * `twitch` fait tressaillir la tête (monstre qui écoute), `mouth` (0 à 1) ouvre la mâchoire.
+ */
+export function animateCharacter(character, { phase, stride, time, lean = 0, twitch = 0, mouth = 0 }) {
+  const { parts: p, look, legLength, seed } = character;
+  const t = time + seed;
+  const s = Math.sin(phase);
+  const c = Math.cos(phase);
+  const limp = look.limp;
+
+  // Jambes : la cuisse avance pendant que le genou plie, puis se tend à l'appui.
+  // Les monstres gardent les genoux fléchis ; le pied reste à plat.
+  const crouch = look.hunch * 0.35;
+  const thighL = -s * 0.55 * stride - crouch;
+  const thighR = s * 0.55 * stride * (1 - limp * 0.5) - crouch;
+  const kneeL = crouch * 2 + stride * 0.9 * Math.max(0, c);
+  const kneeR = crouch * 2 + stride * 0.9 * Math.max(0, -c) * (1 - limp);
+  p.legL.rotation.x = thighL;
+  p.legR.rotation.x = thighR;
+  p.kneeL.rotation.x = kneeL;
+  p.kneeR.rotation.x = kneeR;
+  p.ankleL.rotation.x = -(thighL + kneeL) * 0.8;
+  p.ankleR.rotation.x = -(thighR + kneeR) * 0.8;
+  p.hips.position.y = legLength * Math.cos(crouch) + (Math.abs(c) * 0.035 - limp * 0.06 * Math.max(0, s)) * stride;
+  p.hips.rotation.z = limp * 0.12 * stride * s;
+  p.hips.rotation.y = s * 0.08 * stride;
+
+  // Buste voûté qui respire ; les épaules tournent à contretemps des hanches.
+  const bend = look.hunch + lean;
+  p.torso.rotation.set(bend, -s * 0.14 * stride, 0);
+  p.chest.scale.x = 1 + Math.sin(t * 2.2) * 0.025;
+
+  // Bras : ils pendent à la verticale malgré la voûte, ballants, et traînent derrière le pas.
+  const sway = Math.sin(t * 1.3) * 0.05;
+  p.armL.rotation.set(-bend + s * 0.45 * stride + sway, 0, -look.spread);
+  p.armR.rotation.set(-bend - s * 0.45 * stride - sway, 0, look.spread);
+  p.elbowL.rotation.x = -(0.15 + 0.3 * stride * (0.5 + 0.5 * Math.sin(phase - 1)));
+  p.elbowR.rotation.x = -(0.15 + 0.3 * stride * (0.5 - 0.5 * Math.sin(phase - 1)));
+
+  // Tics des monstres : spasmes brusques de la tête, doigts qui se crispent.
+  const spasm = look.eyeless ? Math.sin(t * 13.7) * Math.max(0, Math.sin(t * 0.9) - 0.75) * 2 : 0;
+  for (const { finger, tip, side, i } of p.fingers) {
+    const curl = 0.35 + 0.15 * Math.sin(t * 2.1 + i) + Math.max(0, Math.sin(t * 6 + i * 1.7)) * 0.25 * Math.abs(spasm * 2);
+    finger.rotation.z = -side * curl;
+    tip.rotation.z = -side * curl * 1.3;
+  }
+  p.head.rotation.set(
+    -bend * 0.75 + spasm * 0.3,
+    Math.sin(t * 0.7) * 0.15 * (1 - stride),
+    look.tilt + twitch + spasm * 0.5,
+  );
+  // Bouche entrouverte au repos ; grande ouverte et tremblante quand il hurle.
+  p.jaw.rotation.x = (look.eyeless ? 0.08 : 0) + mouth * (0.6 + Math.sin(t * 31) * 0.06);
+}

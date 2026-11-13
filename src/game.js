@@ -1,0 +1,798 @@
+// Boucle de jeu et machine à états : titre, jeu, fenêtre (note, clavier), caméra de
+// surveillance, cinématique (ascenseur), pause, mort, victoire. Tous les étages vivent en
+// même temps (leurs monstres rôdent et entendent les téléphones) ; seul celui du joueur
+// est dessiné et s'entend.
+import * as THREE from 'three';
+import { GAIT, LIGHTS_PER_FLOOR, MONSTER, NOISE, PHONE, PLAYER, RENDER_SCALE, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
+import { LEVELS, START_FLOOR } from './levels.js';
+import { buildFloor, updateClocks, updateRain } from './world.js';
+import { Grid, cellCenter, toCell } from './grid.js';
+import { THROWABLES, buildShards } from './props.js';
+import { AudioEngine } from './audio.js';
+import { Voice } from './voice.js';
+import { Hud } from './hud.js';
+import { Input } from './input.js';
+import { Player } from './player.js';
+import { Monster } from './monster.js';
+import { Elevator } from './elevator.js';
+import { SecurityCamera, FEED_ASPECT } from './security-camera.js';
+import { installStory } from './story.js';
+import { applyZones, buildZoneMap, useZones } from './lighting.js';
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const SCREEN_CENTER = new THREE.Vector2(0, 0);
+const BACKGROUND = 0x020203;
+/** États où le monde vit : les monstres bougent et peuvent attraper le joueur. */
+const ACTIVE_STATES = new Set(['play', 'overlay', 'camera']);
+/** Vision nocturne des caméras : plus de lumière ambiante, brouillard repoussé. */
+const NIGHT_VISION = { sky: new THREE.Color(0xffffff), ground: new THREE.Color(0x777777), intensity: 9, fogFar: 40 };
+/** Distance (m) au centre d'une porte fermée où un monstre qui va la franchir la défonce. */
+const BASH_DISTANCE = 1.5;
+const CAMERA_TURN_SPEED = 0.9; // rad/s au clavier, sans zoom
+const CAMERA_ZOOM_SPEED = 1.6; // au clavier : le zoom est multiplié par e^1,6 par seconde
+const WHEEL_ZOOM = 0.003; // par pixel de molette (un cran grossit d'environ 35 %)
+const MONITOR_RANGE = 7; // distance (m) sous laquelle l'écran de surveillance s'anime
+
+export class Game {
+  /** `models` : modèles 3D déjà chargés (models.js), posés dans les étages. */
+  constructor(canvas, models) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(RENDER_SCALE);
+    this.renderer.shadowMap.enabled = true;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(BACKGROUND);
+    this.scene.fog = new THREE.Fog(BACKGROUND, 2, 22);
+    this.ambient = new THREE.HemisphereLight(0x34405a, 0x0b0a08, 0.55);
+    this.scene.add(this.ambient);
+    this.securityFeed = new THREE.WebGLRenderTarget(160, 120);
+    this.camera = new THREE.PerspectiveCamera(72, 1, 0.05, 60);
+    this.scene.add(this.camera);
+    this.raycaster = new THREE.Raycaster();
+    this.raycaster.far = PLAYER.reach;
+    this.forward = new THREE.Vector3();
+
+    this.audio = new AudioEngine();
+    this.hud = new Hud();
+    this.voice = new Voice(this.audio, this.hud);
+    this.input = new Input(canvas);
+    this.player = new Player(this.camera);
+    this.models = models;
+    const grids = LEVELS.map((level) => new Grid(level.map));
+    const labels = LEVELS.map((level) => level.label);
+    this.floors = LEVELS.map((level, index) => this.#createFloor(level, { grids, labels, index }));
+    this.security = this.#installSecurity();
+    this.audio.occlusion = (pos) =>
+      this.floor.grid.wallsBetween(this.camera.position.x, this.camera.position.z, pos.x, pos.z);
+
+    this.state = 'title';
+    this.resumeState = 'play';
+    this.overlay = null;
+    /** Objets à lancer portés, par sorte (`mug`, `bottle`, `vase`), dans l'ordre du ramassage. */
+    this.carried = [];
+    this.projectiles = [];
+    this.noiseLevel = 0;
+    this.powered = false;
+    this.stats = { deaths: 0, thrown: 0, startedAt: 0 };
+    this.#setFloor(this.floors[START_FLOOR]);
+    this.story = installStory(this);
+    this.#placeAtSpawn();
+    this.#precompile();
+    this.#bindUi();
+    this.#resize();
+    window.addEventListener('resize', () => this.#resize());
+  }
+
+  start() {
+    this.clock = new THREE.Clock();
+    this.renderer.setAnimationLoop(() => this.#frame());
+  }
+
+  #createFloor(level, context) {
+    const floor = buildFloor(level, this.models, context);
+    floor.index = context.index;
+    floor.elevator = new Elevator(floor.grid, floor.group);
+    floor.occluders.push(...floor.elevator.occluders);
+    floor.passable = (cx, cz) =>
+      floor.grid.walkable(cx, cz) && (floor.elevator.isOpen || !floor.elevator.containsCell(cx, cz));
+    const shared = { grid: floor.grid, passable: floor.passable, audio: this.audio, group: floor.group };
+    floor.monsters = level.monsters.map((def) => new Monster({ ...def, ...shared }));
+    this.#padLights(floor);
+    floor.zones = buildZoneMap(floor.grid, level.darkRooms);
+    floor.group.traverse((object) => {
+      if (object.isPointLight) object.userData.zone = floor.zones.zoneOf(toCell(object.position.x), toCell(object.position.z));
+    });
+    applyZones(floor.group);
+    const spawn = floor.spawnCell ? cellCenter(...floor.spawnCell) : floor.elevator.center;
+    floor.spawn = { x: spawn.x, z: spawn.z, yaw: level.spawnYaw ?? 0 };
+    floor.interactables = [];
+    floor.triggers = [];
+    this.scene.add(floor.group);
+    return floor;
+  }
+
+  /** Complète l'étage de lumières éteintes : tous en ont LIGHTS_PER_FLOOR (voir lighting.js). */
+  #padLights(floor) {
+    let count = 0;
+    floor.group.traverse((object) => { if (object.isPointLight) count++; });
+    if (count > LIGHTS_PER_FLOOR) throw new Error(`${floor.level.name} : ${count} lumières, ${LIGHTS_PER_FLOOR} au plus`);
+    for (; count < LIGHTS_PER_FLOOR; count++) {
+      const spare = new THREE.PointLight(0x000000, 0, 1);
+      spare.position.set(0, -50, 0);
+      floor.group.add(spare);
+    }
+  }
+
+  /**
+   * Caméras de tous les étages, consultées depuis l'unique console du PC sécurité : son
+   * écran affiche en direct la caméra choisie (`current`).
+   */
+  #installSecurity() {
+    const cameras = this.floors.flatMap((floor) =>
+      (floor.level.securityCameras ?? []).map((def) => Object.assign(new SecurityCamera(def, floor.group), { floor })));
+    const home = this.floors.find((floor) => floor.props.has('monitor'));
+    const screen = home.props.get('monitor').userData.screen;
+    screen.material.map = this.securityFeed.texture;
+    screen.material.color.set(0x9dffb0); // teinte de vision nocturne, comme en plein écran
+    screen.material.needsUpdate = true;
+    home.group.updateMatrixWorld(true);
+    return {
+      cameras,
+      home,
+      index: 0,
+      monitorPosition: screen.getWorldPosition(new THREE.Vector3()),
+      get current() { return this.cameras[this.index]; },
+    };
+  }
+
+  /** Compile les shaders de chaque étage avant la partie (même éclairage partout : programmes partagés). */
+  #precompile() {
+    const current = this.floor;
+    for (const floor of this.floors) {
+      this.#showOnly(floor);
+      this.renderer.compile(this.scene, this.camera);
+    }
+    this.#showOnly(current);
+  }
+
+  #showOnly(floor) {
+    for (const f of this.floors) f.group.visible = f === floor;
+    useZones(floor);
+  }
+
+  // --- API utilisée par le scénario ------------------------------------------
+
+  addInteractable(floor, object, { label, use }) {
+    const entry = { floor, object, label, use };
+    object.traverse((child) => { child.userData.interactable = entry; });
+    floor.interactables.push(entry);
+    return entry;
+  }
+
+  removeInteractable(entry, { keepObject = false } = {}) {
+    const list = entry.floor.interactables;
+    list.splice(list.indexOf(entry), 1);
+    if (!keepObject) entry.object.removeFromParent();
+    else entry.object.traverse((child) => { delete child.userData.interactable; });
+  }
+
+  /** Appelle `fn` une seule fois quand le joueur entre dans le rectangle de cases. */
+  addTrigger(floor, rect, fn) { floor.triggers.push({ rect, fn }); }
+
+  /**
+   * Un bruit de rayon `radius` (m) sur l'étage `floor` (celui du joueur par défaut). Ceux du
+   * joueur (`fromPlayer`) alimentent la jauge de bruit, un bruit alarmant (`alarming`) fait
+   * accourir les monstres qui l'entendent, `throughWalls` ignore les murs (sonnerie).
+   */
+  emitNoise(pos, radius, { floor = this.floor, fromPlayer = false, alarming = false, throughWalls = false } = {}) {
+    if (fromPlayer) this.noiseLevel = Math.max(this.noiseLevel, clamp01(radius / GAIT.run.noise));
+    for (const monster of floor.monsters) monster.hear({ x: pos.x, z: pos.z, radius, alarming, throughWalls });
+  }
+
+  /**
+   * Le joueur ouvre ou ferme une porte : ça s'entend un peu. Le bruit part de lui, du côté
+   * où il se tient : pris dans l'embrasure, il serait étouffé par la porte qu'on vient de fermer.
+   */
+  toggleDoor(door) {
+    if (door.isOpen) door.close();
+    else door.open();
+    this.audio.door(door.isOpen);
+    this.emitNoise(this.player.position, NOISE.door, { fromPlayer: true });
+  }
+
+  /** Prend la main sur les caméras de l'hôtel depuis la console, sur la dernière consultée. */
+  enterCamera() {
+    this.state = 'camera';
+    this.hud.setPrompt('');
+    this.hud.setCameraMode(true, this.security.cameras.length > 1);
+    this.#controlCamera(this.security.index);
+    this.audio.click();
+  }
+
+  openNote(title, body) {
+    this.state = 'overlay';
+    this.overlay = { kind: 'note' };
+    this.hud.setPrompt('');
+    this.hud.showNote(title, body);
+  }
+
+  /**
+   * Clavier à chiffres (digicode, coffre, téléphone, ascenseur). `label` s'affiche au-dessus,
+   * `length` chiffres au plus (`minus` : la touche moins est permise). Entrée appelle
+   * `submit(code)` : vrai ferme le clavier, faux le fait clignoter en erreur et l'efface.
+   */
+  openKeypad({ label, length = 4, minus = false, submit, onKey = null }) {
+    this.state = 'overlay';
+    this.overlay = { kind: 'keypad', code: '', label, length, minus, submit, onKey };
+    this.hud.setPrompt('');
+    this.hud.showKeypad({ label, code: '', length });
+  }
+
+  /** Fait sonner un téléphone (`rings` sonneries) ; `onAnswer` s'il est décroché, `onGiveUp` sinon. */
+  ringPhone(phone, { rings = PHONE.rings, onAnswer = null, onGiveUp = null, answerAfter = null } = {}) {
+    phone.ringing = { left: rings, next: 0, onAnswer, onGiveUp, answerAfter, rung: 0 };
+  }
+
+  /** Décroche un téléphone qui sonne : la sonnerie s'arrête, son appelant parle. */
+  answerPhone(phone) {
+    const ringing = phone.ringing;
+    phone.ringing = null;
+    phone.object.userData.handset.position.y = 0.09;
+    ringing?.onAnswer?.();
+  }
+
+  /** Téléphones de tous les étages, chacun avec son étage. */
+  get phones() { return this.floors.flatMap((floor) => floor.phones.map((phone) => ({ phone, floor }))); }
+
+  /** Rend le courant à l'hôtel : lumières franches, ascenseur en service. Ça s'entend. */
+  restorePower() {
+    this.powered = true;
+    this.audio.powerUp();
+    for (const floor of this.floors) {
+      floor.lights.forEach((light) => light.setPower(true));
+      floor.outOfOrder.forEach((paper) => { paper.visible = false; });
+      floor.elevator.setLed('ok');
+    }
+    this.emitNoise(this.player.position, NOISE.power, { alarming: true });
+  }
+
+  /** Ouvre le rideau du parking : il monte lentement, dans un vacarme qui fait accourir tout l'étage. */
+  openShutter(floor) {
+    const shutter = floor.shutter;
+    if (shutter.opening) return;
+    shutter.opening = true;
+    const pos = { x: shutter.object.position.x, y: 1.5, z: shutter.object.position.z };
+    if (floor === this.floor) this.audio.shutter(pos, SHUTTER.seconds);
+    this.emitNoise(pos, NOISE.shutter, { floor, alarming: true });
+  }
+
+  async ride(destination) {
+    this.#enterCutscene();
+    const from = this.floor;
+    from.elevator.close();
+    await wait(1300);
+    this.audio.motor(Math.abs(destination.index - from.index) * 1.2 + 3);
+    await this.hud.fade(1, 900);
+    const offsetX = this.player.position.x - from.elevator.center.x;
+    const offsetZ = this.player.position.z - from.elevator.center.z;
+    this.#setFloor(destination);
+    const lift = destination.elevator;
+    lift.snap(0);
+    this.player.teleport(lift.center.x + offsetX, lift.center.z + offsetZ, this.player.yaw);
+    await wait(1200 + Math.abs(destination.index - from.index) * 600);
+    this.story.onFloorEnter(destination, 'elevator');
+    await this.hud.fade(0, 900);
+    this.audio.ding(lift.doorPosition);
+    this.emitNoise(lift.doorPosition, NOISE.ding);
+    lift.open();
+    this.#saveCheckpoint();
+    await wait(800);
+    this.#resumePlay();
+  }
+
+  /** La sortie : le joueur passe sous le rideau du parking. */
+  async escape() {
+    this.#enterCutscene();
+    this.story.onEscape();
+    await this.hud.fade(1, 2500);
+    this.state = 'won';
+    document.exitPointerLock();
+    this.hud.showHud(false);
+    const seconds = Math.round((performance.now() - this.stats.startedAt) / 1000);
+    this.hud.showWon(`Temps : ${Math.floor(seconds / 60)} min ${seconds % 60} s   ·   Morts : ${this.stats.deaths}   ·   Objets lancés : ${this.stats.thrown}`);
+  }
+
+  /**
+   * Après une mort : le joueur reprend là où il est arrivé sur l'étage (escalier ou ascenseur),
+   * avec ce qu'il porte ; les monstres de l'étage retournent à leur poste.
+   */
+  respawn() {
+    if (this.state !== 'dead') return;
+    this.hud.hide('dead');
+    this.#clearProjectiles();
+    const floor = this.floors[this.checkpoint.floor];
+    floor.monsters.forEach((monster) => monster.reset());
+    floor.phones.forEach((phone) => { phone.ringing = null; });
+    this.#setFloor(floor);
+    const { x, z, yaw } = this.checkpoint;
+    this.player.teleport(x, z, yaw, floor.grid.heightAt(x, z));
+    if (floor.elevator.contains(this.player.position)) floor.elevator.snap(1);
+    this.state = 'play';
+    this.input.lock();
+    this.hud.fade(0, 800);
+  }
+
+  // --- Boucle -----------------------------------------------------------------
+
+  #frame() {
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    if (this.state !== 'title' && this.state !== 'paused') this.#update(dt, this.clock.elapsedTime);
+    this.input.endFrame();
+    if (this.state === 'camera') {
+      this.#renderSecurityView(null, window.innerWidth / window.innerHeight);
+      return;
+    }
+    if (this.floor === this.security.home && this.security.monitorPosition.distanceTo(this.camera.position) < MONITOR_RANGE) {
+      this.#renderSecurityView(this.securityFeed, FEED_ASPECT);
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * Rendu depuis la caméra choisie, en vision nocturne, vers l'écran (`target` null) ou le
+   * moniteur. La caméra peut filmer un autre étage : on l'affiche le temps du rendu.
+   */
+  #renderSecurityView(target, aspect) {
+    const { ambient, scene, renderer } = this;
+    const view = this.security.current;
+    view.setAspect(aspect);
+    if (view.floor !== this.floor) this.#showOnly(view.floor);
+    const saved = { sky: ambient.color.clone(), ground: ambient.groundColor.clone(), intensity: ambient.intensity, fogFar: scene.fog.far };
+    ambient.color.copy(NIGHT_VISION.sky);
+    ambient.groundColor.copy(NIGHT_VISION.ground);
+    ambient.intensity = NIGHT_VISION.intensity;
+    scene.fog.far = NIGHT_VISION.fogFar;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, view.camera);
+    renderer.setRenderTarget(null);
+    ambient.color.copy(saved.sky);
+    ambient.groundColor.copy(saved.ground);
+    ambient.intensity = saved.intensity;
+    scene.fog.far = saved.fogFar;
+    if (view.floor !== this.floor) this.#showOnly(this.floor);
+  }
+
+  #update(dt, time) {
+    const floor = this.floor;
+    const active = ACTIVE_STATES.has(this.state);
+    for (const light of floor.lights) light.update(dt, (l) => this.#onLightBurst(l));
+    updateClocks(time);
+    updateRain(dt);
+    for (const f of this.floors) {
+      f.elevator.update(dt);
+      for (const door of f.doors) door.update(dt);
+    }
+    this.security.cameras.forEach((camera) => camera.update(dt, time));
+    this.#updateShutters(dt);
+
+    const mouse = this.input.consumeMouse();
+    if (this.state === 'play') this.#updatePlayer(dt, mouse);
+    else if (this.state === 'overlay') this.#updateOverlay();
+    else if (this.state === 'camera') this.#updateCamera(dt, mouse);
+
+    if (active) {
+      for (const f of this.floors) {
+        for (const monster of f.monsters) {
+          monster.audible = f === floor;
+          monster.update(dt, time);
+        }
+        this.#bashDoors(f);
+      }
+      this.#updatePhones(dt, time);
+      this.#updateProjectiles(dt);
+      this.#checkTriggers();
+      this.story.update(dt);
+      const catcher = floor.monsters.find((m) => m.walker.distanceTo(this.player.position) < MONSTER.catchDistance
+        && Math.abs(floor.grid.heightAt(m.position.x, m.position.z) - this.player.ground) < 1);
+      if (catcher) this.#die(catcher);
+    }
+    this.#updateAudio(dt, active);
+    this.voice.update();
+
+    this.noiseLevel = Math.max(0, this.noiseLevel - dt * 0.8);
+    this.hud.setNoise(this.noiseLevel);
+    this.hud.setObjective(this.story.objective());
+    this.hud.setInventory(this.story.inventory(), this.carried.length);
+  }
+
+  #updatePlayer(dt, { dx, dy }) {
+    const { grid, elevator } = this.floor;
+    const before = grid.char(toCell(this.player.position.x), toCell(this.player.position.z));
+    this.player.look(dx, dy);
+    this.player.update(dt, this.input, grid, elevator.blockers(), (gait) => this.#footstep(gait));
+    this.#takeStairs(before);
+    if (this.input.consumePressed('KeyF') && this.story.flags.flashlight) {
+      this.player.setFlashlight(!this.player.flashlightOn);
+      this.audio.click();
+      this.emitNoise(this.player.position, NOISE.flashlight, { fromPlayer: true });
+    }
+    if (this.input.consumePressed('Mouse2', 'KeyG')) this.#throw();
+    if (this.input.consumePressed('KeyH')) this.hud.toggleHelp();
+    const target = this.#findInteractable();
+    this.hud.setPrompt(target ? `[E] ${target.label}` : '');
+    if (target && this.input.consumePressed('KeyE')) target.entry.use();
+  }
+
+  /**
+   * En haut de la volée montante, le joueur passe sur la carte de l'étage du dessus (son
+   * palier intermédiaire est à la même hauteur) ; en redescendant, sur celle du dessous.
+   */
+  #takeStairs(before) {
+    const { x, z } = this.player.position;
+    const after = this.floor.grid.char(toCell(x), toCell(z));
+    const step = before === 'A' && after === 'M' ? 1 : before === 'M' && after === 'A' ? -1 : 0;
+    const next = this.floors[this.floor.index + step];
+    if (step === 0 || !next) return;
+    this.#setFloor(next);
+    this.player.ground = next.grid.heightAt(x, z);
+    this.player.syncCamera();
+    this.#saveCheckpoint();
+    this.story.onFloorEnter(next, 'stairs');
+  }
+
+  /** Un monstre qui va franchir une porte fermée la défonce, avec fracas. */
+  #bashDoors(floor) {
+    const walkers = floor.monsters.map((m) => m.walker);
+    for (const door of floor.doors) {
+      if (door.isOpen || door.locked) continue;
+      const [cx, cz] = door.cell;
+      const heading = (w) => w.path[0]?.[0] === cx && w.path[0][1] === cz;
+      if (!walkers.some((w) => heading(w) && w.distanceTo(door.position) < BASH_DISTANCE)) continue;
+      door.bash();
+      if (floor === this.floor) this.audio.doorBash(door.position);
+    }
+  }
+
+  /** Sonneries : chaque coup attire les monstres de l'étage à 20 m à la ronde, murs ou pas. */
+  #updatePhones(dt, time) {
+    for (const { phone, floor } of this.phones) {
+      const ringing = phone.ringing;
+      const handset = phone.object.userData.handset;
+      if (!ringing) continue;
+      handset.position.y = 0.09 + Math.max(0, Math.sin(time * 60)) * 0.008;
+      ringing.next -= dt;
+      if (ringing.next > 0) continue;
+      if (ringing.answerAfter !== null && ringing.rung >= ringing.answerAfter) {
+        this.answerPhone(phone);
+        continue;
+      }
+      if (ringing.left === 0) {
+        phone.ringing = null;
+        handset.position.y = 0.09;
+        ringing.onGiveUp?.();
+        continue;
+      }
+      ringing.left--;
+      ringing.rung++;
+      ringing.next = PHONE.interval;
+      const pos = phone.object.getWorldPosition(new THREE.Vector3());
+      if (floor === this.floor) this.audio.phoneRing(pos);
+      this.emitNoise(pos, PHONE.radius, { floor, throughWalls: true });
+    }
+  }
+
+  #updateShutters(dt) {
+    for (const floor of this.floors) {
+      const shutter = floor.shutter;
+      if (!shutter?.opening || shutter.openness >= 1) continue;
+      shutter.openness = Math.min(1, shutter.openness + dt / SHUTTER.seconds);
+      shutter.curtain.position.y = shutter.height / 2 + shutter.openness * shutter.height;
+      if (shutter.openness >= SHUTTER.passable) floor.grid.shutterOpen = true;
+    }
+  }
+
+  /** Une foulée du joueur : elle fait du bruit selon l'allure. */
+  #footstep(gait) {
+    this.audio.footstep(GAIT[gait].volume);
+    this.emitNoise(this.player.position, GAIT[gait].noise, { fromPlayer: true });
+  }
+
+  /** Premier objet interactif sous le réticule, sans traverser les murs ni les vitres. */
+  #findInteractable() {
+    const { interactables, occluders } = this.floor;
+    this.raycaster.setFromCamera(SCREEN_CENTER, this.camera);
+    const targets = [...interactables.map((e) => e.object), ...occluders];
+    for (const hit of this.raycaster.intersectObjects(targets, true)) {
+      const entry = hit.object.userData.interactable;
+      if (!entry) return null;
+      const label = entry.label();
+      if (label) return { entry, label };
+    }
+    return null;
+  }
+
+  #updateOverlay() {
+    const overlay = this.overlay;
+    if (this.input.consumePressed('KeyE')) {
+      this.#closeOverlay();
+      return;
+    }
+    if (overlay.kind === 'note') {
+      // Seules ses touches la ferment, jamais un clic (règle des modales du projet).
+      if (this.input.consumePressed('Space')) this.#closeOverlay();
+      return;
+    }
+    const raw = this.input.consumeDigits();
+    const typed = overlay.minus ? raw : raw.replaceAll('-', '');
+    if (typed && overlay.code.length < overlay.length) {
+      overlay.code = (overlay.code + typed).slice(0, overlay.length);
+      if (overlay.onKey) overlay.onKey(typed.at(-1));
+      else this.audio.beep();
+      this.hud.showKeypad(overlay);
+    }
+    if (this.input.consumePressed('Backspace')) {
+      overlay.code = overlay.code.slice(0, -1);
+      this.hud.showKeypad(overlay);
+    }
+    if (this.input.consumePressed('Enter', 'NumpadEnter') && overlay.code.length > 0) {
+      if (overlay.submit(overlay.code)) {
+        this.#closeOverlay();
+      } else {
+        this.hud.showKeypad(overlay, true);
+        overlay.code = '';
+      }
+    }
+  }
+
+  /** Pilotage : souris ou flèches pour viser, molette ou Z / S pour zoomer, clic ou Espace pour changer. */
+  #updateCamera(dt, { dx, dy }) {
+    const { input, security } = this;
+    const held = (...codes) => codes.some((code) => input.isDown(code));
+    const axis = (plus, minus) => Number(held(...plus)) - Number(held(...minus));
+    const camera = security.current;
+    // Plus le champ est serré, plus la visée ralentit, pour cadrer finement au zoom.
+    const mouse = PLAYER.mouseSensitivity * camera.fovRatio;
+    const keys = CAMERA_TURN_SPEED * camera.fovRatio * dt;
+    camera.aim(
+      -dx * mouse + axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) * keys,
+      -dy * mouse + axis(['ArrowUp'], ['ArrowDown']) * keys,
+    );
+    camera.zoom(Math.exp(axis(['KeyW'], ['KeyS']) * CAMERA_ZOOM_SPEED * dt - input.consumeWheel() * WHEEL_ZOOM));
+    if (input.consumePressed('Space', 'Mouse0') && security.cameras.length > 1) {
+      this.#controlCamera((security.index + 1) % security.cameras.length);
+      this.audio.click();
+    }
+    this.hud.setCameraZoom(security.current.magnification);
+    this.hud.setCameraClock(this.clock.elapsedTime);
+    if (input.consumePressed('KeyE')) {
+      this.#leaveCamera();
+      this.state = 'play';
+    }
+  }
+
+  /** Passe la main à la caméra `index` ; la précédente reprend son balayage. */
+  #controlCamera(index) {
+    const { security } = this;
+    security.current.release();
+    security.index = index;
+    security.current.controlled = true;
+    this.hud.setCameraLabel(security.current.label);
+  }
+
+  /** Rend la caméra à son balayage automatique et retire la vue caméra. */
+  #leaveCamera() {
+    this.security.current.release();
+    this.hud.setCameraMode(false);
+  }
+
+  #closeOverlay() {
+    this.overlay = null;
+    this.hud.hideOverlays();
+    if (this.state === 'overlay') this.state = 'play';
+  }
+
+  /** Ramasse un objet à lancer, s'il reste de la place dans les poches. Renvoie vrai si c'est fait. */
+  carry(kind) {
+    if (this.carried.length >= THROW.carry) {
+      this.hud.toast(`Tu as déjà les mains pleines (${THROW.carry} objets).`);
+      return false;
+    }
+    this.carried.push(kind);
+    this.audio.pickup();
+    return true;
+  }
+
+  #throw() {
+    const kind = this.carried.pop();
+    if (!kind) {
+      this.hud.toast('Tu n\'as rien à lancer.');
+      return;
+    }
+    this.stats.thrown++;
+    const direction = this.camera.getWorldDirection(new THREE.Vector3());
+    const mesh = THROWABLES[kind].build();
+    applyZones(mesh);
+    mesh.position.copy(this.camera.position).addScaledVector(direction, 0.4);
+    this.floor.group.add(mesh);
+    const velocity = direction.multiplyScalar(THROW.speed);
+    velocity.y += THROW.lift;
+    this.projectiles.push({ mesh, kind, velocity, spin: Math.random() * 10 + 6 });
+    this.audio.whoosh();
+    if (this.stats.thrown === 1) this.story.onFirstThrow();
+  }
+
+  #updateProjectiles(dt) {
+    const { grid } = this.floor;
+    this.projectiles = this.projectiles.filter((p) => {
+      const previous = p.mesh.position.clone();
+      p.velocity.y -= THROW.gravity * dt;
+      p.mesh.position.addScaledVector(p.velocity, dt);
+      p.mesh.rotation.x += p.spin * dt;
+      p.mesh.rotation.z += p.spin * 0.6 * dt;
+      const pos = p.mesh.position;
+      const ground = grid.heightAt(pos.x, pos.z);
+      if (pos.y > ground + WALL_HEIGHT - 0.1) p.velocity.y = -Math.abs(p.velocity.y) * 0.3;
+      const box = grid.boxAt(pos);
+      if (box) {
+        const landedOnTop = previous.y >= box.top;
+        this.#shatter(p, landedOnTop ? pos : previous, landedOnTop ? box.top : grid.heightAt(previous.x, previous.z));
+        return false;
+      }
+      if (pos.y <= ground + 0.03) {
+        this.#shatter(p, pos, ground);
+        return false;
+      }
+      return true;
+    });
+  }
+
+  #shatter(projectile, at, groundY) {
+    projectile.mesh.removeFromParent();
+    const shards = buildShards(projectile.kind);
+    applyZones(shards);
+    shards.position.set(at.x, groundY, at.z);
+    this.floor.group.add(shards);
+    const sound = { x: at.x, y: groundY + 0.2, z: at.z };
+    if (THROWABLES[projectile.kind].sound === 'glass') this.audio.glassShatter(sound);
+    else this.audio.mugShatter(sound);
+    this.emitNoise(sound, NOISE.throwable);
+  }
+
+  #clearProjectiles() {
+    for (const p of this.projectiles) p.mesh.removeFromParent();
+    this.projectiles = [];
+  }
+
+  #checkTriggers() {
+    const cx = toCell(this.player.position.x);
+    const cz = toCell(this.player.position.z);
+    this.floor.triggers = this.floor.triggers.filter(({ rect, fn }) => {
+      const inside = cx >= rect.x[0] && cx <= rect.x[1] && cz >= rect.z[0] && cz <= rect.z[1];
+      if (inside) fn();
+      return !inside;
+    });
+  }
+
+  #updateAudio(dt, active) {
+    this.camera.getWorldDirection(this.forward);
+    this.audio.setListener(this.camera, this.forward);
+    const { monsters, lights } = this.floor;
+    let fear = 0;
+    if (active) {
+      for (const monster of monsters) {
+        const distance = monster.walker.distanceTo(this.player.position);
+        fear = Math.max(fear, clamp01((14 - distance) / 12) * (monster.state === 'chase' ? 1 : 0.55));
+      }
+    }
+    let hum = 0;
+    for (const light of lights) {
+      if (light.isLit) hum = Math.max(hum, clamp01(1 - light.position.distanceTo(this.camera.position) / 7));
+    }
+    this.audio.update(dt, { fear, hum });
+    this.hud.setFear(fear);
+  }
+
+  #onLightBurst(light) {
+    if (light.position.distanceTo(this.camera.position) < 12) this.audio.crackle(light.position);
+  }
+
+  // --- Transitions ------------------------------------------------------------
+
+  async #die(monster) {
+    this.state = 'dead';
+    this.#leaveCamera();
+    this.overlay = null;
+    this.hud.hideOverlays();
+    this.hud.setPrompt('');
+    this.stats.deaths++;
+    this.player.faceTowards(monster.position.x, monster.position.z);
+    this.audio.screech(monster.soundPosition);
+    this.audio.scream();
+    this.hud.flash();
+    this.story.onDeath();
+    await this.hud.fade(1, 900);
+    document.exitPointerLock();
+    this.hud.show('dead');
+  }
+
+  #enterCutscene() {
+    this.state = 'cutscene';
+    this.hud.setPrompt('');
+  }
+
+  #setFloor(floor) {
+    this.floor = floor;
+    this.#showOnly(floor);
+    this.#clearProjectiles();
+  }
+
+  /** Mémorise où reprendre après une mort : l'endroit où l'on vient d'arriver sur l'étage. */
+  #saveCheckpoint() {
+    const { x, z } = this.player.position;
+    this.checkpoint = { floor: this.floor.index, x, z, yaw: this.player.yaw };
+  }
+
+  #placeAtSpawn() {
+    const { x, z, yaw } = this.floor.spawn;
+    this.player.teleport(x, z, yaw, this.floor.grid.heightAt(x, z));
+    this.#saveCheckpoint();
+  }
+
+  #resumePlay() {
+    this.state = 'play';
+    if (!this.input.locked) this.#pause();
+  }
+
+  #pause() {
+    this.resumeState = this.state;
+    this.state = 'paused';
+    this.hud.show('pause');
+    this.audio.suspend();
+    this.voice.pause();
+  }
+
+  #unpause() {
+    this.state = this.resumeState;
+    this.hud.hide('pause');
+    this.audio.resume();
+    this.voice.resume();
+  }
+
+  async #begin() {
+    this.hud.hide('title');
+    this.hud.showHud(true);
+    this.input.lock();
+    await this.audio.start();
+    // Pas d'attente : une réplique jouée avant la fin du chargement passe par la synthèse du navigateur.
+    this.voice.preload().catch((error) => console.warn('Voix enregistrées non chargées :', error));
+    this.state = 'play';
+    this.stats.startedAt = performance.now();
+    this.story.onStart();
+    this.hud.fade(0, 1500);
+  }
+
+  #bindUi() {
+    document.getElementById('btn-start').addEventListener('click', () => this.#begin());
+    document.getElementById('btn-retry').addEventListener('click', () => this.respawn());
+    document.getElementById('btn-restart').addEventListener('click', () => window.location.reload());
+    document.getElementById('btn-replay').addEventListener('click', () => window.location.reload());
+    this.hud.screens.pause.addEventListener('click', () => this.input.lock());
+    this.renderer.domElement.addEventListener('click', () => {
+      if (this.state === 'play' && !this.input.locked) this.input.lock();
+    });
+    document.addEventListener('pointerlockchange', () => {
+      if (this.input.locked) {
+        if (this.state === 'paused') this.#unpause();
+      } else if (ACTIVE_STATES.has(this.state)) {
+        this.#pause();
+      }
+    });
+  }
+
+  #resize() {
+    const { innerWidth: w, innerHeight: h } = window;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+}

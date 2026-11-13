@@ -1,0 +1,175 @@
+:root {
+  --fear: 0;
+  --ink: #d7e3d9;
+  --accent: #e0bf6a;
+  --danger: #ff4d4d;
+  --panel: rgba(6, 8, 10, 0.78);
+  --font: "Courier New", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--ink);
+  font-family: var(--font);
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  display: block;
+}
+
+/* Effets d'écran : grain, balayage, vignettage qui se resserre avec la peur. */
+#fx { position: fixed; inset: 0; pointer-events: none; }
+#grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.1; mix-blend-mode: screen; image-rendering: pixelated; }
+.scanlines {
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px);
+}
+.vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, transparent calc(55% - var(--fear) * 25%), rgba(0, 0, 0, 0.85) 100%);
+  box-shadow: inset 0 0 calc(var(--fear) * 160px) rgba(120, 0, 0, calc(var(--fear) * 0.6));
+}
+/* Grain et balayage : uniquement sur l'image des caméras, pas en jeu. */
+#grain, .scanlines { display: none; }
+body.camera-mode #grain, body.camera-mode .scanlines { display: block; }
+
+/* Vue caméra : vision nocturne verdâtre, interface de jeu masquée. */
+body.camera-mode #game { filter: grayscale(1) sepia(0.4) hue-rotate(65deg) saturate(1.6) contrast(1.3) brightness(1.1); }
+body.camera-mode :is(#objective, #crosshair, #prompt, #inventory, #noise, #help, #help-hint) { display: none; }
+#camera-view { position: fixed; inset: 0; pointer-events: none; font-size: 16px; color: #d8ffe0; text-shadow: 0 0 4px #000; }
+#camera-view[hidden] { display: none; }
+.cam-top { position: absolute; top: 16px; left: 16px; display: flex; gap: 14px; letter-spacing: 0.08em; }
+.cam-rec { color: #ff4d4d; animation: rec 1s steps(1) infinite; }
+@keyframes rec { 50% { opacity: 0; } }
+.cam-status { position: absolute; top: 16px; right: 16px; text-align: right; letter-spacing: 0.08em; }
+#cam-zoom { margin-top: 4px; }
+/* Touches de la vue caméra, sous l'étiquette : le bas de l'écran reste aux sous-titres. */
+.cam-keys {
+  position: absolute; top: 48px; left: 16px; margin: 0; padding: 8px 12px; list-style: none;
+  font-size: 13px; line-height: 1.6; background: rgba(0, 12, 4, 0.55); border-left: 3px solid #d8ffe0;
+}
+.cam-keys b { display: inline-block; min-width: 10.5em; color: #fff; }
+.cam-keys li[hidden] { display: none; }
+
+#flash { position: absolute; inset: 0; background: #b00000; opacity: 0; }
+#flash.active { animation: flash 0.9s ease-out; }
+@keyframes flash { from { opacity: 0.8; } to { opacity: 0; } }
+
+#fade {
+  position: fixed; inset: 0;
+  background: #000;
+  opacity: 1;
+  pointer-events: none;
+  transition-property: opacity;
+  transition-timing-function: ease;
+}
+
+/* HUD */
+#hud { position: fixed; inset: 0; pointer-events: none; font-size: 15px; text-shadow: 0 0 4px #000; }
+#objective {
+  position: absolute; top: 16px; left: 16px; max-width: min(460px, calc(100% - 32px));
+  padding: 8px 12px; background: var(--panel); border-left: 3px solid var(--accent);
+  white-space: pre-line; line-height: 1.45;
+}
+#objective:empty { display: none; }
+#crosshair {
+  position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+  background: rgba(230, 240, 230, 0.6); border-radius: 50%;
+}
+#prompt {
+  position: absolute; top: calc(50% + 28px); left: 50%; transform: translateX(-50%);
+  color: var(--accent); font-weight: bold; white-space: nowrap;
+}
+#toast {
+  position: absolute; top: 30%; left: 50%; transform: translateX(-50%);
+  padding: 8px 14px; background: var(--panel); opacity: 0; transition: opacity 0.3s;
+  max-width: calc(100% - 32px); text-align: center;
+}
+#toast.visible { opacity: 1; }
+#subtitle {
+  position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%);
+  width: min(760px, calc(100% - 32px)); padding: 10px 14px; text-align: center;
+  background: var(--panel); font-size: 17px; line-height: 1.4; opacity: 0; transition: opacity 0.4s;
+}
+#subtitle.visible { opacity: 1; }
+#subtitle b { color: #ffb36b; }
+#inventory { position: absolute; bottom: 16px; left: 16px; padding: 6px 10px; background: var(--panel); }
+#help {
+  position: absolute; top: 16px; right: 16px; width: min(380px, calc(100% - 32px));
+  padding: 10px 14px; background: var(--panel); border-right: 3px solid var(--accent);
+}
+#help[hidden] { display: none; }
+#help h3 { margin: 0 0 6px; font-size: 15px; color: var(--accent); }
+#help .controls { grid-template-columns: 1fr; margin: 0; }
+#help .controls b { flex-basis: 8.5em; }
+#help-hint { position: absolute; bottom: 48px; right: 16px; opacity: 0.55; font-size: 13px; }
+#noise { position: absolute; bottom: 16px; right: 16px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel); }
+#noise .bar { width: 120px; height: 8px; background: #1b1f22; }
+#noise-fill { width: 0; height: 100%; background: var(--accent); transition: width 0.15s; }
+#noise-fill.loud { background: var(--danger); }
+
+/* Fenêtres : note lue, digicode */
+.overlay {
+  position: fixed; inset: 0; display: grid; place-items: center;
+  background: rgba(0, 0, 0, 0.55); padding: 16px;
+}
+.overlay[hidden], .screen[hidden], #hud[hidden] { display: none; }
+.paper {
+  width: min(520px, 100%); padding: 22px 26px; background: #e9e4d6; color: #1c1c1c;
+  font-family: "Comic Sans MS", cursive, var(--font); box-shadow: 0 10px 40px #000;
+  transform: rotate(-1deg);
+}
+.paper h2 { margin: 0 0 12px; font-size: 20px; }
+.paper p { white-space: pre-line; line-height: 1.5; margin: 0 0 14px; }
+.paper small { color: #555; }
+.keypad {
+  width: min(420px, 100%); padding: 22px; text-align: center;
+  background: #2a2e34; border: 3px solid #7d838c; box-shadow: 0 10px 40px #000;
+}
+.kp-label { color: #ffcf6b; margin-bottom: 12px; }
+#keypad-display {
+  font-size: 46px; letter-spacing: 14px; padding: 8px 0 8px 14px; margin-bottom: 12px;
+  background: #0a1a10; color: var(--accent);
+}
+#keypad-display.error { color: var(--danger); }
+.keypad small { color: #aab; line-height: 1.5; }
+
+/* Écrans plein cadre */
+.screen {
+  position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 24px 16px; text-align: center; background: rgba(0, 0, 0, 0.82); overflow-y: auto;
+}
+#screen-title { background: radial-gradient(ellipse at center, #1c120c 0%, #000 75%); }
+.screen h1 {
+  margin: 0; font-size: clamp(34px, 8vw, 92px); letter-spacing: 0.12em; color: #e0bf6a;
+  font-family: Georgia, "Times New Roman", serif;
+  text-shadow: 0 0 18px rgba(224, 191, 106, 0.35), 3px 0 #a00, -3px 0 #06a;
+  animation: jitter 3s infinite steps(1);
+}
+@keyframes jitter { 0%, 92%, 100% { transform: none; } 93% { transform: translateX(4px) skewX(6deg); } 95% { transform: translateX(-3px); } }
+.screen h2 { margin: 0; font-size: 30px; }
+#screen-dead h2 { color: var(--danger); }
+.pitch { max-width: 620px; line-height: 1.6; margin: 0; }
+.controls { list-style: none; padding: 0; margin: 4px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 28px; max-width: 680px; width: 100%; text-align: left; }
+.controls li { display: flex; gap: 12px; }
+.controls b { color: var(--accent); flex: 0 0 10em; }
+.warn { color: #ffb36b; margin: 0; }
+button {
+  font: inherit; font-size: 18px; padding: 12px 28px; margin-top: 8px; cursor: pointer;
+  color: #0a0a0a; background: var(--accent); border: 0; box-shadow: 0 0 20px rgba(125, 255, 176, 0.3);
+}
+button:hover { filter: brightness(1.15); }
+button:disabled { cursor: wait; opacity: 0.45; filter: none; }
+button[hidden] { display: none; }
+button.secondary { font-size: 15px; padding: 8px 20px; color: var(--accent); background: transparent; border: 1px solid var(--accent); box-shadow: none; }
+#screen-pause, #screen-won { cursor: pointer; }
