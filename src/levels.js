@@ -478,7 +478,7 @@ export const LEVELS = [
       { look: 'tourist', name: 'la cliente de la 108', cell: [16, 8], sensitivity: 1.1 },
     ],
     securityCameras: [
-      { label: 'CAM 1 · COULOIR', cell: [8, 4], face: 'S', y: 2.6, from: [23, 6], to: [6, 6] },
+      { label: 'CAM 1 · COULOIR', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
     ],
   },
 
@@ -519,7 +519,7 @@ export const LEVELS = [
       { look: 'bather', name: 'le client de la 206', cell: [12, 8], sensitivity: 1.1 },
     ],
     securityCameras: [
-      { label: 'CAM 2 · COULOIR', cell: [8, 4], face: 'S', y: 2.6, from: [23, 6], to: [6, 6] },
+      { label: 'CAM 2 · COULOIR', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
     ],
   },
 
@@ -563,7 +563,7 @@ export const LEVELS = [
       { look: 'bather', name: 'le client de la 301', cell: [6, 2], sensitivity: 0.9 },
     ],
     securityCameras: [
-      { label: 'CAM 3 · COULOIR', cell: [8, 4], face: 'S', y: 2.6, from: [23, 6], to: [6, 6] },
+      { label: 'CAM 3 · COULOIR', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
     ],
   },
 
@@ -605,7 +605,7 @@ export const LEVELS = [
       { look: 'maid', name: 'la gouvernante adjointe', cell: [20, 5], guard: 'W' },
     ],
     securityCameras: [
-      { label: 'CAM 4 · COULOIR', cell: [8, 4], face: 'S', y: 2.6, from: [23, 6], to: [6, 6] },
+      { label: 'CAM 4 · COULOIR', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
     ],
   },
 
@@ -665,7 +665,7 @@ export const LEVELS = [
       { look: 'tourist', name: 'le client de la 501', cell: [8, 2], sensitivity: 1.2 },
     ],
     securityCameras: [
-      { label: 'CAM 5 · COULOIR', cell: [8, 4], face: 'S', y: 2.6, from: [23, 6], to: [6, 6] },
+      { label: 'CAM 5 · COULOIR', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
     ],
   },
 ];
