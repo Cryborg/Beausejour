@@ -3,7 +3,8 @@
 # À relancer après toute modification de src/lines.json. Il faut une carte NVIDIA et ffmpeg.
 set -euo pipefail
 
-CACHE="${CRUNCH_VOIX_DIR:-$HOME/.cache/crunch-chatterbox}"
+# Environnement partagé avec Crunch : PyTorch, Chatterbox et Whisper ne sont installés qu'une fois.
+CACHE="${VOIX_DIR:-$HOME/.cache/crunch-chatterbox}"
 PIPER_MODELS=(fr_FR-tom-medium fr_FR-siwis-medium)
 
 command -v ffmpeg >/dev/null || { echo "ffmpeg est requis (sudo apt install ffmpeg)." >&2; exit 1; }

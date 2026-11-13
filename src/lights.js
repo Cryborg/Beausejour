@@ -34,7 +34,7 @@ const housingMaterials = new Map();
  * et ne s'allume que par rafales. `intensity` : puissance sur le secours électrique.
  */
 export class FlickerLight {
-  constructor({ cell, mode, color = 0xffe0b0, intensity = 7 }, group, style) {
+  constructor({ cell, mode, color = 0xffe0b0, intensity = 9 }, group, style) {
     const c = cellCenter(...cell);
     const fixture = FIXTURES[style === 'parking' ? 'neon' : 'globe'];
     this.position = new THREE.Vector3(c.x, WALL_HEIGHT - 0.35, c.z);

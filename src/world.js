@@ -450,6 +450,7 @@ function makeWallProp(def) {
     case 'hotelSign': return P.plaque(T.hotelSignTexture(), 2.4, 0.6);
     case 'liftSign': return P.plaque(T.liftSignTexture(), 0.6, 0.3);
     case 'keyBoard': return P.buildKeyBoard(['307']);
+    case 'painting': return P.buildPainting(paintingIndex++);
     case 'postit': return P.addHitbox(P.plaque(T.postitTexture(def.lines), 0.14, 0.14), 0.35, 0.35, 0.1);
     case 'shutterBox': return P.buildWallBox('shutter');
     case 'keypadBox': return P.buildWallBox('code');
@@ -472,12 +473,14 @@ function makePosedProp(def) {
     case 'key': return P.buildKey(def.number);
     case 'liftKey': return P.buildLiftKey();
     case 'stain': return P.decal(T.stainTexture(), def.size, def.size);
+    case 'column': return P.buildColumn();
+    case 'carpetRunner': return P.buildRunner(...def.size);
     default: return null;
   }
 }
 
 /** Objets posés qui bloquent le passage par leur empreinte. */
-const SOLID_PROPS = new Set(['luggageCart', 'pillar']);
+const SOLID_PROPS = new Set(['luggageCart', 'pillar', 'column']);
 
 function addProp(floor, def) {
   const { group, props } = floor;

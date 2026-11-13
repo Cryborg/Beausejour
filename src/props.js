@@ -48,6 +48,8 @@ const MAT = {
   frame: lambert(0x6a4a1c),
   mirror: lambert(0x9aa8b0),
   corrugated: lambert(0xffffff, { map: T.corrugatedTexture(), side: THREE.DoubleSide }),
+  marble: lambert(0xffffff, { map: T.marbleTexture() }),
+  marbleDark: lambert(0x3a3a3e),
 };
 const LED_GREEN = new THREE.MeshBasicMaterial({ color: 0x40ff70 });
 const LED_RED = new THREE.MeshBasicMaterial({ color: 0xff3020 });
@@ -433,6 +435,26 @@ export function buildPillar() {
   parts.add(block(0.7, 3, 0.7, MAT.concrete, 0, 1.5, 0));
   for (let i = 0; i < 4; i++) parts.add(block(0.72, 0.12, 0.72, i % 2 ? MAT.black : MAT.yellow, 0, 0.06 + i * 0.12, 0));
   return mergeByMaterial(parts);
+}
+
+/** Colonne de marbre du hall : base, fût, chapiteau doré. */
+export function buildColumn() {
+  const parts = new THREE.Group();
+  parts.add(block(0.7, 0.2, 0.7, MAT.marbleDark, 0, 0.1, 0));
+  parts.add(turned(new THREE.CylinderGeometry(0.26, 0.28, 2.5, 10), MAT.marble, 0, 1.45, 0));
+  parts.add(block(0.62, 0.12, 0.62, MAT.brass, 0, 2.76, 0));
+  parts.add(block(0.7, 0.18, 0.7, MAT.marbleDark, 0, 2.91, 0));
+  return mergeByMaterial(parts);
+}
+
+/** Tapis de passage rouge à liseré doré, posé à plat (`width` × `length`, le long de z). */
+export function buildRunner(width, length) {
+  const runner = plaque(T.runnerTexture(), width, length);
+  runner.material.map.repeat.set(1, length / 3);
+  runner.rotation.x = -Math.PI / 2;
+  runner.position.y = 0.013;
+  runner.receiveShadow = true;
+  return runner;
 }
 
 /**

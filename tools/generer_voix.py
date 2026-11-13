@@ -83,20 +83,21 @@ QUESTION_WINDOW = 0.8  # s : la dernière seconde, ou presque
 # - `f0_range` (Hz) : bornes du détecteur de hauteur ;
 # - `pitch` < 1 grave la voix sans changer son débit ; `max_pause` (s) plafonne les silences.
 VOICES = {
-    "vallier": {
+    "sorel": {
         "reference": {
             "model": "fr_FR-tom-medium",
-            "text": "Bonsoir à tous. Comme chaque année, la direction tient à remercier les équipes pour "
-                    "leur engagement exemplaire. Les objectifs ont été atteints, les délais ont été tenus, "
-                    "et personne n'est rentré chez soi avant minuit.",
+            "text": "Bonsoir, et bienvenue à l'hôtel Beauséjour. Votre chambre est prête, au troisième étage. "
+                    "Le petit déjeuner est servi de sept à dix heures. Je vous souhaite une excellente nuit, "
+                    "et surtout, ne faites pas de bruit dans les couloirs.",
         },
-        "f0_range": (60, 300), "pitch": 0.94, "max_pause": 0.2,
+        "f0_range": (60, 300), "pitch": 0.9, "max_pause": 0.25,
     },
-    "lea": {
+    "nina": {
         "reference": {
             "model": "fr_FR-siwis-medium",
-            "text": "Salut, c'est Léa. Je suis encore au studio, la session d'enregistrement a pris du retard. "
-                    "Si tu passes ce soir, prends l'ascenseur jusqu'au sous-sol, je t'attends en régie.",
+            "text": "Bonjour, c'est Nina, la gouvernante. Les chambres du troisième sont prêtes, j'ai changé "
+                    "les draps et remonté les serviettes. Si un client appelle, dites-lui que je passe dans "
+                    "dix minutes, je suis à la lingerie du quatrième.",
         },
         "f0_range": (100, 500), "pitch": 1.0, "max_pause": 0.2,
     },

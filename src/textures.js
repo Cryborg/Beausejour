@@ -266,20 +266,10 @@ export const wallpaperTexture = ([ground, motif]) => canvasTexture(64, 96, (ctx,
   ctx.fillRect(0, rail - 2, w, 1);
   ctx.fillStyle = '#1b110a';
   ctx.fillRect(0, h - 5, w, 5);
-  // Infiltrations, papier décollé, griffures.
+  // Infiltrations discrètes : la même texture habille des dizaines de murs, rien ne doit s'y repérer.
   for (let i = 0; i < 2; i++) {
     const x = rand(0, w);
-    for (let d = 0; d < 3; d++) crawl(ctx, x + rand(-4, 4), rand(0, 6), rand(10, 40), 'rgba(40, 30, 15, 0.4)', 0.2);
-  }
-  if (Math.random() < 0.5) {
-    const x = rand(4, w - 16);
-    const y = rand(4, rail - 20);
-    ctx.fillStyle = '#9d9480';
-    ctx.fillRect(x, y, rand(6, 12), rand(8, 16));
-    speckle(ctx, x, y, 10, 14, 30, ['#7d7563']);
-  }
-  if (Math.random() < 0.35) {
-    for (let k = 0; k < 4; k++) crawl(ctx, rand(10, w - 10) + k * 3, rand(10, 30), rand(14, 26), 'rgba(15, 5, 5, 0.75)', 0.25);
+    for (let d = 0; d < 3; d++) crawl(ctx, x + rand(-4, 4), rand(0, 6), rand(10, 30), 'rgba(40, 30, 15, 0.22)', 0.2);
   }
 });
 
@@ -499,8 +489,8 @@ export const hotelSignTexture = () => cachedTexture('hotelSign', () => canvasTex
   ctx.strokeRect(6, 6, w - 12, h - 12);
   ctx.fillStyle = '#e0bf6a';
   ctx.textAlign = 'center';
-  ctx.font = 'bold 52px Georgia, serif';
-  ctx.fillText('HÔTEL BEAUSÉJOUR', w / 2, 74);
+  ctx.font = 'bold 40px Georgia, serif';
+  ctx.fillText('HÔTEL BEAUSÉJOUR', w / 2, 70);
   ctx.font = '22px Georgia, serif';
   ctx.fillText('★ ★ ★   depuis 1952   ★ ★ ★', w / 2, 108);
 }, { pixelated: false }));
@@ -608,6 +598,28 @@ export const scratchesTexture = () => cachedTexture('scratches', () => canvasTex
   for (let k = 0; k < 4; k++) crawl(ctx, 18 + k * 7, 6, 50, 'rgba(20, 8, 6, 0.85)', 0.5);
   for (let k = 0; k < 4; k++) crawl(ctx, 19 + k * 7, 8, 44, 'rgba(120, 100, 80, 0.5)', 0.4);
 }));
+
+/** Marbre blanc veiné des colonnes du hall. */
+export const marbleTexture = () => cachedTexture('marble', () => canvasTexture(32, 64, (ctx, w, h) => {
+  ctx.fillStyle = '#c9c3b5';
+  ctx.fillRect(0, 0, w, h);
+  speckle(ctx, 0, 0, w, h, 160, ['#d6d0c2', '#b8b2a4']);
+  for (let i = 0; i < 4; i++) crawl(ctx, rand(0, w), rand(-10, h / 2), h, 'rgba(90, 85, 80, 0.45)', 1.2);
+}));
+
+/** Tapis de passage : rouge sombre, liseré doré sur les bords, motif répété le long. */
+export const runnerTexture = () => cachedTexture('runner', () => canvasTexture(32, 48, (ctx, w, h) => {
+  ctx.fillStyle = '#5a1418';
+  ctx.fillRect(0, 0, w, h);
+  speckle(ctx, 0, 0, w, h, 120, ['#661a1f', '#4a1013']);
+  ctx.fillStyle = '#a07a34';
+  ctx.fillRect(2, 0, 2, h);
+  ctx.fillRect(w - 4, 0, 2, h);
+  for (let k = 0; k < 6; k++) {
+    ctx.fillRect(w / 2 - k, 12 + k, 1 + 2 * k, 1);
+    ctx.fillRect(w / 2 - k, 34 - k, 1 + 2 * k, 1);
+  }
+}, { repeat: [1, 1] }));
 
 /** Ruban de chantier rouge et blanc. */
 export const tapeTexture = () => cachedTexture('tape', () => canvasTexture(64, 8, (ctx, w, h) => {

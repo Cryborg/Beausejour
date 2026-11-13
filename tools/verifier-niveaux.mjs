@@ -24,7 +24,7 @@ const { CELL, PLAYER } = await import(`${root}/src/config.js`);
 
 const deg = (d) => (d * Math.PI) / 180;
 /** Emprise au sol (largeur, profondeur) des accessoires faits maison qui bloquent le passage. */
-const HOMEMADE = { pillar: [0.72, 0.72], luggageCart: [1.3, 0.65], shelves: [1.25, 0.45], cart: [1.65, 0.5], monitor: [1.6, 0.75] };
+const HOMEMADE = { pillar: [0.72, 0.72], column: [0.7, 0.7], luggageCart: [1.3, 0.65], shelves: [1.25, 0.45], cart: [1.65, 0.5], monitor: [1.6, 0.75] };
 const NEVER_OPENED = new Set(['508']);
 
 let problems = 0;
