@@ -1,6 +1,6 @@
 # Faire jouer des voix de synthèse : la méthode qui marche
 
-Retour d'expérience de Crunch, à réutiliser pour tout jeu three.js qui embarque des répliques
+Retour d'expérience de Crunch (repris pour Beauséjour), à réutiliser pour tout jeu three.js qui embarque des répliques
 pré-enregistrées. Le code est dans `tools/generer_voix.py`, les règles dans `CLAUDE.md`.
 
 ## La chaîne
