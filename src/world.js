@@ -154,6 +154,8 @@ export function buildFloor(level, models, { grids, labels, index }) {
     rooms: [],
     phones: [],
     throwables: [],
+    /** Lits où un dormeur peut se coucher (bedOf). */
+    beds: [],
     outOfOrder: [],
     shutter: null,
     models,
@@ -520,7 +522,25 @@ function placeModel(floor, def, { x, z, y = null, yaw = 0 }) {
   // Posé sur sa base, où que soit l'origine du fichier (au milieu pour un sac, sous le sol pour une voiture).
   object.position.y += object.position.y - box.min.y;
   if (preset.solid !== false && def.solid !== false) block(floor, object);
+  if (preset.bed) floor.beds.push(bedOf(object, x, z, yaw, def));
   return object;
+}
+
+const DOWN = new THREE.Vector3(0, -1, 0);
+const RAY = new THREE.Raycaster();
+/** Le matelas se mesure à tant de mètres du milieu du lit, vers le pied (loin de l'oreiller). */
+const MATTRESS_PROBE = 0.4;
+
+/**
+ * Lit où un dormeur peut se coucher (Monster) : milieu, orientation (le pied du lit vers le +z
+ * de `yaw`), hauteur du dessus du matelas (mesurée sur le modèle) et empreinte au sol.
+ */
+function bedOf(object, x, z, yaw, def) {
+  const { min, max } = new THREE.Box3().setFromObject(object);
+  RAY.set(new THREE.Vector3(x + Math.sin(yaw) * MATTRESS_PROBE, max.y + 1, z + Math.cos(yaw) * MATTRESS_PROBE), DOWN);
+  const [hit] = RAY.intersectObject(object, true);
+  if (!hit) throw new Error(`Lit « ${def.f} » : aucun matelas sous le rayon qui le mesure`);
+  return { x, z, yaw, top: hit.point.y, box: { minX: min.x, maxX: max.x, minZ: min.z, maxZ: max.z } };
 }
 
 /** L'objet bloque désormais le passage par son empreinte au sol (boîte englobante). */

@@ -408,15 +408,15 @@ function walkPose({ parts: p, look, size }, { phase, stride, lean, t }, limp) {
   const thighR = s * 0.55 * stride * (1 - limp * 0.5) - crouch;
   const kneeL = crouch * 2 + stride * 0.9 * Math.max(0, c);
   const kneeR = crouch * 2 + stride * 0.9 * Math.max(0, -c) * (1 - limp);
-  p.legL.rotation.x = thighL;
+  p.legL.rotation.set(thighL, 0, 0);
   p.legR.rotation.set(thighR, -limp * 0.35, limp * 0.22 * stride * Math.max(0, -c));
   p.kneeL.rotation.x = kneeL;
   p.kneeR.rotation.x = kneeR;
   p.ankleL.rotation.x = -(thighL + kneeL) * 0.8;
   p.ankleR.rotation.x = -(thighR + kneeR) * 0.8;
-  p.hips.position.y = size.legLength * Math.cos(crouch) + (Math.abs(c) * 0.035 - limp * 0.06 * Math.max(0, s)) * stride;
-  p.hips.rotation.z = limp * 0.12 * stride * s;
-  p.hips.rotation.y = s * 0.08 * stride;
+  // Tout est posé, pas seulement ce qui bouge en marchant : poseInBed déplace le reste.
+  p.hips.position.set(0, size.legLength * Math.cos(crouch) + (Math.abs(c) * 0.035 - limp * 0.06 * Math.max(0, s)) * stride, 0);
+  p.hips.rotation.set(0, s * 0.08 * stride, limp * 0.12 * stride * s);
 
   // Buste voûté ; les épaules tournent à contretemps des hanches.
   const bend = look.hunch + lean;
@@ -514,4 +514,105 @@ function aim(arm, hand, pole, upper, lower) {
   AXIS.crossVectors(ALONG, BEND);
   arm.quaternion.setFromRotationMatrix(BASIS.makeBasis(AXIS, ALONG, BEND));
   return Math.PI - Math.acos(THREE.MathUtils.clamp((upper * upper + lower * lower - r * r) / (2 * upper * lower), -1, 1));
+}
+
+// --- Au lit ---------------------------------------------------------------------------------
+
+/** Articulations que le lever d'un dormeur fait bouger (voir poseInBed). */
+const BED_JOINTS = ['hips', 'torso', 'legL', 'legR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'armL', 'armR', 'elbowL', 'elbowR', 'head'];
+
+/** Écart d'angle de `from` à `to`, ramené entre -π et π. */
+const angleTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+const lerp = THREE.MathUtils.lerp;
+
+/**
+ * Couché sur le dos, la tête vers -z (la tête de lit), un peu redressé sur l'oreiller.
+ * `stir` (0 à 1) le fait remuer : bassin qui roule, genou qui se relève, bras qui se soulève,
+ * tête qui roule d'un côté à l'autre.
+ */
+function lyingPose({ look }, stir, t) {
+  const knee = stir * 0.35 * (0.5 + 0.5 * Math.sin(t * 0.9));
+  const arm = stir * 0.5 * (0.5 + 0.5 * Math.sin(t * 1.3 + 1));
+  return {
+    at: [0, 0.1, 0],
+    hips: [-Math.PI / 2, Math.sin(t * 0.7) * 0.12 * stir, 0],
+    torso: [0.12, 0, 0],
+    // Genou relevé, le pied reste à plat sur le lit : la jambe plie deux fois plus que la cuisse.
+    legL: [-knee, 0, -0.06], kneeL: [0.05 + 2 * knee, 0, 0], ankleL: [0.35 - knee, 0, 0],
+    legR: [0, 0, 0.06], kneeR: [0.05, 0, 0], ankleR: [0.35, 0, 0],
+    armL: [0.05, 0, -look.spread], elbowL: [-0.2, 0, 0],
+    armR: [-arm, 0, look.spread], elbowR: [-0.2 - arm, 0, 0],
+    head: [0.35, Math.sin(t * 0.6) * 0.5 * stir, look.tilt * 0.6],
+  };
+}
+
+/** Assis dans le lit, jambes allongées devant lui, voûté, les mains posées sur le matelas. */
+const sittingPose = ({ look }) => ({
+  at: [0, 0.1, 0],
+  hips: [-0.2, 0, 0],
+  torso: [0.45, 0, 0],
+  legL: [-Math.PI / 2 + 0.2, 0, -0.08], kneeL: [0.2, 0, 0], ankleL: [0.2, 0, 0],
+  legR: [-Math.PI / 2 + 0.2, 0, 0.08], kneeR: [0.2, 0, 0], ankleR: [0.2, 0, 0],
+  armL: [0.05, 0, -look.spread - 0.15], elbowL: [-0.15, 0, 0],
+  armR: [0.05, 0, look.spread + 0.15], elbowR: [-0.15, 0, 0],
+  head: [-0.2, 0, look.tilt],
+});
+
+/** Assis au bord du lit, jambes pendantes, les mains sur les genoux. */
+const edgePose = ({ look }) => ({
+  at: [0, 0.08, 0],
+  hips: [0, 0, 0],
+  torso: [0.4, 0, 0],
+  legL: [-Math.PI / 2 + 0.15, 0, -0.1], kneeL: [Math.PI / 2 - 0.1, 0, 0], ankleL: [0, 0, 0],
+  legR: [-Math.PI / 2 + 0.15, 0, 0.1], kneeR: [Math.PI / 2 - 0.1, 0, 0], ankleR: [0, 0, 0],
+  armL: [-0.2, 0, -look.spread - 0.1], elbowL: [-0.5, 0, 0],
+  armR: [-0.2, 0, look.spread + 0.1], elbowR: [-0.5, 0, 0],
+  head: [-0.3, 0, look.tilt],
+});
+
+/** La pose que la démarche vient de donner (animateCharacter), debout. */
+function currentPose({ parts: p }) {
+  const pose = { at: p.hips.position.toArray() };
+  for (const name of BED_JOINTS) pose[name] = [p[name].rotation.x, p[name].rotation.y, p[name].rotation.z];
+  return pose;
+}
+
+function blendPose({ parts: p }, from, to, w) {
+  p.hips.position.set(...from.at.map((v, i) => lerp(v, to.at[i], w)));
+  for (const name of BED_JOINTS) p[name].rotation.set(...from[name].map((v, i) => lerp(v, to[name][i], w)));
+}
+
+/** Point d'appui { x, y, z, yaw } entre `a` et `b`. */
+const between = (a, b, w) => ({
+  x: lerp(a.x, b.x, w), y: lerp(a.y, b.y, w), z: lerp(a.z, b.z, w), yaw: a.yaw + angleTo(a.yaw, b.yaw) * w,
+});
+
+/**
+ * Pose un dormeur dans son lit, ou en train d'en sortir. `rest` va de 1 (couché sur le dos) à 0
+ * (debout, dans la pose que animateCharacter vient de lui donner) ; en chemin, l'une après
+ * l'autre, trois étapes d'égale durée : il s'assoit dans le lit, pivote les jambes hors du lit
+ * en glissant jusqu'au bord, puis se met debout. Pour se recoucher, il les refait à l'envers.
+ * `anchors` : où se tient sa racine (ses pieds) couché, assis au bord et debout, { x, y, z, yaw }.
+ * `stir` (0 à 1) le fait remuer, couché.
+ */
+export function poseInBed(character, rest, anchors, { stir = 0, time }) {
+  const t = time + character.seed;
+  const u = 1 - rest;
+  const [sit, swing, stand] = [0, 1, 2].map((i) => THREE.MathUtils.smoothstep(u * 3 - i, 0, 1));
+  let at;
+  if (stand > 0) {
+    blendPose(character, edgePose(character), currentPose(character), stand);
+    at = between(anchors.seat, anchors.stand, stand);
+  } else if (swing > 0) {
+    blendPose(character, sittingPose(character), edgePose(character), swing);
+    at = between(anchors.lying, anchors.seat, swing);
+  } else {
+    blendPose(character, lyingPose(character, stir, t), sittingPose(character), sit);
+    at = anchors.lying;
+  }
+  // Il pousse sur ses jambes, buste en avant, pour se mettre debout.
+  character.parts.torso.rotation.x += Math.sin(Math.PI * stand) * 0.35;
+  character.root.position.set(at.x, at.y, at.z);
+  character.root.rotation.y = at.yaw;
+  return at;
 }

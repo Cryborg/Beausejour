@@ -2,11 +2,13 @@
 //
 // États : patrol (erre, fait sa ronde ou monte la garde), investigate (va voir un
 // bruit lointain), chase (fonce sur un bruit proche), listen (s'arrête et sonde la pièce).
+// Un dormeur a quatre états de plus, au lit (IN_BED) : asleep (couché), stir (réveillé, il
+// remue), rise (il se lève), lieDown (il se recouche).
 // Il ne connaît jamais la position du joueur, seulement celle du dernier bruit.
-import { CELL, MONSTER, MONSTER_GAITS, PASSING, WALKER_RADIUS, WALL_DAMPING } from './config.js';
+import { CELL, MONSTER, MONSTER_GAITS, PASSING, SLEEPER, WALKER_RADIUS, WALL_DAMPING } from './config.js';
 import { STAIR_CHARS, cellCenter, toCell } from './grid.js';
 import { PathWalker } from './walker.js';
-import { buildCharacter, animateCharacter, headHeight } from './characters.js';
+import { buildCharacter, animateCharacter, headHeight, poseInBed } from './characters.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 /** Cases essayées, au plus, pour trouver où battre en retraite (A* à chaque essai). */
@@ -70,6 +72,39 @@ export function keepApart(monsters, grid) {
   }
 }
 
+/** Assis au bord du lit, son bassin est à tant de mètres à l'intérieur du bord. */
+const SEAT_DEPTH = 0.12;
+/** Debout à côté du lit, il s'en tient à tant de mètres de plus que son rayon. */
+const BEDSIDE_GAP = 0.05;
+
+/**
+ * Où dort un dormeur : le lit le plus proche de sa case (`floor.beds` de world.js), du côté de
+ * cette case. Renvoie les appuis de ses pieds (`{ x, y, z, yaw }`, voir poseInBed) : couché au
+ * milieu du lit, pieds vers le pied du lit ; assis au bord ; debout à côté, tourné vers sa case,
+ * d'où il part et où il revient. Ce dernier doit tomber dans sa case.
+ */
+function bedAnchors(beds, cell, name, grid) {
+  const c = cellCenter(...cell);
+  const distance = (bed) => Math.hypot(bed.x - c.x, bed.z - c.z);
+  const bed = beds.reduce((best, b) => (!best || distance(b) < distance(best) ? b : best), null);
+  if (!bed || distance(bed) > 1.5 * CELL) throw new Error(`${name} : aucun lit à côté de sa case [${cell}]`);
+  // En travers du lit (son +x), du côté de sa case.
+  const across = { x: Math.cos(bed.yaw), z: -Math.sin(bed.yaw) };
+  const sign = Math.sign((c.x - bed.x) * across.x + (c.z - bed.z) * across.z) || 1;
+  const side = { x: across.x * sign, z: across.z * sign };
+  // Distance du milieu du lit à son bord, de ce côté (empreinte au sol).
+  const exit = (v, min, max, from) => (v > 1e-6 ? (max - from) / v : v < -1e-6 ? (min - from) / v : Infinity);
+  const edge = Math.min(exit(side.x, bed.box.minX, bed.box.maxX, bed.x), exit(side.z, bed.box.minZ, bed.box.maxZ, bed.z));
+  const away = Math.atan2(side.x, side.z);
+  const at = (d, y, yaw) => ({ x: bed.x + side.x * d, y, z: bed.z + side.z * d, yaw });
+  const standing = at(edge + WALKER_RADIUS + BEDSIDE_GAP, 0, away);
+  standing.y = grid.heightAt(standing.x, standing.z);
+  if (toCell(standing.x) !== cell[0] || toCell(standing.z) !== cell[1]) {
+    throw new Error(`${name} : il se lèverait hors de sa case [${cell}], qui doit border le lit`);
+  }
+  return { lying: at(0, bed.top, bed.yaw), seat: at(edge - SEAT_DEPTH, bed.top, away), stand: standing };
+}
+
 /** Ce qu'un monstre d'un autre étage fait entendre au joueur : rien. */
 const SILENT = { monsterStep() {}, growl() {}, echoClicks() {}, screech() {} };
 
@@ -89,18 +124,26 @@ const BREATH = {
   investigate: [0.5, 0.08],
   chase: [1.3, 0.14],
   listen: [0.18, 0.03],
+  asleep: [0.2, 0.05],
+  stir: [0.32, 0.07],
+  rise: [0.35, 0.07],
+  lieDown: [0.3, 0.06],
 };
 
+/** États d'un dormeur au lit, ou qui en sort ou y entre : il ne marche pas de case en case. */
+const IN_BED = new Set(['asleep', 'stir', 'rise', 'lieDown']);
+
 /** Ouverture de la mâchoire selon l'état : il hurle en chassant, halète en écoutant. */
-const MOUTH = { patrol: 0, investigate: 0.15, chase: 1, listen: 0.35 };
+const MOUTH = { patrol: 0, investigate: 0.15, chase: 1, listen: 0.35, asleep: 0.12, stir: 0.25, rise: 0.15, lieDown: 0 };
 
 export class Monster {
   /**
    * `route` : cases entre lesquelles il fait sa ronde. `guard` : direction (N, S, E, W)
    * vers laquelle il monte la garde à sa case de départ. Sans l'un ni l'autre, il erre.
-   * `gait` : sa démarche (MONSTER_GAITS).
+   * `gait` : sa démarche (MONSTER_GAITS). `asleep` : il dort dans le lit voisin de sa case,
+   * pris parmi `beds` (SLEEPER), et ne fait ni ronde ni garde.
    */
-  constructor({ look, name, cell, gait = 'walk', sensitivity = 1, route = null, guard = null, grid, passable, audio, group }) {
+  constructor({ look, name, cell, gait = 'walk', sensitivity = 1, route = null, guard = null, asleep = false, beds, grid, passable, audio, group }) {
     this.name = name;
     this.gait = MONSTER_GAITS[gait];
     if (!this.gait) throw new Error(`${name} : démarche inconnue (${gait})`);
@@ -110,6 +153,9 @@ export class Monster {
     this.spawnCell = cell;
     this.route = route;
     this.guardYaw = guard ? GUARD_YAW[guard] : null;
+    if (asleep && (route || guard)) throw new Error(`${name} : un dormeur ne fait ni ronde ni garde`);
+    /** Appuis du dormeur dans son lit (bedAnchors), null pour les autres. */
+    this.bed = asleep ? bedAnchors(beds, cell, name, grid) : null;
     this.walker = new PathWalker(grid, passable);
     /** En ronde, il ne passe que par les portes ouvertes : il ne défonce que pour rejoindre un bruit. */
     this.roamable = (x, z) => passable(x, z) && !grid.isClosedDoor(x, z);
@@ -155,6 +201,18 @@ export class Monster {
     this.mouth = 0;
     this.growlIn = rand(6, 12);
     this.clickIn = 0;
+    /** Dormeur : 1 couché, 0 debout (poseInBed) ; secondes sans rien entendre ; le bruit qui l'a réveillé. */
+    this.rest = 0;
+    this.quiet = 0;
+    this.wakeNoise = null;
+    this.stirring = 0;
+    if (this.bed) {
+      const { lying } = this.bed;
+      this.walker.placeAt(lying.x, lying.z);
+      this.walker.yaw = lying.yaw;
+      this.state = 'asleep';
+      this.rest = 1;
+    }
   }
 
   #setState(next) {
@@ -176,15 +234,39 @@ export class Monster {
   hear({ x, z, radius, alarming = false, throughWalls = false }) {
     const distance = this.walker.distanceTo({ x, z });
     const walls = throughWalls ? 0 : this.grid.wallsBetween(this.position.x, this.position.z, x, z);
-    const reach = radius * this.sensitivity * WALL_DAMPING ** walls;
+    const drowsy = this.state === 'asleep' ? SLEEPER.hearing : 1;
+    const reach = radius * this.sensitivity * drowsy * WALL_DAMPING ** walls;
     if (distance > reach) return false;
+    this.quiet = 0;
+    if (IN_BED.has(this.state)) {
+      this.#wake({ x, z });
+      return true;
+    }
     const chasing = alarming || this.state === 'chase' || distance < MONSTER.chaseTriggerDistance;
     this.#setState(chasing ? 'chase' : 'investigate');
     this.walker.goTo(toCell(x), toCell(z));
     return true;
   }
 
+  /**
+   * Un bruit parvient au dormeur au lit : endormi, il se met à remuer ; en train de se
+   * recoucher, il se relève. Il retient le dernier bruit, qu'il ira voir une fois debout.
+   */
+  #wake(noise) {
+    this.wakeNoise = noise;
+    if (this.state === 'asleep') {
+      this.#setState('stir');
+      this.timer = SLEEPER.stir;
+      this.#sfx.growl(this.soundPosition, 0.3);
+    } else if (this.state === 'lieDown') this.#setState('rise');
+  }
+
   update(dt, time) {
+    if (IN_BED.has(this.state)) {
+      this.#updateInBed(dt, time);
+      return;
+    }
+    if (this.bed) this.quiet += dt;
     // En ronde, une porte qu'on vient de fermer devant lui l'arrête : il repartira ailleurs.
     const next = this.walker.path[0];
     if (!this.hunting && next && this.grid.isClosedDoor(...next)) this.walker.stop();
@@ -195,7 +277,81 @@ export class Monster {
     this.windup = Math.max(0, this.windup - dt);
     const rearing = this.windup > 0;
     const moved = rearing ? 0 : this.walker.step(dt, SPEED[this.state] * pace * this.#jolt(dt));
+    this.#animate(dt, time, moved, rearing);
 
+    if (this.state === 'patrol') {
+      this.growlIn -= dt;
+      if (this.growlIn <= 0) {
+        this.#sfx.growl(this.soundPosition, 0.45);
+        this.growlIn = rand(8, 16);
+      }
+    }
+  }
+
+  /**
+   * Au lit : il remue (`stir` s), se lève, ou se recouche. Pour se recoucher, il gagne d'abord
+   * à pied le bord du lit, s'y tourne dos au lit, puis s'allonge.
+   */
+  #updateInBed(dt, time) {
+    let moved = 0;
+    if (this.state === 'stir') {
+      this.timer -= dt;
+      if (this.timer <= 0) this.#setState('rise');
+    } else if (this.state === 'rise') {
+      this.rest = Math.max(0, this.rest - dt / SLEEPER.rise);
+      if (this.rest === 0) {
+        this.#getUp();
+        return;
+      }
+    } else if (this.state === 'lieDown') {
+      // Il ne s'assoit qu'arrivé au bord et tourné dos au lit ; ensuite, poseInBed le mène.
+      const seated = this.rest > 0;
+      moved = seated ? 0 : this.#approachBed(dt);
+      if (seated || (moved === 0 && Math.cos(this.walker.yaw - this.bed.stand.yaw) > 0.995)) {
+        this.rest = Math.min(1, this.rest + dt / SLEEPER.rise);
+      }
+      if (this.rest === 1) this.#setState('asleep');
+    }
+    this.stirring += (Number(this.state === 'stir') - this.stirring) * (1 - Math.exp(-3 * dt));
+    this.#animate(dt, time, moved, false);
+  }
+
+  /** Debout : il va voir le bruit qui l'a réveillé, sans se presser, et vit comme les autres. */
+  #getUp() {
+    this.resetProgress();
+    const noise = this.wakeNoise;
+    this.wakeNoise = null;
+    if (noise && this.walker.goTo(toCell(noise.x), toCell(noise.z))) this.#setState('investigate');
+    else {
+      this.#setState('patrol');
+      this.timer = rand(0.5, 2);
+    }
+  }
+
+  /** Marche droit jusqu'au bord du lit, puis se tourne dos au lit. Renvoie la distance parcourue. */
+  #approachBed(dt) {
+    const { stand } = this.bed;
+    const pos = this.walker.pos;
+    const distance = this.walker.distanceTo(stand);
+    if (distance < 0.01) {
+      this.walker.turnTowards(stand.yaw, dt);
+      return 0;
+    }
+    this.walker.turnTowards(Math.atan2(stand.x - pos.x, stand.z - pos.z), dt);
+    const step = Math.min(distance, MONSTER.patrolSpeed * this.gait.speed * dt);
+    pos.x += ((stand.x - pos.x) / distance) * step;
+    pos.z += ((stand.z - pos.z) / distance) * step;
+    return step;
+  }
+
+  /** Vrai quand un dormeur n'a rien entendu depuis SLEEPER.backToBed s : il regagne son lit. */
+  get #sleepy() { return this.bed !== null && this.quiet >= SLEEPER.backToBed; }
+
+  /**
+   * Anime le corps (pas, bouche, respiration) après un déplacement de `moved` m. Au lit (ou en
+   * train d'en sortir), poseInBed place le corps et le dormeur se tient où il le pose.
+   */
+  #animate(dt, time, moved, rearing) {
     // Un appui (pied ou main) à chaque fois que la phase passe un multiple de π.
     const before = Math.floor(this.phase / Math.PI);
     this.phase += (moved * Math.PI) / this.gait.stride;
@@ -214,20 +370,19 @@ export class Monster {
       twitch: listening || this.frozen || rearing ? Math.sin(time * 11) * Math.sin(time * 2.3) * 0.5 : 0,
       mouth: this.mouth,
     });
-    this.body.root.position.set(this.position.x, this.#ground, this.position.z);
-    this.body.root.rotation.y = this.walker.yaw;
+    if (this.rest > 0) {
+      const at = poseInBed(this.body, this.rest, this.bed, { stir: this.stirring, time });
+      this.walker.pos.x = at.x;
+      this.walker.pos.z = at.z;
+      this.walker.yaw = at.yaw;
+    } else {
+      this.body.root.position.set(this.position.x, this.#ground, this.position.z);
+      this.body.root.rotation.y = this.walker.yaw;
+    }
 
     this.breath ??= this.audio.createBreath();
     const [rate, level] = BREATH[this.state];
     this.breath.update(this.soundPosition, rate, this.audible ? level : 0);
-
-    if (this.state === 'patrol') {
-      this.growlIn -= dt;
-      if (this.growlIn <= 0) {
-        this.#sfx.growl(this.soundPosition, 0.45);
-        this.growlIn = rand(8, 16);
-      }
-    }
   }
 
   /**
@@ -266,9 +421,15 @@ export class Monster {
       }
       return;
     }
+    if (this.#sleepy && this.#inSpawnCell) {
+      this.#setState('lieDown');
+      return;
+    }
     if (this.timer <= 0 && !this.#atPost) {
       // Une case qu'une porte fermée isole est simplement abandonnée : il en visera une autre.
-      this.walker.goTo(...this.#nextPatrolCell(), this.roamable);
+      // Un dormeur que la porte de sa chambre empêche de regagner son lit erre en attendant.
+      const reached = this.walker.goTo(...this.#nextPatrolCell(), this.roamable);
+      if (!reached && this.#sleepy) this.walker.goTo(...this.#randomCell(), this.roamable);
       this.timer = rand(1, 4);
     }
   }
@@ -335,19 +496,24 @@ export class Monster {
 
   /** Vrai quand un gardien est revenu à son poste et n'a rien entendu depuis. */
   get #atPost() {
-    if (this.guardYaw === null || this.state !== 'patrol' || !this.walker.arrived) return false;
+    return this.guardYaw !== null && this.state === 'patrol' && this.walker.arrived && this.#inSpawnCell;
+  }
+
+  get #inSpawnCell() {
     const [x, z] = this.walker.cell;
     return x === this.spawnCell[0] && z === this.spawnCell[1];
   }
 
+  #randomCell() { return this.patrolCells[Math.floor(Math.random() * this.patrolCells.length)]; }
+
   #nextPatrolCell() {
-    if (this.guardYaw !== null) return this.spawnCell;
+    if (this.guardYaw !== null || this.#sleepy) return this.spawnCell;
     if (this.route) {
       const n = this.route.length;
       const cell = this.route[this.routeIndex];
       this.routeIndex = (this.routeIndex + this.routeStep + n) % n;
       return cell;
     }
-    return this.patrolCells[Math.floor(Math.random() * this.patrolCells.length)];
+    return this.#randomCell();
   }
 }

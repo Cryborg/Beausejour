@@ -170,6 +170,15 @@ export const MONSTER = {
 };
 
 /**
+ * Dormeur (monstre `asleep` de levels.js), couché dans le lit voisin de sa case. Endormi, il
+ * n'entend qu'à `hearing` fois sa portée : il faut marcher tout près (à moins de 2 m environ)
+ * ou courir dans sa chambre pour le réveiller, accroupi on passe. Réveillé, il remue `stir` s,
+ * se lève en `rise` s, puis va voir le bruit et vit comme les autres. Sans rien entendre
+ * pendant `backToBed` s, il regagne son lit et s'y recouche (aussi en `rise` s).
+ */
+export const SLEEPER = { hearing: 0.4, stir: 2, rise: 3.5, backToBed: 20 };
+
+/**
  * Démarches des monstres (`gait` de leur déclaration dans levels.js, `walk` sans précision).
  * `pose` : son animation (characters.js), où `limp` (0 à 1) raidit la jambe droite, à défaut
  * de celle de sa silhouette. `speed` et `chaseSpeed` multiplient les vitesses de MONSTER,

@@ -28,6 +28,9 @@
 // entre des cases ; `guard` les fige à leur case de départ, tournés vers la direction donnée
 // (N, S, E, W), jusqu'à ce qu'un bruit les en détourne. `gait` : leur démarche, `walk` par
 // défaut (boiteux `limp`, rampant `crawl`, saccadé `jerky` ; voir MONSTER_GAITS de config.js).
+// `asleep` : il dort, couché dans le lit qui borde sa case ; il s'en lève de ce côté-là. Un
+// bruit tout près le réveille ; il se lève, va voir, et se recouche après un moment de calme
+// (SLEEPER de config.js).
 //
 // `darkRooms` : rectangles de cases (bornes comprises) où la lumière d'ambiance ne porte pas :
 // seule la lampe torche, ou une lampe allumée dans la pièce, y éclaire (voir lighting.js).
@@ -42,12 +45,13 @@
 /**
  * Mobilier tiré des modèles 3D : fichier, échelle qui le ramène à sa taille réelle, et
  * `turn` (degrés) qui tourne sa face avant vers +z (vers la porte, dans une chambre).
- * `solid: false` : il ne bloque rien (posé à plat, ou suspendu).
+ * `solid: false` : il ne bloque rien (posé à plat, ou suspendu). `bed` : un lit, où un dormeur
+ * peut se coucher (sa face avant est le pied du lit).
  */
 export const FURNITURE = {
-  bed: { model: 'bed-double', scale: 0.55, turn: 180, tint: 0xd8c8c8 },
-  bedKing: { model: 'bed-king', scale: 0.55, turn: 0 },
-  bedSingle: { model: 'bed-single', scale: 0.55, turn: 0, tint: 0xd8c8c8 },
+  bed: { model: 'bed-double', scale: 0.55, turn: 180, tint: 0xd8c8c8, bed: true },
+  bedKing: { model: 'bed-king', scale: 0.55, turn: 0, bed: true },
+  bedSingle: { model: 'bed-single', scale: 0.55, turn: 0, tint: 0xd8c8c8, bed: true },
   nightstand: { model: 'nightstand', scale: 0.6, turn: 0 },
   wardrobe: { model: 'wardrobe', scale: 0.7, turn: 0 },
   dresser: { model: 'dresser', scale: 1.2, turn: 0 },
@@ -564,6 +568,8 @@ export const LEVELS = [
     monsters: [
       { look: 'maid', name: 'la femme de chambre', cell: [18, 5], route: [[6, 5], [23, 6], [13, 5]] },
       { look: 'bather', name: 'le client de la 206', cell: [12, 8], gait: 'jerky', sensitivity: 1.1 },
+      // Il dort à côté du radio-réveil : pour lire l'heure du coffre, on s'approche accroupi.
+      { look: 'bather', name: 'le client de la 208', cell: [16, 9], asleep: true },
     ],
     securityCameras: [
       { place: 'COULOIR', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },

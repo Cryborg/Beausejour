@@ -110,7 +110,7 @@ export class Game {
     floor.occluders.push(...floor.elevator.occluders);
     floor.passable = (cx, cz) =>
       floor.grid.walkable(cx, cz) && (floor.elevator.isOpen || !floor.elevator.containsCell(cx, cz));
-    const shared = { grid: floor.grid, passable: floor.passable, audio: this.audio, group: floor.group };
+    const shared = { grid: floor.grid, passable: floor.passable, beds: floor.beds, audio: this.audio, group: floor.group };
     floor.monsters = level.monsters.map((def) => new Monster({ ...def, ...shared }));
     this.#padLights(floor);
     floor.zones = buildZoneMap(floor.grid, level.darkRooms);

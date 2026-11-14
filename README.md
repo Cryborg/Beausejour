@@ -90,6 +90,10 @@ Tous les monstres ne marchent pas pareil : le boiteux traîne une jambe raide (l
 son pied racler), le rampant se hisse sur ses longs bras au ras du sol (à peine audible ; quand il
 entend du bruit tout près, il hurle et se cabre un instant avant de bondir, plus vite qu'on ne
 marche, moins vite qu'on ne court), le saccadé se fige net puis bondit. Leur démarche est déclarée par monstre (`gait`).
+Le client de la 208 dort sur son lit, juste à côté du radio-réveil (`asleep`) : endormi, il
+n'entend qu'à 40 % de la portée normale. Accroupi, on passe ; en marchant tout près, il remue
+deux secondes, se lève sans se presser et va voir. Après 20 s sans rien entendre, il regagne
+son lit et se recouche (`SLEEPER` de `config.js`).
 
 Inventaire : une barre en bas de l'écran. À gauche, à part, les objets du scénario (lampe,
 clés, fusible, bip) : on ne les choisit pas, ils servent d'eux-mêmes (une clé reste dans sa
