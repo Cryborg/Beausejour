@@ -106,7 +106,8 @@ B (en bas) accroupit, comme le veut la Switch. Stick gauche pour se déplacer (u
 pour regarder, LT maintenue pour courir, B pour s'accroupir, A pour interagir, X pour la lampe,
 RT pour lancer, LB et RB (ou la croix) pour l'inventaire, Y pour l'aide, Start pour la pause.
 Aux claviers à code, haut et bas choisissent le chiffre, A le tape, X efface, Y valide, B ferme ;
-aux caméras, les gâchettes zooment. Les écrans se parcourent à la croix et A. L'écran cite les
+au panneau de l'ascenseur, haut et bas choisissent l'étage (seuls ceux où l'on peut aller
+s'allument), A valide ; aux caméras, les gâchettes zooment. Les écrans se parcourent à la croix et A. L'écran cite les
 commandes de l'appareil utilisé en dernier ; un monstre qui attrape le joueur fait vibrer la
 manette. Le navigateur exige un premier clic ou une touche du clavier sur la page avant
 d'autoriser le son : l'écran titre le demande si besoin, ensuite tout se joue à la manette.

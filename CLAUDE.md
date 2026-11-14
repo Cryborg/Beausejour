@@ -51,7 +51,7 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   son nom court (`label` : « -1 », « 0 »… « 5 »), jamais par un objet gardé.
 - **`game.js` fait la mécanique, `story.js` raconte.** Interactions, répliques, énigmes et
   objectifs se branchent dans `story.js` via l'API de `Game` (`addInteractable`, `addTrigger`,
-  `emitNoise`, `openNote`, `openKeypad`, `tween`, `ringPhone`, `answerPhone`, `carry`, `enterCamera`,
+  `emitNoise`, `openNote`, `openKeypad`, `openChoice`, `tween`, `ringPhone`, `answerPhone`, `carry`, `enterCamera`,
   `ride`, `restorePower`, `openShutter`, `escape`).
 - **Mort et reprise** : le joueur reprend là où il est arrivé sur l'étage (escalier ou
   ascenseur, `#saveCheckpoint`), avec ce qu'il porte ; les monstres de l'étage retournent à leur
@@ -67,7 +67,7 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   à gauche de la barre, jamais choisis ni limités : ils servent d'eux-mêmes, et celui qu'on
   utilise pour de bon (clé dans sa serrure, fusible) sort de l'inventaire. Les objets à lancer
   ont `INVENTORY.slots` cases (`bagSlots` avec le sac à dos) ; on lance celui de la case choisie.
-- **Machine à états de `Game`** : `title`, `play`, `overlay` (note, clavier), `camera`,
+- **Machine à états de `Game`** : `title`, `play`, `overlay` (note, clavier, choix), `camera`,
   `cutscene`, `paused`, `dead`, `won`. Le monde vit dans `ACTIVE_STATES` uniquement.
   Perdre la capture de la souris dans un de ces états met en pause.
 - **Entrées** (`input.js`) : clavier, souris et manette passent par les mêmes méthodes ; un
@@ -133,7 +133,8 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
    jusqu'au téléphone. Enfin, aucune empreinte de meuble ne mord sur un mur (le vérificateur
    compare toute l'empreinte aux cases pleines, à 5 cm près).
 4. Une modale ne se ferme que par ses touches (note : E ou Espace, A ou B à la manette ;
-   clavier : E ou B, ou Entrée / Y sur un code accepté), jamais par un clic ailleurs.
+   clavier : E ou B, ou Entrée / Y sur un code accepté ; choix, comme le panneau des étages de
+   l'ascenseur : E ou B, ou Entrée / Espace / A sur un bouton), jamais par un clic ailleurs.
 5. Une seule réplique parle à la fois : `voice.js` attend la fin réelle de la lecture. Une
    réplique `essential` (les chiffres du code de Nina) n'est jamais abandonnée.
 

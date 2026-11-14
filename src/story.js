@@ -330,34 +330,25 @@ export function installStory(game) {
           rattle('Rien ne s\'allume. Pas de courant.');
           return;
         }
-        game.openKeypad({
-          label: 'ASCENSEUR · étage (-1 à 5), puis valider',
-          length: 2,
-          minus: true,
-          submit: (code) => chooseFloor(floor, code),
+        // Le dernier étage en haut du panneau, comme dans une vraie cabine.
+        const floors = game.floors.toReversed();
+        game.openChoice({
+          label: 'ASCENSEUR · choisis un étage',
+          options: floors.map((to) => ({ text: to.level.name, ...floorButton(floor, to) })),
+          choose: (i) => {
+            game.audio.beep();
+            game.ride(floors[i]);
+          },
         });
       },
     });
   }
 
-  function chooseFloor(from, code) {
-    const index = floorIndex(code);
-    if (index < 0) {
-      game.audio.buzz();
-      return false;
-    }
-    if (code === '-1' && !holds(ITEMS.liftKey.id)) {
-      game.audio.buzz();
-      game.hud.toast('Le -1 ne répond pas : la nuit, il faut la clé de manœuvre.', 4);
-      return true;
-    }
-    if (index === from.index) {
-      game.hud.toast('Tu y es déjà.');
-      return true;
-    }
-    game.audio.beep();
-    game.ride(game.floors[index]);
-    return true;
+  /** Bouton d'étage du panneau : éteint pour l'étage où l'on est, et pour le -1 sans la clé de manœuvre. */
+  function floorButton(from, to) {
+    if (to === from) return { disabled: true, note: 'Tu y es.' };
+    if (to.level.label === '-1' && !holds(ITEMS.liftKey.id)) return { disabled: true, note: 'La nuit, il faut la clé de manœuvre.' };
+    return {};
   }
 
   // --- Étages ------------------------------------------------------------------

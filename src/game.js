@@ -241,7 +241,7 @@ export class Game {
   }
 
   /**
-   * Clavier à chiffres (digicode, coffre, téléphone, ascenseur). `label` s'affiche au-dessus,
+   * Clavier à chiffres (digicode, coffre, téléphone). `label` s'affiche au-dessus,
    * `length` chiffres au plus (`minus` : la touche moins est permise). Entrée appelle
    * `submit(code)` : vrai ferme le clavier, faux le fait clignoter en erreur et l'efface.
    */
@@ -252,6 +252,21 @@ export class Game {
     this.overlay = { kind: 'keypad', code: '', label, length, minus, submit, onKey, choices, pick: 0, error: false };
     this.hud.setPrompt('');
     this.#showKeypad();
+  }
+
+  /**
+   * Rangée de boutons à choisir (panneau des étages de l'ascenseur), de haut en bas :
+   * `options`, chacune `{ text, note, disabled }`, `note` disant pourquoi un bouton est
+   * éteint. Haut et bas passent d'un bouton allumé à l'autre ; valider ferme la fenêtre et
+   * appelle `choose(index)`.
+   */
+  openChoice({ label, options, choose }) {
+    const pick = options.findIndex((option) => !option.disabled);
+    if (pick < 0) throw new Error(`${label} : aucun choix possible`);
+    this.state = 'overlay';
+    this.overlay = { kind: 'choice', label, options, choose, pick };
+    this.hud.setPrompt('');
+    this.hud.showChoice(this.overlay);
   }
 
   /** Anime pendant `seconds` secondes de jeu : `step(t)` reçoit l'avancement, de 0 à 1. */
@@ -652,6 +667,10 @@ export class Game {
       if (input.consumePressed('Space', 'PadA')) this.#closeOverlay();
       return;
     }
+    if (overlay.kind === 'choice') {
+      this.#updateChoice();
+      return;
+    }
     // Manette : haut et bas font défiler le chiffre proposé, A le tape.
     const scroll = Number(input.consumePressed('PadUp')) - Number(input.consumePressed('PadDown'));
     const { choices } = overlay;
@@ -678,6 +697,27 @@ export class Game {
       overlay.error = true;
     }
     this.#showKeypad();
+  }
+
+  /** Flèches (ou Z / S, ou la croix) pour passer d'un bouton allumé à l'autre ; Entrée, Espace ou A pour valider. */
+  #updateChoice() {
+    const { input, overlay } = this;
+    const step = Number(input.consumePressed('ArrowDown', 'KeyS', 'PadDown')) - Number(input.consumePressed('ArrowUp', 'KeyW', 'PadUp'));
+    if (step !== 0) {
+      const { options } = overlay;
+      let pick = overlay.pick;
+      do pick = (pick + step + options.length) % options.length;
+      while (options[pick].disabled);
+      overlay.pick = pick;
+      this.audio.click();
+    }
+    if (input.consumePressed('Enter', 'NumpadEnter', 'Space', 'PadA')) {
+      const { choose, pick } = overlay;
+      this.#closeOverlay();
+      choose(pick);
+      return;
+    }
+    this.hud.showChoice(overlay);
   }
 
   /** Affiche le clavier ouvert ; à la manette, avec le chiffre proposé dans la case suivante. */

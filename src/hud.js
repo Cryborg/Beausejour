@@ -32,6 +32,9 @@ export class Hud {
       keypad: $('keypad'),
       keypadDisplay: $('keypad-display'),
       keypadLabel: $('keypad-label'),
+      choice: $('choice'),
+      choiceLabel: $('choice-label'),
+      choiceOptions: $('choice-options'),
       fade: $('fade'),
       flash: $('flash'),
       wonStats: $('won-stats'),
@@ -176,10 +179,31 @@ export class Hud {
     this.el.keypad.hidden = false;
   }
 
+  /**
+   * Rangée de boutons (Game.openChoice) : `pick` en surbrillance, les boutons éteints grisés
+   * avec leur `note`. Redessinée seulement quand le bouton choisi change.
+   */
+  showChoice({ label, options, pick }) {
+    this.#setText('choiceLabel', label);
+    if (this.cache.get('choice') !== pick) {
+      this.cache.set('choice', pick);
+      this.el.choiceOptions.replaceChildren(...options.map(({ text, note, disabled }, i) => {
+        const row = Object.assign(document.createElement('li'), { textContent: text });
+        row.classList.toggle('selected', i === pick);
+        row.classList.toggle('disabled', Boolean(disabled));
+        if (note) row.append(Object.assign(document.createElement('small'), { textContent: note }));
+        return row;
+      }));
+    }
+    this.el.choice.hidden = false;
+  }
+
   hideOverlays() {
     this.el.note.hidden = true;
     this.el.keypad.hidden = true;
+    this.el.choice.hidden = true;
     this.cache.delete('keypad');
+    this.cache.delete('choice');
   }
 
   /** Manette en main ou non : l'écran cite ses boutons ou les touches du clavier (style.css). */
