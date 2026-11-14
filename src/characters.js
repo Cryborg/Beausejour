@@ -5,8 +5,8 @@ import * as T from './textures.js';
 
 /**
  * Silhouettes. `height` : la taille (m) d'une vraie personne, debout ; le dos voûté la tasse.
- * `arm` est la longueur du bras rapportée à la taille ; les monstres ont des
- * bras qui pendent jusqu'aux genoux. `hunch` voûte le dos, `tilt` penche la tête sur le
+ * `arm` est la longueur du bras rapportée à la taille, proche de celle d'une vraie
+ * personne : c'est le dos voûté qui les fait pendre bas. `hunch` voûte le dos, `tilt` penche la tête sur le
  * côté (rad), `limp` (0 à 1) raidit la jambe droite, qui traîne. `eyeless` : un monstre,
  * aux yeux cousus, à la peau morte, aux longs doigts griffus. `outfit` : la tenue (voir
  * OUTFITS), `accessory` : ce qu'il porte sur la tête, `staff` : un badge du personnel.
@@ -14,27 +14,27 @@ import * as T from './textures.js';
 export const LOOKS = {
   groom: {
     height: 1.76, skin: 0xa3ad9c, shirt: 0x7a1414, pants: 0x1a1a20, sleeves: 'long',
-    arm: 0.5, hunch: 0.32, spread: 0.15, tilt: 0.25, limp: 0.4, eyeless: true, accessory: 'pillbox', outfit: 'buttons', staff: true,
+    arm: 0.425, hunch: 0.32, spread: 0.15, tilt: 0.25, limp: 0.4, eyeless: true, accessory: 'pillbox', outfit: 'buttons', staff: true,
   },
   bather: {
     height: 1.84, skin: 0xb0a89e, shirt: 0xd8d2c4, pants: 0xb0a89e, sleeves: 'long',
-    arm: 0.52, hunch: 0.36, spread: 0.16, tilt: -0.3, limp: 0.2, eyeless: true, outfit: 'robe',
+    arm: 0.442, hunch: 0.36, spread: 0.16, tilt: -0.3, limp: 0.2, eyeless: true, outfit: 'robe',
   },
   chef: {
     height: 1.88, skin: 0x9aa39a, shirt: 0xe4e0d6, pants: 0x2a2a2e, sleeves: 'long',
-    arm: 0.5, hunch: 0.22, spread: 0.13, tilt: 0.12, limp: 0.3, eyeless: true, accessory: 'toque', outfit: 'apron', staff: true,
+    arm: 0.425, hunch: 0.22, spread: 0.13, tilt: 0.12, limp: 0.3, eyeless: true, accessory: 'toque', outfit: 'apron', staff: true,
   },
   maid: {
     height: 1.68, skin: 0xb0a89e, shirt: 0x1d1d24, pants: 0x1d1d24, hair: 0x2a2320, sleeves: 'long',
-    arm: 0.48, hunch: 0.28, spread: 0.14, tilt: -0.32, limp: 0, eyeless: true, outfit: 'apron', staff: true,
+    arm: 0.408, hunch: 0.28, spread: 0.14, tilt: -0.32, limp: 0, eyeless: true, outfit: 'apron', staff: true,
   },
   valet: {
     height: 1.92, skin: 0x9aa39a, shirt: 0x23272f, pants: 0x161a24, sleeves: 'long',
-    arm: 0.52, hunch: 0.2, spread: 0.12, tilt: 0.1, limp: 0.25, eyeless: true, accessory: 'cap', outfit: 'buttons', staff: true,
+    arm: 0.442, hunch: 0.2, spread: 0.12, tilt: 0.1, limp: 0.25, eyeless: true, accessory: 'cap', outfit: 'buttons', staff: true,
   },
   tourist: {
     height: 1.8, skin: 0xa8a294, shirt: 0x2a7a7a, pants: 0x8a7a5a, sleeves: 'short',
-    arm: 0.5, hunch: 0.38, spread: 0.16, tilt: 0.22, limp: 0.45, eyeless: true, outfit: 'camera',
+    arm: 0.425, hunch: 0.38, spread: 0.16, tilt: 0.22, limp: 0.45, eyeless: true, outfit: 'camera',
   },
 };
 
