@@ -1,9 +1,8 @@
 // Moteur audio entièrement procédural (Web Audio) : l'horreur passe par le son.
 // Les sons placés dans l'espace sont spatialisés (HRTF) et étouffés par les murs.
-import { WALL_DAMPING } from './config.js';
+import { DISTANT_SOUNDS, WALL_DAMPING, WALL_HEIGHT } from './config.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 /** Volume restant derrière `walls` murs : la même règle que pour l'ouïe des monstres. */
 const wallGain = (walls) => WALL_DAMPING ** walls;
@@ -40,6 +39,23 @@ function impulseResponse(ctx, seconds, decay) {
   for (let channel = 0; channel < 2; channel++) {
     const data = buffer.getChannelData(channel);
     for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** decay;
+  }
+  return buffer;
+}
+
+/**
+ * Frottement collé-glissé (plancher, gonds, charpente) : un train de petits chocs dont la
+ * cadence `rate(u)` (Hz) et la force `strength(u)` suivent l'avancement `u` de 0 à 1, avec
+ * `jitter` d'irrégularité. Les résonances du filtre qui suit donnent la matière.
+ */
+function stickSlip(ctx, seconds, rate, strength, jitter) {
+  const sampleRate = ctx.sampleRate;
+  const buffer = ctx.createBuffer(1, Math.ceil(sampleRate * seconds), sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let t = rand(0, 0.02); t < seconds; t += (1 + rand(-jitter, jitter)) / rate(t / seconds)) {
+    const start = Math.floor(t * sampleRate);
+    const force = strength(t / seconds) * rand(0.6, 1);
+    for (let i = 0; i < 64 && start + i < data.length; i++) data[start + i] += force * (Math.random() * 2 - 1) * Math.exp(-i / 10);
   }
   return buffer;
 }
@@ -88,7 +104,8 @@ export class AudioEngine {
     this.occlusion = () => 0;
     this.listener = { x: 0, y: 0, z: 0 };
     this.heartIn = 0;
-    this.ambientEventIn = rand(10, 20);
+    this.distantIn = rand(...DISTANT_SOUNDS.interval);
+    this.lastDistant = null;
   }
 
   start() {
@@ -279,9 +296,10 @@ export class AudioEngine {
     }
   }
 
-  growl(pos, level = 0.6) {
+  growl(pos, level = 0.6) { this.#growl(this.#output(pos), level); }
+
+  #growl(out, level) {
     const t = this.now;
-    const out = this.#output(pos);
     const throat = this.#distorted(out, 'lowpass', 600, 1);
     const amp = makeGain(this.ctx, 0, throat);
     for (const base of [62, 64.5]) {
@@ -581,41 +599,153 @@ export class AudioEngine {
     envelope(amp.gain, this.now, 0.4, 0.12, seconds - 0.4);
   }
 
-  #creak(pos) {
-    const t = this.now;
-    const out = this.#output(pos);
-    const filter = makeFilter(this.ctx, 'bandpass', 700, 12);
-    filter.frequency.linearRampToValueAtTime(1400, t + 0.7);
-    filter.frequency.linearRampToValueAtTime(900, t + 1.4);
-    const amp = makeGain(this.ctx, 0, out);
-    filter.connect(amp);
-    const osc = this.ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.value = 90;
-    osc.connect(filter);
-    envelope(amp.gain, t, 0.2, 0.25, 1.2);
-    osc.start(t);
-    osc.stop(t + 1.6);
+  // --- Bruits lointains de l'hôtel ----------------------------------------
+
+  /**
+   * Bruit lointain au hasard, pour que le silence ne soit jamais sûr : jamais deux fois de suite
+   * la même sorte. Chaque son part d'une direction au hasard ; son filtre (Hz) dit s'il est
+   * proche ou loin, derrière combien de cloisons.
+   */
+  #distantEvent() {
+    const sounds = {
+      floor: [3, () => this.#floorCreak(this.#distant(this.#around(), 2200))],
+      door: [3, () => this.#doorCreak(this.#distant(this.#around(), 3000))],
+      above: [2, () => this.#stepsAbove()],
+      pipes: [2, () => this.#pipes(this.#distant(this.#around(rand(-1, 1.5)), 1800))],
+      groan: [2, () => this.#groan(this.#distant(this.#around(), 900))],
+      slam: [1, () => this.#slam(this.#distant(this.#around(), 700))],
+      knock: [1, () => this.#knock(this.#distant(this.#around(), 1200))],
+      growl: [1, () => this.#growl(this.#distant(this.#around(), 500), 0.02)],
+      intercom: [1, () => this.staticBurst(0.6, 0.04)],
+    };
+    const choices = Object.entries(sounds).filter(([kind]) => kind !== this.lastDistant);
+    let roll = rand(0, choices.reduce((sum, [, [weight]]) => sum + weight, 0));
+    const [kind, [, play]] = choices.find(([, [weight]]) => (roll -= weight) < 0) ?? choices.at(-1);
+    this.lastDistant = kind;
+    play();
   }
 
-  #knock(pos) {
-    const out = this.#output(pos);
-    for (let i = 0; i < 3; i++) {
-      const t = this.now + i * 0.35;
-      envelope(this.#noise(t, 0.2, out, 'lowpass', 260).gain, t, 0.003, 0.9, 0.15);
+  /**
+   * Sortie d'un bruit lointain : seule sa direction compte. Ni affaiblissement par la distance
+   * ni murs comptés (on ne l'entendrait plus) : il est assourdi au-dessus de `muffle` Hz et
+   * noyé dans la réverbération.
+   */
+  #distant(pos, muffle) {
+    const input = makeFilter(this.ctx, 'lowpass', muffle);
+    const panner = makePanner(this.ctx, pos);
+    panner.rolloffFactor = 0;
+    input.connect(panner);
+    panner.connect(makeGain(this.ctx, 0.5 * DISTANT_SOUNDS.volume, this.sfx));
+    panner.connect(makeGain(this.ctx, 0.9 * DISTANT_SOUNDS.volume, this.reverbSend));
+    return input;
+  }
+
+  /** Point dans une direction au hasard autour du joueur, à `height` m au-dessus de son oreille. */
+  #around(height = 0, distance = 6) {
+    const angle = rand(0, Math.PI * 2);
+    const { x, y, z } = this.listener;
+    return { x: x + Math.cos(angle) * distance, y: y + height, z: z + Math.sin(angle) * distance };
+  }
+
+  /** Joue un frottement (`stickSlip`) à travers ses résonances `modes` : [fréquence, Q, niveau]. */
+  #rub(t, out, buffer, modes, level) {
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    const amp = makeGain(this.ctx, level, out);
+    for (const [frequency, q, gain] of modes) {
+      source.connect(makeFilter(this.ctx, 'bandpass', frequency, q)).connect(makeGain(this.ctx, gain, amp));
+    }
+    source.start(t);
+  }
+
+  /** Latte de plancher qui cède sous un poids, parfois deux fois (on change d'appui). */
+  #floorCreak(out, t = this.now, times = Math.random() < 0.5 ? 1 : 2) {
+    const base = rand(28, 45);
+    for (let i = 0, at = t; i < times; i++, at += rand(0.5, 1)) {
+      const buffer = stickSlip(this.ctx, rand(0.35, 0.75),
+        (u) => base * (1 + 0.8 * Math.sin(Math.PI * u)), (u) => Math.sin(Math.PI * u) ** 0.6, 0.3);
+      this.#rub(at, out, buffer, [[rand(380, 520), 6, 1], [rand(1000, 1400), 9, 0.5]], 4);
     }
   }
 
-  /** Bruit lointain au hasard autour du joueur, pour que le silence ne soit jamais sûr. */
-  #ambientEvent() {
-    const angle = rand(0, Math.PI * 2);
-    const distance = rand(10, 18);
-    const pos = {
-      x: this.listener.x + Math.cos(angle) * distance,
-      y: 1.5,
-      z: this.listener.z + Math.sin(angle) * distance,
-    };
-    pick([() => this.#creak(pos), () => this.#knock(pos), () => this.growl(pos, 0.35), () => this.staticBurst(0.6, 0.04)])();
+  /** Porte qu'on pousse lentement sur des gonds secs ; parfois elle bute contre le chambranle. */
+  #doorCreak(out) {
+    const t = this.now;
+    const seconds = rand(1.4, 2.8);
+    const low = rand(55, 85);
+    const high = rand(140, 230);
+    const wobble = rand(2, 4) * seconds;
+    const buffer = stickSlip(this.ctx, seconds,
+      (u) => low + (high - low) * Math.sin(Math.PI * u) + 12 * Math.sin(2 * Math.PI * wobble * u),
+      (u) => Math.min(1, u * 6, (1 - u) * 4) * (0.75 + 0.25 * Math.sin(2 * Math.PI * wobble * u)), 0.05);
+    this.#rub(t, out, buffer, [[rand(700, 1000), 8, 1], [rand(1600, 2200), 10, 0.7], [rand(2800, 3400), 12, 0.35]], 3);
+    if (Math.random() < 0.4) this.#thud(t + seconds + rand(0.1, 0.4), out, 0.5);
+  }
+
+  /** Quelqu'un marche lentement à l'étage du dessus, puis s'arrête net. */
+  #stepsAbove() {
+    const start = this.#around(WALL_HEIGHT, rand(1, 5));
+    const heading = rand(0, Math.PI * 2);
+    const pace = rand(0.75, 1.1);
+    const count = 3 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < count; i++) {
+      const pos = { x: start.x + Math.cos(heading) * 0.7 * i, y: start.y, z: start.z + Math.sin(heading) * 0.7 * i };
+      const out = this.#distant(pos, 380);
+      const t = this.now + i * pace * rand(0.92, 1.08);
+      envelope(this.#noise(t, 0.2, out, 'lowpass', 180).gain, t, 0.006, 0.3, 0.16);
+      this.#thud(t, out, 0.3);
+      if (Math.random() < 0.35) this.#floorCreak(this.#distant(pos, 900), t + 0.05, 1);
+    }
+  }
+
+  /** Tuyauterie : l'eau gronde dans les conduites, puis des coups de bélier. */
+  #pipes(out) {
+    const t = this.now;
+    const seconds = rand(1, 1.8);
+    const groan = makeFilter(this.ctx, 'bandpass', rand(250, 350), 5);
+    groan.connect(out);
+    const { osc, amp } = this.#tone(t, 'sawtooth', rand(70, 110), seconds, groan);
+    const vibrato = this.ctx.createOscillator();
+    vibrato.frequency.value = rand(4, 7);
+    vibrato.connect(makeGain(this.ctx, 3, osc.frequency));
+    vibrato.start(t);
+    vibrato.stop(t + seconds + 0.05);
+    envelope(amp.gain, t, seconds * 0.4, 0.15, seconds * 0.6);
+    const knocks = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0, at = t + seconds * rand(0.6, 0.9); i < knocks; i++, at += rand(0.12, 0.45)) {
+      const pitch = rand(380, 520);
+      for (const [ratio, level] of [[1, 0.12], [2.76, 0.06]]) {
+        envelope(this.#tone(at, 'sine', pitch * ratio, 0.4, out).amp.gain, at, 0.002, level, 0.3);
+      }
+      envelope(this.#noise(at, 0.05, out, 'lowpass', 1500).gain, at, 0.001, 0.1, 0.04);
+    }
+  }
+
+  /** Une porte claque, loin, et sa serrure cliquette. */
+  #slam(out) {
+    const t = this.now;
+    this.#thud(t, out, 1);
+    envelope(this.#noise(t, 0.25, out, 'lowpass', 500).gain, t, 0.002, 1, 0.2);
+    for (const delay of [0.07, 0.13]) {
+      envelope(this.#noise(t + delay, 0.04, out, 'bandpass', 1400, 2).gain, t + delay, 0.001, 0.25, 0.03);
+    }
+  }
+
+  /** La charpente ou les câbles de l'ascenseur gémissent, longuement, très bas. */
+  #groan(out) {
+    const base = rand(9, 15);
+    const buffer = stickSlip(this.ctx, rand(2.5, 4),
+      (u) => base * (1 + 0.5 * Math.sin(Math.PI * u * 1.5)), (u) => Math.sin(Math.PI * u) ** 0.8, 0.25);
+    this.#rub(this.now, out, buffer, [[rand(110, 160), 5, 1], [rand(260, 340), 7, 0.6]], 10);
+  }
+
+  /** Deux ou trois coups frappés à une porte, irréguliers. */
+  #knock(out) {
+    const knocks = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0, t = this.now; i < knocks; i++, t += rand(0.28, 0.45)) {
+      envelope(this.#noise(t, 0.2, out, 'lowpass', 260).gain, t, 0.003, 0.6, 0.15);
+      this.#thud(t, out, 0.3);
+    }
   }
 
   #startAmbience() {
@@ -648,18 +778,21 @@ export class AudioEngine {
     }
   }
 
-  /** `fear` (0 à 1) règle le cœur, `hum` (0 à 1) la proximité d'un néon allumé. */
-  update(dt, { fear, hum }) {
+  /**
+   * `fear` (0 à 1) règle le cœur, `hum` (0 à 1) la proximité d'un néon allumé ; `distant` dit
+   * si le moment se prête à un bruit lointain (en jeu, personne ne parle), sinon il attend.
+   */
+  update(dt, { fear, hum, distant }) {
     this.hum.gain.setTargetAtTime(0.012 + hum * 0.06, this.now, 0.2);
     this.heartIn -= dt;
     if (fear > 0.05 && this.heartIn <= 0) {
       this.heartbeat(fear);
       this.heartIn = 1.15 - fear * 0.7;
     }
-    this.ambientEventIn -= dt;
-    if (this.ambientEventIn <= 0) {
-      this.#ambientEvent();
-      this.ambientEventIn = rand(12, 26);
+    this.distantIn -= dt;
+    if (this.distantIn <= 0 && distant) {
+      this.#distantEvent();
+      this.distantIn = rand(...DISTANT_SOUNDS.interval);
     }
   }
 }

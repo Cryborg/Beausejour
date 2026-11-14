@@ -36,15 +36,21 @@ export const LIGHTS_PER_FLOOR = 9;
  *   fait grésiller, même sous courant ; elle se calme ensuite `cooldown` s.
  * - `breath` (player.js) : à l'arrêt, l'œil monte et descend de `height` m toutes les `period` s ;
  *   la peur rend le souffle jusqu'à `fearFactor` fois plus ample et plus rapide.
- * - `grain` (hud.js) : grain de film en jeu, opacité au calme et à peur maximale.
  */
 export const ATMOSPHERE = {
   dust: { count: 2600, range: 9, size: 13, drift: 0.02, beamRange: 9, lampRadius: 4.5 },
   halo: { size: 0.9, opacity: 0.55, emergencyOpacity: 0.35 },
   monsterFlicker: { distance: 4, cooldown: 2.5 },
   breath: { height: 0.012, period: 4.2, fearFactor: 2.2 },
-  grain: { calm: 0.06, fear: 0.16 },
 };
+
+/**
+ * Bruits lointains de l'hôtel (audio.js) : plancher, gonds, pas à l'étage du dessus,
+ * tuyauterie, porte qui claque... Ponctuels, pour le joueur seul (les monstres ne les entendent
+ * pas) et jamais pendant une réplique. Un toutes les `interval` s (bornes du tirage) ;
+ * `volume` les règle tous.
+ */
+export const DISTANT_SOUNDS = { interval: [9, 22], volume: 1 };
 
 export const PLAYER = {
   radius: 0.3,

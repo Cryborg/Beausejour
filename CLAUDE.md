@@ -12,6 +12,11 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   reformuler avec deux points, une virgule, un point ou des parenthèses.
 - Pas de nappe sonore continue (pluie, souffle, bruit blanc) : Franck la trouve désagréable,
   pas angoissante. La tension vient des sons ponctuels (pas, portes, sonneries, monstres).
+  Les bruits lointains de l'hôtel (`#distantEvent` d'`audio.js`, réglés par `DISTANT_SOUNDS` :
+  plancher, gonds, pas à l'étage du dessus, tuyauterie, porte qui claque...) ne viennent que
+  d'une direction, sans murs comptés ni affaiblissement par la distance, sinon on ne les
+  entend plus. Ce ne sont pas des bruits du jeu : les monstres ne les entendent pas, et ils
+  attendent qu'aucune réplique ne passe.
 - Identifiants du code en anglais, commentaires et documentation en français.
 - Commits en français, à l'indicatif (« Ajoute la suite du 5e… »).
 
@@ -136,8 +141,9 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   de la torche ou près d'un plafonnier allumé de la même zone), halo des ampoules allumées
   (`lights.js`, opacité liée à `setLit`), lampe qui grésille au passage d'un monstre (`disturb`,
   même sous courant ; le monstre ne voit toujours rien), souffle de la caméra à l'arrêt qui
-  s'accélère avec la peur (`player.js`), grain de film en jeu qui s'épaissit avec elle (`hud.js`).
-  La poussière est masquée pendant le rendu des caméras de surveillance.
+  s'accélère avec la peur (`player.js`). La poussière est masquée pendant le rendu des caméras
+  de surveillance. Pas de grain ni de bruit d'image en jeu (Franck n'en veut pas) : le grain et
+  le balayage sont réservés à la vue des caméras.
 - La caméra de surveillance peut filmer un autre étage : on affiche cet étage (et ses zones)
   le temps du rendu, en « vision nocturne » (`setNightVision` : elle voit aussi dans les pièces
   noires), puis on rend l'étage du joueur.

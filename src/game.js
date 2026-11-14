@@ -836,7 +836,7 @@ export class Game {
     for (const light of lights) {
       if (light.isLit) hum = Math.max(hum, clamp01(1 - light.position.distanceTo(this.camera.position) / 7));
     }
-    this.audio.update(dt, { fear, hum });
+    this.audio.update(dt, { fear, hum, distant: active && this.voice.silentFor > 0 });
     this.hud.setFear(fear);
     this.player.fear = fear;
   }
