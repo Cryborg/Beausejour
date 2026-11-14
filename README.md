@@ -103,6 +103,11 @@ aux caméras, les gâchettes zooment. Les écrans se parcourent à la croix et A
 commandes de l'appareil utilisé en dernier ; un monstre qui attrape le joueur fait vibrer la
 manette. Le navigateur exige un premier clic ou une touche du clavier sur la page avant
 d'autoriser le son : l'écran titre le demande si besoin, ensuite tout se joue à la manette.
+Une manette appairée ne se montre au jeu qu'après un appui sur un de ses boutons, la page au
+premier plan : l'écran titre affiche alors « Manette connectée ». Sous Linux, si rien ne
+s'affiche alors que le système voit la manette (manette Nintendo surtout), Chrome n'a pas le
+droit de lire son accès brut (`/dev/hidraw*`, réservé à root) : `sudo apt install
+steam-devices` (règles udev des manettes de jeu), puis rallumer la manette et relancer Chrome.
 
 Sauvegarde : automatique à chaque arrivée sur un étage, ou depuis l'écran de pause (Échap).
 L'écran titre propose alors de continuer la partie ou d'en commencer une nouvelle ; les codes
