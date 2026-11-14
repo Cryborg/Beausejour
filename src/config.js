@@ -112,7 +112,7 @@ export const PHONE = {
   outside: '9',
   /** Le gérant appelle la chambre où l'on traîne : après tant de secondes, puis au plus tous les… */
   prankAfter: 35,
-  prankCooldown: 300,
+  prankCooldown: 60,
 };
 
 /**

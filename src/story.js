@@ -612,8 +612,8 @@ export function installStory(game) {
     lastRoom = room ?? null;
     if (!room || roomTime < PHONE.prankAfter || prankIn > 0) return;
     const phone = game.floor.phones.find((p) => p.room === room);
-    // Plus rien à dire : le gérant n'appelle plus.
-    if (!phone || phone.ringing || exhausted('prank')) return;
+    // La sonnerie est la punition : elle revient même quand le gérant n'a plus rien à dire.
+    if (!phone || phone.ringing) return;
     prankIn = PHONE.prankCooldown;
     game.ringPhone(phone, { rings: 6, onAnswer: () => say('prank') });
   }
