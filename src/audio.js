@@ -1,6 +1,6 @@
 // Moteur audio entièrement procédural (Web Audio) : l'horreur passe par le son.
 // Les sons placés dans l'espace sont spatialisés (HRTF) et étouffés par les murs.
-import { DISTANT_SOUNDS, WALL_DAMPING, WALL_HEIGHT } from './config.js';
+import { DISTANT_SOUNDS, HANDSET, WALL_DAMPING, WALL_HEIGHT } from './config.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -76,6 +76,14 @@ function envelope(param, t, attack, peak, release) {
   param.exponentialRampToValueAtTime(0.0001, t + attack + release);
 }
 
+/** Enveloppe tenue : un plateau à `level` pendant `length` s, fondu aux bords pour ne pas claquer. */
+function sustain(param, t, level, length, fade = 0.012) {
+  param.setValueAtTime(0, t);
+  param.linearRampToValueAtTime(level, t + fade);
+  param.setValueAtTime(level, t + length - fade);
+  param.linearRampToValueAtTime(0, t + length);
+}
+
 function setPosition(node, { x, y, z }) {
   if (node.positionX) {
     node.positionX.value = x;
@@ -124,6 +132,7 @@ export class AudioEngine {
     this.reverbSend = makeGain(ctx, 0.45, reverb);
     this.noiseBuffer = whiteNoise(ctx, 3);
     this.distortion = distortionCurve(40);
+    this.lineDistortion = distortionCurve(HANDSET.saturation);
     this.#startAmbience();
     return ctx.resume();
   }
@@ -534,23 +543,43 @@ export class AudioEngine {
   }
 
   /**
-   * Ce qu'on entend dans le combiné : tonalité (`dial`), retour d'appel (`ringback`),
-   * occupé (`busy`) ou ligne coupée (`dead`), pendant `seconds` secondes.
+   * Ce qu'on entend dans le combiné pendant `seconds` secondes, aux tonalités du réseau
+   * français (440 Hz tenus) : tonalité d'invitation continue (`dial`), retour d'appel
+   * (`ringback` : le temps d'établir l'appel, puis `HANDSET.ring` s de tonalité toutes les
+   * `HANDSET.period` s ; une tonalité commencée va à son terme), occupé (`busy` : 0,5 s sur
+   * 0,5 s) ou numéro non attribué (`dead` : trois notes qui montent).
    */
   handset(kind, seconds = 2) {
     const t = this.now;
-    const bus = makeGain(this.ctx, 1, this.sfx);
-    const beeps = {
-      dial: [[0, seconds]],
-      ringback: Array.from({ length: Math.ceil(seconds / 3) }, (_, i) => [i * 3, 1.5]),
-      busy: Array.from({ length: Math.ceil(seconds / 0.5) }, (_, i) => [i * 0.5, 0.25]),
-      dead: [[0, 0.3], [0.4, 0.3], [0.8, 0.3]],
+    const cadence = (start, on, period) => {
+      const tones = [];
+      for (let at = start; at < seconds; at += period) tones.push([at, on, 440]);
+      return tones;
+    };
+    const tones = {
+      dial: [[0, seconds, 440]],
+      ringback: cadence(HANDSET.connect, HANDSET.ring, HANDSET.period),
+      busy: cadence(0, 0.5, 1),
+      dead: [950, 1400, 1800].map((frequency, i) => [i * 0.33, 0.33, frequency]),
     }[kind];
-    const frequency = kind === 'dead' ? 950 : 440;
-    for (const [offset, length] of beeps) {
+    const earpiece = this.#earpiece();
+    for (const [offset, length, frequency] of tones) {
       const at = t + offset;
-      envelope(this.#tone(at, 'sine', frequency, length, bus).amp.gain, at, 0.01, 0.06, length);
+      sustain(this.#tone(at, 'sine', frequency, length, earpiece).amp.gain, at, 1, length);
     }
+  }
+
+  /**
+   * Écouteur du combiné : la tonalité, pleine échelle, sature un peu (des harmoniques, sinon
+   * une sinusoïde pure sonne comme un diapason), puis la bande étroite d'une ligne téléphonique.
+   */
+  #earpiece() {
+    const shaper = this.ctx.createWaveShaper();
+    shaper.curve = this.lineDistortion;
+    shaper.connect(makeFilter(this.ctx, 'highpass', 350, 0.7))
+      .connect(makeFilter(this.ctx, 'lowpass', 3000, 0.7))
+      .connect(makeGain(this.ctx, HANDSET.level, this.sfx));
+    return shaper;
   }
 
   /** Bip de touche (fréquences doubles, comme un vrai clavier de téléphone). */

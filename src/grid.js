@@ -22,6 +22,15 @@ export const isStairPortal = (from, to) => (from === 'A' && to === 'M') || (from
  */
 export const DOOR_CHARS = new Set(['D', 'F', 'X']);
 
+/** Cases qui ferment une pièce : murs, fenêtres, rideau, portes. */
+export const WALL_LIKE = new Set(['#', 'W', 'R', ...DOOR_CHARS]);
+
+/**
+ * Demi-épaisseur (m) de ce qui arrête le passage dans une porte fermée : son battant, au
+ * milieu de l'embrasure. Le reste de la case (l'embrasure de part et d'autre) reste libre.
+ */
+const LEAF_HALF_THICKNESS = 0.05;
+
 export const toCell = (v) => Math.floor(v / CELL);
 export const cellCenter = (cx, cz) => ({ x: cx * CELL + CELL / 2, z: cz * CELL + CELL / 2 });
 
@@ -118,6 +127,21 @@ export class Grid {
 
   doorCells() { return [...DOOR_CHARS].flatMap((ch) => this.cellsOf(ch)); }
 
+  /**
+   * Vrai si le mur de cette case court le long de l'axe x (voisins gauche et droite pleins) :
+   * le battant d'une porte s'y étend en x, et on la franchit en z.
+   */
+  runsAlongX(cx, cz) { return WALL_LIKE.has(this.char(cx - 1, cz)) && WALL_LIKE.has(this.char(cx + 1, cz)); }
+
+  /**
+   * Distance signée (m) du point au plan du battant de la porte (cx, cz), qui passe par le
+   * centre de la case : son signe dit de quel côté de la porte est le point.
+   */
+  leafOffset(cx, cz, x, z) {
+    const c = cellCenter(cx, cz);
+    return this.runsAlongX(cx, cz) ? z - c.z : x - c.x;
+  }
+
   isClosedDoor(cx, cz) { return this.closed.has(this.key(cx, cz)); }
 
   isLockedDoor(cx, cz) { return this.locked.has(this.key(cx, cz)); }
@@ -164,21 +188,52 @@ export class Grid {
     return this.obstacles.find(inside) ?? null;
   }
 
-  /** Boîte de collision d'une case, ou null si elle est libre. */
+  /**
+   * Boîte de collision d'une case, ou null si elle est libre. Celle d'une porte fermée n'est
+   * que son battant : on peut se tenir dans l'embrasure, d'un côté ou de l'autre.
+   */
   solidBox(cx, cz) {
     if (!this.isBlocked(cx, cz)) return null;
-    return { minX: cx * CELL, maxX: (cx + 1) * CELL, minZ: cz * CELL, maxZ: (cz + 1) * CELL, top: Infinity };
+    const box = { minX: cx * CELL, maxX: (cx + 1) * CELL, minZ: cz * CELL, maxZ: (cz + 1) * CELL, top: Infinity };
+    if (!this.isDoor(cx, cz)) return box;
+    const c = cellCenter(cx, cz);
+    return this.runsAlongX(cx, cz)
+      ? { ...box, minZ: c.z - LEAF_HALF_THICKNESS, maxZ: c.z + LEAF_HALF_THICKNESS }
+      : { ...box, minX: c.x - LEAF_HALF_THICKNESS, maxX: c.x + LEAF_HALF_THICKNESS };
   }
 
-  /** Nombre de murs traversés par le segment A→B (échantillonné tous les 25 cm). */
+  /**
+   * Nombre de murs traversés par le segment A→B (échantillonné tous les 25 cm). Une porte
+   * fermée compte quand on passe d'un côté de son battant à l'autre : un point dans son
+   * embrasure s'entend sans mur de son côté.
+   */
   wallsBetween(ax, az, bx, bz) {
     const length = Math.hypot(bx - ax, bz - az);
     const steps = Math.ceil(length / 0.25);
     let walls = 0;
     let inside = false;
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
-      const blocked = this.blocksSound(toCell(ax + (bx - ax) * t), toCell(az + (bz - az) * t));
+    /** Porte fermée où se trouve l'échantillon et dernier côté de son battant vu (0 : sur le plan). */
+    let door = null;
+    for (let i = 0; i <= steps; i++) {
+      const t = steps === 0 ? 0 : i / steps;
+      const x = ax + (bx - ax) * t;
+      const z = az + (bz - az) * t;
+      const [cx, cz] = [toCell(x), toCell(z)];
+      if (this.isDoor(cx, cz) && this.isClosedDoor(cx, cz)) {
+        inside = false;
+        const key = this.key(cx, cz);
+        const side = Math.sign(this.leafOffset(cx, cz, x, z));
+        if (door?.key !== key) door = { key, side };
+        else if (side !== 0) {
+          if (door.side !== 0 && side !== door.side) walls++;
+          door.side = side;
+        }
+        continue;
+      }
+      door = null;
+      // Les extrémités ne comptent pas : une source plaquée contre un mur n'est pas dedans.
+      if (i === 0 || i === steps) continue;
+      const blocked = this.blocksSound(cx, cz);
       if (blocked && !inside) walls++;
       inside = blocked;
     }

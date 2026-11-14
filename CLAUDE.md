@@ -111,8 +111,10 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 2. Chaque mur traversé divise un bruit par 3 (`WALL_DAMPING`) sans jamais l'arrêter : sa portée
    pour les monstres, son volume pour le joueur. Seule exception voulue : la sonnerie d'un
    téléphone porte à `PHONE.radius` mètres à travers les murs (`throughWalls`), sur l'étage du
-   téléphone. Le mobilier ne bloque ni le son ni la vue. Une porte fermée compte comme un mur ;
-   son état vit dans la grille (`Grid.setDoorClosed`, `unlock`). Un monstre ne défonce une porte
+   téléphone. Le mobilier ne bloque ni le son ni la vue. Une porte fermée compte comme un mur,
+   mais à son seul battant, au milieu de l'embrasure de 2 m (`solidBox`, `wallsBetween` de
+   `grid.js`) : on se tient dans l'embrasure d'un côté ou de l'autre, et un contact à travers
+   elle ne tue pas. Son état vit dans la grille (`Grid.setDoorClosed`, `unlock`). Un monstre ne défonce une porte
    fermée que s'il accourt vers un bruit et qu'elle est sur son chemin (`Monster.hunting`) ;
    jamais une porte verrouillée. En ronde, il ne passe que par les portes ouvertes
    (`Monster.roamable`) : une porte fermée devant lui le fait repartir ailleurs.
@@ -180,7 +182,8 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   battant s'enfonce dans le mur de l'embrasure. Toute porte s'ouvre vers l'intérieur de sa
   pièce : la chambre déclarée, sinon le plus petit des deux espaces qu'elle sépare (cage
   d'escalier, bureau ; `innerSide` de `world.js`). Un meuble posé contre le mur de la porte
-  doit laisser la place au battant (1,8 m de long).
+  doit laisser la place au battant (1,8 m de long). On ne peut pas fermer une porte quand on
+  se tient sur le passage de son battant (`Door.obstructs`), partout ailleurs si.
 
 ## Modèles 3D
 

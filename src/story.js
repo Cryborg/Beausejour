@@ -1,7 +1,7 @@
 // Scénario : répliques, énigmes, objets interactifs et déclencheurs de l'hôtel.
 // Le jeu (game.js) fournit la mécanique ; ce module décide de ce qui se raconte.
 // Les étages sont désignés par leur nom court (`label` de levels.js), jamais par un objet gardé.
-import { CHATTER, INVENTORY, NOISE, PHONE } from './config.js';
+import { CHATTER, HANDSET, INVENTORY, NOISE, PHONE } from './config.js';
 import { ITEMS, roomKey, throwableItem } from './inventory.js';
 import { LEVELS } from './levels.js';
 import { SAFE_CODE, TECH_CODE, ALARM_TIME } from './puzzle.js';
@@ -165,7 +165,7 @@ export function installStory(game) {
           if (door.locked) return lockedLabel(door);
           const name = door.room?.number ? ` ${door.room.number}` : '';
           if (!door.isOpen) return `Ouvrir la porte${name}`;
-          return door.contains(game.player.position) ? null : `Fermer la porte${name}`;
+          return door.obstructs(game.player.position) ? null : `Fermer la porte${name}`;
         },
         use: () => (door.locked ? useLockedDoor(door) : game.toggleDoor(door)),
       });
@@ -254,8 +254,9 @@ export function installStory(game) {
 
   function call(from, number) {
     if (number === PHONE.outside) {
-      game.audio.handset('ringback', 2);
-      setTimeout(() => say('outside'), 1500);
+      // Une tonalité de retour d'appel, et le gérant décroche.
+      game.audio.handset('ringback', HANDSET.connect + 0.1);
+      setTimeout(() => say('outside'), (HANDSET.connect + HANDSET.ring) * 1000);
       return;
     }
     if (number === from.number) {

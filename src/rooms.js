@@ -1,10 +1,7 @@
 // Pièces d'un étage, déduites de la carte : sans three.js, pour servir aussi au vérificateur
 // de niveaux (tools/verifier-niveaux.mjs).
 import { CELL } from './config.js';
-import { DOOR_CHARS, NEIGHBORS } from './grid.js';
-
-/** Cases qui ferment une pièce : murs, fenêtres, rideau, portes. */
-export const WALL_LIKE = new Set(['#', 'W', 'R', ...DOOR_CHARS]);
+import { NEIGHBORS, WALL_LIKE } from './grid.js';
 
 /** Côté de la porte où se trouve la pièce, quand elle en a une de chaque côté (`side`). */
 const SIDES = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] };

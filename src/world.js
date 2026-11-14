@@ -1,14 +1,14 @@
 // Construit la géométrie 3D d'un étage à partir de sa carte, de ses chambres et de ses
 // accessoires (levels.js).
 import * as THREE from 'three';
-import { CELL, DOOR_HEIGHT, THROW, WALL_HEIGHT } from './config.js';
+import { CELL, DOOR_HEIGHT, PLAYER, THROW, WALL_HEIGHT } from './config.js';
 import { ALARM_TIME } from './puzzle.js';
 import { FURNITURE, ROOM_LAYOUTS } from './levels.js';
-import { DOOR_CHARS, NEIGHBORS, STAIR_CHARS, cellCenter, toCell, wallFace } from './grid.js';
+import { DOOR_CHARS, NEIGHBORS, STAIR_CHARS, WALL_LIKE, cellCenter, wallFace } from './grid.js';
 import { FlickerLight } from './lights.js';
 import { instantiate } from './models.js';
 import { buildStairTower } from './stairs.js';
-import { WALL_LIKE, findRooms, region } from './rooms.js';
+import { findRooms, region } from './rooms.js';
 import * as P from './props.js';
 import * as T from './textures.js';
 
@@ -30,6 +30,11 @@ const CARPET_BORDER_REPEAT = Math.round(CELL / (CARPET_BORDER * 3));
  */
 const DOOR_SWING = 1.52;
 const DOOR_SPEED = { push: 2.2, bash: 7 };
+/** Largeur (m) d'un battant de porte : la case moins le chambranle. */
+const DOOR_LEAF = CELL - 0.2;
+
+/** Direction (plan xz) du battant pour une rotation `yaw` de son pivot : son +x local. */
+const leafDirection = (yaw) => ({ x: Math.cos(yaw), z: -Math.sin(yaw) });
 
 /**
  * Porte battante. La grille tient son état (ouverte, fermée, verrouillée), qui décide du
@@ -52,6 +57,9 @@ class Door {
     this.speed = DOOR_SPEED.push;
     const c = cellCenter(...cell);
     this.position = { x: c.x, y: 1.2, z: c.z };
+    this.hinge = { x: pivot.position.x, z: pivot.position.z };
+    this.closedDirection = leafDirection(this.baseYaw);
+    this.openDirection = leafDirection(this.baseYaw - swing * DOOR_SWING);
     this.update(0);
   }
 
@@ -83,8 +91,19 @@ class Door {
     this.update(0);
   }
 
-  /** Vrai si le point est dans l'embrasure : la porte ne s'y referme pas. */
-  contains({ x, z }) { return toCell(x) === this.cell[0] && toCell(z) === this.cell[1]; }
+  /**
+   * Vrai si le joueur, à ce point, est sur le passage du battant qui se referme (le quart de
+   * cercle entre la porte ouverte et la porte fermée) : elle ne se ferme pas sur lui. Partout
+   * ailleurs, embrasure comprise, on peut la fermer.
+   */
+  obstructs({ x, z }) {
+    const dx = x - this.hinge.x;
+    const dz = z - this.hinge.z;
+    const r = PLAYER.radius;
+    const alongClosed = dx * this.closedDirection.x + dz * this.closedDirection.z;
+    const alongOpen = dx * this.openDirection.x + dz * this.openDirection.z;
+    return alongClosed > -r && alongOpen > -r && Math.hypot(dx, dz) < DOOR_LEAF + r;
+  }
 
   update(dt) {
     const delta = this.target - this.openness;
@@ -329,9 +348,6 @@ function addWalls(floor, index) {
   });
 }
 
-/** Vrai si le mur de cette case court le long de l'axe x (voisins gauche et droite pleins). */
-const runsAlongX = (grid, x, z) => WALL_LIKE.has(grid.char(x - 1, z)) && WALL_LIKE.has(grid.char(x + 1, z));
-
 /**
  * Pièce d'une porte qui n'en déclare pas (cage d'escalier, bureau, réserve) : jamais le
  * couloir, qui se reconnaît à ce qu'il dessert plus de portes que la pièce. À égalité, le
@@ -363,7 +379,7 @@ function addWindows(floor) {
   const sides = new Set();
   for (const [x, z] of grid.cellsOf('W')) {
     const c = cellCenter(x, z);
-    const alongX = runsAlongX(grid, x, z);
+    const alongX = grid.runsAlongX(x, z);
     group.add(P.block(CELL, 0.9, CELL, wallMaterial, c.x, 0.45, c.z));
     group.add(P.block(CELL, 0.5, CELL, wallMaterial, c.x, WALL_HEIGHT - 0.25, c.z));
     const frame = new THREE.Group();
@@ -424,7 +440,7 @@ function addDoors(floor) {
     const kind = nearStairs ? 'fire' : room && !room.layoutDef.service ? 'room' : 'service';
     const lintelHeight = WALL_HEIGHT - DOOR_HEIGHT;
     group.add(P.block(CELL, lintelHeight, CELL, floor.wallMaterial, c.x, DOOR_HEIGHT + lintelHeight / 2, c.z));
-    const alongX = runsAlongX(grid, x, z);
+    const alongX = grid.runsAlongX(x, z);
     const frame = new THREE.Group();
     frame.position.set(c.x, 0, c.z);
     frame.rotation.y = alongX ? 0 : Math.PI / 2;
@@ -437,7 +453,7 @@ function addDoors(floor) {
     const pivot = new THREE.Group();
     pivot.position.set(alongX ? x * CELL + 0.1 : c.x, 0, alongX ? c.z : z * CELL + 0.1);
     pivot.rotation.y = alongX ? 0 : -Math.PI / 2;
-    const width = CELL - 0.2;
+    const width = DOOR_LEAF;
     const panel = P.block(width, DOOR_HEIGHT - 0.02, 0.06, P.lambert(0xffffff, { map: T.doorTexture(kind) }), width / 2, DOOR_HEIGHT / 2, 0);
     pivot.add(panel);
     for (const side of [-1, 1]) {

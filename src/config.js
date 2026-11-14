@@ -116,6 +116,13 @@ export const PHONE = {
 };
 
 /**
+ * Combiné (`AudioEngine.handset`) : silence avant le premier retour d'appel, le temps que la
+ * ligne s'établisse (s) ; chaque retour d'appel, `ring` s de tonalité toutes les `period` s ;
+ * saturation de l'écouteur (courbe de distorsion) ; volume.
+ */
+export const HANDSET = { connect: 0.6, ring: 1.5, period: 5, saturation: 2, level: 0.17 };
+
+/**
  * Répliques tirées au hasard parmi des variantes (`chase-1`, `idle-2`…) : chacune revient au
  * plus `repeats` fois par partie, après les autres et jamais deux fois de suite. Le gérant
  * commente une poursuite au plus toutes les `chaseCooldown` s, et fait une annonce toutes les

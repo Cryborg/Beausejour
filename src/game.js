@@ -210,8 +210,8 @@ export class Game {
   }
 
   /**
-   * Le joueur ouvre ou ferme une porte : ça s'entend un peu. Le bruit part de lui, du côté
-   * où il se tient : pris dans l'embrasure, il serait étouffé par la porte qu'on vient de fermer.
+   * Le joueur ouvre ou ferme une porte : ça s'entend un peu. Le bruit part de lui, de son côté
+   * du battant : la porte qu'il vient de fermer l'étouffe pour qui est de l'autre côté.
    */
   toggleDoor(door) {
     if (door.isOpen) door.close();
@@ -507,8 +507,11 @@ export class Game {
       this.#updateProjectiles(dt);
       this.#checkTriggers();
       this.story.update(dt);
-      const catcher = floor.monsters.find((m) => m.walker.distanceTo(this.player.position) < MONSTER.catchDistance
-        && Math.abs(floor.grid.heightAt(m.position.x, m.position.z) - this.player.ground) < 1);
+      // Contact : jamais à travers une porte fermée, dont on peut frôler le battant.
+      const { position } = this.player;
+      const catcher = floor.monsters.find((m) => m.walker.distanceTo(position) < MONSTER.catchDistance
+        && Math.abs(floor.grid.heightAt(m.position.x, m.position.z) - this.player.ground) < 1
+        && floor.grid.wallsBetween(m.position.x, m.position.z, position.x, position.z) === 0);
       if (catcher) this.#die(catcher);
     }
     this.#updateAudio(dt, active);
