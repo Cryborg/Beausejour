@@ -94,6 +94,16 @@ Inventaire : une barre en bas de l'écran, six cases (dix avec le sac à dos oub
 bagagerie). La molette ou les touches 1 à 0 choisissent l'objet ; G lance celui qui est choisi.
 Une clé reste dans sa serrure et le fusible dans l'armoire : leur case se libère.
 
+Manette (Bluetooth ou USB, disposition standard ; noms Xbox, A étant la croix d'une manette
+PlayStation) : stick gauche pour se déplacer (une petite poussée avance lentement), stick droit
+pour regarder, LT maintenue pour courir, B pour s'accroupir, A pour interagir, X pour la lampe,
+RT pour lancer, LB et RB (ou la croix) pour l'inventaire, Y pour l'aide, Start pour la pause.
+Aux claviers à code, haut et bas choisissent le chiffre, A le tape, X efface, Y valide, B ferme ;
+aux caméras, les gâchettes zooment. Les écrans se parcourent à la croix et A. L'écran cite les
+commandes de l'appareil utilisé en dernier ; un monstre qui attrape le joueur fait vibrer la
+manette. Le navigateur exige un premier clic ou une touche du clavier sur la page avant
+d'autoriser le son : l'écran titre le demande si besoin, ensuite tout se joue à la manette.
+
 Sauvegarde : automatique à chaque arrivée sur un étage, ou depuis l'écran de pause (Échap).
 L'écran titre propose alors de continuer la partie ou d'en commencer une nouvelle ; les codes
 tirés au hasard sont gardés avec la partie.

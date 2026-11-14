@@ -54,6 +54,21 @@ export const PLAYER = {
   mouseSensitivity: 0.0022,
 };
 
+/**
+ * Manette (input.js), disposition standard de la Gamepad API. `deadzone` : part de la course
+ * d'un stick ignorée au repos (l'usure le fait dériver). `look` : vitesse de rotation de la vue
+ * stick à fond (rad/s) ; `lookCurve` : exposant qui adoucit les petites poussées, pour viser
+ * finement. `trigger` : enfoncement d'une gâchette compté comme un appui. `rumble` : vibration
+ * quand un monstre attrape le joueur (durée en ms, force des deux moteurs de 0 à 1).
+ */
+export const PAD = {
+  deadzone: 0.18,
+  look: 2.6,
+  lookCurve: 1.8,
+  trigger: 0.4,
+  rumble: { duration: 700, strong: 1, weak: 0.6 },
+};
+
 /** Vitesse (m/s), longueur de foulée (m), rayon de bruit (m) et volume par allure. */
 export const GAIT = {
   crouch: { speed: 1.4, stride: 0.75, noise: 1.6, volume: 0.12 },

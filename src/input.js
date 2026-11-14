@@ -1,5 +1,7 @@
-// Clavier et souris. Les touches sont lues par position physique (`code`) :
-// ZQSD sur AZERTY et WASD sur QWERTY donnent les mêmes codes.
+// Clavier, souris et manette. Les touches sont lues par position physique (`code`) :
+// ZQSD sur AZERTY et WASD sur QWERTY donnent les mêmes codes. Les boutons de la manette
+// prennent des codes du même genre (`PadA`, `PadStart`…), lus avec les mêmes méthodes.
+import { PAD, PLAYER } from './config.js';
 
 const DIGIT_CODES = new Map();
 for (let d = 0; d <= 9; d++) {
@@ -13,6 +15,35 @@ DIGIT_CODES.set('NumpadSubtract', '-');
 /** Touches dont le comportement par défaut du navigateur gênerait le jeu. */
 const BLOCKED_DEFAULTS = new Set(['Space', 'Tab', 'Quote', 'Slash', 'Backspace']);
 
+/**
+ * Boutons de la manette, dans l'ordre de la disposition standard de la Gamepad API (noms
+ * Xbox : A est la croix d'une manette PlayStation, B le rond, X le carré, Y le triangle).
+ */
+const PAD_BUTTONS = [
+  'PadA', 'PadB', 'PadX', 'PadY', 'PadLB', 'PadRB', 'PadLT', 'PadRT',
+  'PadBack', 'PadStart', 'PadLS', 'PadRS', 'PadUp', 'PadDown', 'PadLeft', 'PadRight',
+];
+const LEFT_TRIGGER = PAD_BUTTONS.indexOf('PadLT');
+const RIGHT_TRIGGER = PAD_BUTTONS.indexOf('PadRT');
+
+/** Commande de chaque action citée à l'écran, au clavier puis à la manette. */
+const LABELS = {
+  interact: ['E', 'A'],
+  flashlight: ['F', 'X'],
+  throw: ['Clic droit ou G', 'RT'],
+  browse: ['Molette ou 1 à 0', 'LB et RB'],
+};
+
+const STILL = Object.freeze({ x: 0, y: 0 });
+
+/** Position d'un stick, zone morte retirée : de 0 au repos à 1 poussé à fond. */
+function stick(x = 0, y = 0) {
+  const length = Math.hypot(x, y);
+  if (length <= PAD.deadzone) return STILL;
+  const scale = Math.min(1, (length - PAD.deadzone) / (1 - PAD.deadzone)) / length;
+  return { x: x * scale, y: y * scale };
+}
+
 export class Input {
   constructor(canvas) {
     this.canvas = canvas;
@@ -22,9 +53,19 @@ export class Input {
     this.dx = 0;
     this.dy = 0;
     this.wheel = 0;
+    /** Manette lue à la dernière image (null sans manette), ses sticks et ses gâchettes (0 à 1). */
+    this.gamepad = null;
+    this.sticks = { left: STILL, right: STILL };
+    this.triggers = { left: 0, right: 0 };
+    /** Vrai quand la dernière commande venait de la manette : l'écran cite alors ses boutons. */
+    this.usingPad = false;
+    /** Appelés quand on passe du clavier à la manette ou l'inverse, et quand une manette arrive ou part. */
+    this.onDeviceChange = () => {};
+    this.onPadChange = () => {};
     window.addEventListener('keydown', (e) => {
       if (BLOCKED_DEFAULTS.has(e.code)) e.preventDefault();
       if (e.repeat) return;
+      this.#use(false);
       this.down.add(e.code);
       this.pressed.add(e.code);
       // Un Set perdrait les chiffres répétés ou tapés dans la même image.
@@ -34,11 +75,14 @@ export class Input {
     window.addEventListener('blur', () => this.down.clear());
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
+      this.#use(false);
       this.dx += e.movementX;
       this.dy += e.movementY;
     });
     document.addEventListener('mousedown', (e) => {
-      if (this.locked) this.pressed.add(`Mouse${e.button}`);
+      if (!this.locked) return;
+      this.#use(false);
+      this.pressed.add(`Mouse${e.button}`);
     });
     document.addEventListener('wheel', (e) => {
       // En pixels quel que soit le périphérique (une ligne de molette vaut environ 33 px).
@@ -50,8 +94,59 @@ export class Input {
   get locked() { return document.pointerLockElement === this.canvas; }
 
   lock() {
-    // Un refus du navigateur laisse simplement l'écran de pause affiché.
+    // Un refus du navigateur laisse simplement l'écran de pause affiché ; à la manette, on
+    // joue sans capturer la souris.
     this.canvas.requestPointerLock()?.catch?.(() => {});
+  }
+
+  /** Vrai si le joueur peut jouer sans la souris capturée : il tient la manette. */
+  get playable() { return this.locked || (this.usingPad && this.gamepad !== null); }
+
+  /** La commande de l'action `action` (voir LABELS) sur l'appareil en main. */
+  label(action) { return LABELS[action][Number(this.usingPad)]; }
+
+  /**
+   * Lit la manette, à chaque image avant le reste : la Gamepad API n'a pas d'événements de
+   * boutons. Un bouton qui s'enfonce devient un appui (`pressed`), comme une touche.
+   */
+  pollPad() {
+    const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected) ?? null;
+    if ((pad?.id ?? null) !== (this.gamepad?.id ?? null)) this.onPadChange(pad);
+    this.gamepad = pad;
+    if (!pad) {
+      if (this.usingPad) this.#use(false);
+      PAD_BUTTONS.forEach((code) => this.down.delete(code));
+      this.sticks = { left: STILL, right: STILL };
+      this.triggers = { left: 0, right: 0 };
+      return;
+    }
+    PAD_BUTTONS.forEach((code, i) => {
+      const held = (pad.buttons[i]?.value ?? 0) >= PAD.trigger;
+      if (held && !this.down.has(code)) {
+        this.pressed.add(code);
+        this.#use(true);
+      }
+      if (held) this.down.add(code);
+      else this.down.delete(code);
+    });
+    this.sticks = { left: stick(pad.axes[0], pad.axes[1]), right: stick(pad.axes[2], pad.axes[3]) };
+    this.triggers = { left: pad.buttons[LEFT_TRIGGER]?.value ?? 0, right: pad.buttons[RIGHT_TRIGGER]?.value ?? 0 };
+    if (this.sticks.left !== STILL || this.sticks.right !== STILL) this.#use(true);
+  }
+
+  /** Fait vibrer la manette (si elle sait le faire) : un monstre vient d'attraper le joueur. */
+  rumble() {
+    const actuator = this.gamepad?.vibrationActuator;
+    if (!actuator) return;
+    const { duration, strong, weak } = PAD.rumble;
+    actuator.playEffect('dual-rumble', { duration, strongMagnitude: strong, weakMagnitude: weak })
+      .catch((error) => console.warn('Vibration de la manette impossible :', error));
+  }
+
+  #use(pad) {
+    if (this.usingPad === pad) return;
+    this.usingPad = pad;
+    this.onDeviceChange(pad);
   }
 
   isDown(code) { return this.down.has(code); }
@@ -69,11 +164,29 @@ export class Input {
     return digits;
   }
 
-  consumeMouse() {
-    const delta = { dx: this.dx, dy: this.dy };
+  /**
+   * Déplacement voulu : `forward` et `side` entre -1 et 1. Les touches priment ; sinon le
+   * stick gauche, dont une petite poussée fait avancer lentement.
+   */
+  move() {
+    const forward = Number(this.isDown('KeyW')) - Number(this.isDown('KeyS'));
+    const side = Number(this.isDown('KeyD')) - Number(this.isDown('KeyA'));
+    if (forward !== 0 || side !== 0) return { forward, side };
+    return { forward: -this.sticks.left.y, side: this.sticks.left.x };
+  }
+
+  /**
+   * Rotation du regard depuis la dernière lecture (rad), souris et stick droit réunis :
+   * `x` vers la droite, `y` vers le bas. `dt` : durée de l'image, pour le stick.
+   */
+  consumeLook(dt) {
+    const { x, y } = this.sticks.right;
+    const push = Math.hypot(x, y);
+    const speed = push > 0 ? push ** (PAD.lookCurve - 1) * PAD.look * dt : 0;
+    const look = { x: this.dx * PLAYER.mouseSensitivity + x * speed, y: this.dy * PLAYER.mouseSensitivity + y * speed };
     this.dx = 0;
     this.dy = 0;
-    return delta;
+    return look;
   }
 
   /** Défilement de la molette depuis la dernière lecture (px, positif vers le bas). */

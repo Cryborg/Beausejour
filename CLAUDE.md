@@ -61,6 +61,12 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 - **Machine à états de `Game`** : `title`, `play`, `overlay` (note, clavier), `camera`,
   `cutscene`, `paused`, `dead`, `won`. Le monde vit dans `ACTIVE_STATES` uniquement.
   Perdre la capture de la souris dans un de ces états met en pause.
+- **Entrées** (`input.js`) : clavier, souris et manette passent par les mêmes méthodes ; un
+  bouton de manette est un code (`PadA`, `PadStart`…) qu'on lit avec `consumePressed` /
+  `isDown` à côté des touches. Toute nouvelle commande a donc son bouton de manette, et les
+  textes qui citent une touche passent par `Input.label` (ou un `data-device` dans la page).
+  À la manette, on joue sans capture de la souris (`Input.playable`) : Start, la perte du
+  focus de la fenêtre ou la manette qui se déconnecte mettent en pause.
 
 ## L'escalier
 
@@ -108,8 +114,8 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
    le joueur, lui, passe. Même règle dans une pièce meublée : les axes des cases restent libres
    jusqu'au téléphone. Enfin, aucune empreinte de meuble ne mord sur un mur (le vérificateur
    compare toute l'empreinte aux cases pleines, à 5 cm près).
-4. Une modale ne se ferme que par ses touches (note : E ou Espace ; clavier : E, ou Entrée sur un
-   code accepté), jamais par un clic ailleurs.
+4. Une modale ne se ferme que par ses touches (note : E ou Espace, A ou B à la manette ;
+   clavier : E ou B, ou Entrée / Y sur un code accepté), jamais par un clic ailleurs.
 5. Une seule réplique parle à la fois : `voice.js` attend la fin réelle de la lecture. Une
    réplique `essential` (les chiffres du code de Nina) n'est jamais abandonnée.
 

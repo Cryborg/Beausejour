@@ -191,7 +191,7 @@ export function installStory(game) {
           take(name);
           if (!spoken.has('throwTip')) {
             spoken.add('throwTip');
-            game.hud.toast('Clic droit ou G : lancer l\'objet pour faire diversion. Ça casse, et ça s\'entend.', 5);
+            game.hud.toast(`${game.input.label('throw')} : lancer l'objet pour faire diversion. Ça casse, et ça s'entend.`, 5);
           }
         },
       }));
@@ -306,7 +306,7 @@ export function installStory(game) {
           return;
         }
         game.openKeypad({
-          label: 'ASCENSEUR · étage (-1 à 5), puis Entrée',
+          label: 'ASCENSEUR · étage (-1 à 5), puis valider',
           length: 2,
           minus: true,
           submit: (code) => chooseFloor(floor, code),
@@ -390,7 +390,8 @@ export function installStory(game) {
   function installStartFloor(floor) {
     pickup(floor, prop(floor, 'flashlight'), 'Prendre la lampe de poche', ITEMS.flashlight, () => {
       game.player.setFlashlight(true);
-      game.hud.toast('F : allumer ou éteindre la lampe (un léger clic). Molette ou 1 à 0 : parcourir ce que tu portes.', 5);
+      const { input } = game;
+      game.hud.toast(`${input.label('flashlight')} : allumer ou éteindre la lampe (un léger clic). ${input.label('browse')} : parcourir ce que tu portes.`, 5);
     });
     pickup(floor, prop(floor, 'fuse'), 'Prendre le fusible de l\'ascenseur', ITEMS.fuse, () => once('fuse'));
   }

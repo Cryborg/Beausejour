@@ -48,9 +48,10 @@ export class Player {
     this.syncCamera();
   }
 
-  look(dx, dy) {
-    this.yaw -= dx * PLAYER.mouseSensitivity;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * PLAYER.mouseSensitivity, -1.4, 1.4);
+  /** Tourne le regard de `x` rad vers la droite et `y` rad vers le bas (Input.consumeLook). */
+  look({ x, y }) {
+    this.yaw -= x;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - y, -1.4, 1.4);
   }
 
   faceTowards(x, z) {
@@ -66,20 +67,21 @@ export class Player {
 
   /** `onStep(gait)` est appelé à chaque foulée : c'est elle qui fait du bruit. */
   update(dt, input, grid, blockers, onStep) {
-    // C accroupit, un nouvel appui relève ; courir relève aussi, pour fuir sans y penser.
-    if (input.consumePressed('KeyC')) this.crouching = !this.crouching;
-    const running = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
+    // C (ou B) accroupit, un nouvel appui relève ; courir relève aussi, pour fuir sans y penser.
+    if (input.consumePressed('KeyC', 'PadB')) this.crouching = !this.crouching;
+    const running = input.isDown('ShiftLeft') || input.isDown('ShiftRight') || input.isDown('PadLT');
     if (running) this.crouching = false;
     this.gait = this.crouching ? 'crouch' : running ? 'run' : 'walk';
 
-    const forward = Number(input.isDown('KeyW')) - Number(input.isDown('KeyS'));
-    const side = Number(input.isDown('KeyD')) - Number(input.isDown('KeyA'));
+    // Jamais plus vite que l'allure, même en diagonale au clavier ; moins vite si le stick
+    // n'est qu'à moitié poussé.
+    const { forward, side } = input.move();
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     let mx = -sin * forward + cos * side;
     let mz = -cos * forward - sin * side;
     const length = Math.hypot(mx, mz);
-    if (length > 0) {
+    if (length > 1) {
       mx /= length;
       mz /= length;
     }

@@ -29,6 +29,8 @@ const SCREEN_CENTER = new THREE.Vector2(0, 0);
 const BACKGROUND = 0x020203;
 /** États où le monde vit : les monstres bougent et peuvent attraper le joueur. */
 const ACTIVE_STATES = new Set(['play', 'overlay', 'camera']);
+/** États où un écran plein cadre attend un choix : la croix de la manette parcourt ses boutons. */
+const MENU_STATES = new Set(['title', 'paused', 'dead', 'won']);
 /** Vision nocturne des caméras : plus de lumière ambiante, brouillard repoussé. */
 const NIGHT_VISION = { sky: new THREE.Color(0xffffff), ground: new THREE.Color(0x777777), intensity: 9, fogFar: 40 };
 /** Distance (m) au centre d'une porte fermée où un monstre qui va la franchir la défonce. */
@@ -37,6 +39,7 @@ const CAMERA_TURN_SPEED = 0.9; // rad/s au clavier, sans zoom
 const CAMERA_ZOOM_SPEED = 1.6; // au clavier : le zoom est multiplié par e^1,6 par seconde
 const WHEEL_ZOOM = 0.003; // par pixel de molette (un cran grossit d'environ 35 %)
 const MONITOR_RANGE = 7; // distance (m) sous laquelle l'écran de surveillance s'anime
+const KEYPAD_DIGITS = '0123456789';
 
 export class Game {
   /** `models` : modèles 3D déjà chargés (models.js), posés dans les étages. */
@@ -62,6 +65,8 @@ export class Game {
     this.hud = new Hud();
     this.voice = new Voice(this.audio, this.hud);
     this.input = new Input(canvas);
+    this.input.onDeviceChange = (pad) => this.hud.setPadMode(pad);
+    this.input.onPadChange = (pad) => this.#onPadChange(pad);
     this.player = new Player(this.camera);
     this.dust = new Dust(this.scene);
     this.models = models;
@@ -237,9 +242,11 @@ export class Game {
    */
   openKeypad({ label, length = 4, minus = false, submit, onKey = null }) {
     this.state = 'overlay';
-    this.overlay = { kind: 'keypad', code: '', label, length, minus, submit, onKey };
+    // À la manette, on fait défiler `choices` jusqu'au chiffre voulu (`pick`), puis on le tape.
+    const choices = minus ? `${KEYPAD_DIGITS}-` : KEYPAD_DIGITS;
+    this.overlay = { kind: 'keypad', code: '', label, length, minus, submit, onKey, choices, pick: 0, error: false };
     this.hud.setPrompt('');
-    this.hud.showKeypad({ label, code: '', length });
+    this.#showKeypad();
   }
 
   /** Anime pendant `seconds` secondes de jeu : `step(t)` reçoit l'avancement, de 0 à 1. */
@@ -414,6 +421,9 @@ export class Game {
 
   #frame() {
     const dt = Math.min(this.clock.getDelta(), 0.05);
+    this.input.pollPad();
+    if (this.input.consumePressed('PadStart')) this.#togglePause();
+    if (MENU_STATES.has(this.state)) this.#navigateMenu();
     if (this.state !== 'title' && this.state !== 'paused') this.#update(dt, this.clock.elapsedTime);
     this.input.endFrame();
     if (this.state === 'camera') {
@@ -478,10 +488,10 @@ export class Game {
       return tween.elapsed < tween.seconds;
     });
 
-    const mouse = this.input.consumeMouse();
-    if (this.state === 'play') this.#updatePlayer(dt, mouse);
+    const look = this.input.consumeLook(dt);
+    if (this.state === 'play') this.#updatePlayer(dt, look);
     else if (this.state === 'overlay') this.#updateOverlay();
-    else if (this.state === 'camera') this.#updateCamera(dt, mouse);
+    else if (this.state === 'camera') this.#updateCamera(dt, look);
 
     if (active) {
       for (const f of this.floors) {
@@ -509,23 +519,24 @@ export class Game {
     this.hud.setInventory(this.inventory);
   }
 
-  #updatePlayer(dt, { dx, dy }) {
+  #updatePlayer(dt, look) {
+    const { input } = this;
     const { grid, elevator } = this.floor;
     const before = grid.char(toCell(this.player.position.x), toCell(this.player.position.z));
-    this.player.look(dx, dy);
-    this.player.update(dt, this.input, grid, elevator.blockers(), (gait) => this.#footstep(gait));
+    this.player.look(look);
+    this.player.update(dt, input, grid, elevator.blockers(), (gait) => this.#footstep(gait));
     this.#takeStairs(before);
-    if (this.input.consumePressed('KeyF') && this.inventory.has(ITEMS.flashlight.id)) {
+    if (input.consumePressed('KeyF', 'PadX') && this.inventory.has(ITEMS.flashlight.id)) {
       this.player.setFlashlight(!this.player.flashlightOn);
       this.audio.click();
       this.emitNoise(this.player.position, NOISE.flashlight, { fromPlayer: true });
     }
     this.#browseInventory();
-    if (this.input.consumePressed('Mouse2', 'KeyG')) this.#throw();
-    if (this.input.consumePressed('KeyH')) this.hud.toggleHelp();
+    if (input.consumePressed('Mouse2', 'KeyG', 'PadRT')) this.#throw();
+    if (input.consumePressed('KeyH', 'PadY')) this.hud.toggleHelp();
     const target = this.#findInteractable();
-    this.hud.setPrompt(target ? `[E] ${target.label}` : '');
-    if (target && this.input.consumePressed('KeyE')) target.entry.use();
+    this.hud.setPrompt(target ? `[${input.label('interact')}] ${target.label}` : '');
+    if (target && input.consumePressed('KeyE', 'PadA')) target.entry.use();
   }
 
   /**
@@ -621,59 +632,74 @@ export class Game {
   }
 
   #updateOverlay() {
-    const overlay = this.overlay;
-    if (this.input.consumePressed('KeyE')) {
+    const { input, overlay } = this;
+    // Seules ses touches ferment une fenêtre, jamais un clic (règle des modales du projet).
+    if (input.consumePressed('KeyE', 'PadB')) {
       this.#closeOverlay();
       return;
     }
     if (overlay.kind === 'note') {
-      // Seules ses touches la ferment, jamais un clic (règle des modales du projet).
-      if (this.input.consumePressed('Space')) this.#closeOverlay();
+      if (input.consumePressed('Space', 'PadA')) this.#closeOverlay();
       return;
     }
-    const raw = this.input.consumeDigits();
+    // Manette : haut et bas font défiler le chiffre proposé, A le tape.
+    const scroll = Number(input.consumePressed('PadUp')) - Number(input.consumePressed('PadDown'));
+    const { choices } = overlay;
+    overlay.pick = (overlay.pick + scroll + choices.length) % choices.length;
+    const raw = input.consumeDigits() + (input.consumePressed('PadA') ? choices[overlay.pick] : '');
     const typed = overlay.minus ? raw : raw.replaceAll('-', '');
+    const erase = input.consumePressed('Backspace', 'PadX');
+    // Un code refusé reste affiché en rouge jusqu'à la touche suivante, qui repart de zéro.
+    if (overlay.error && (typed || erase)) {
+      overlay.code = '';
+      overlay.error = false;
+    }
     if (typed && overlay.code.length < overlay.length) {
       overlay.code = (overlay.code + typed).slice(0, overlay.length);
       if (overlay.onKey) overlay.onKey(typed.at(-1));
       else this.audio.beep();
-      this.hud.showKeypad(overlay);
     }
-    if (this.input.consumePressed('Backspace')) {
-      overlay.code = overlay.code.slice(0, -1);
-      this.hud.showKeypad(overlay);
-    }
-    if (this.input.consumePressed('Enter', 'NumpadEnter') && overlay.code.length > 0) {
+    if (erase) overlay.code = overlay.code.slice(0, -1);
+    if (input.consumePressed('Enter', 'NumpadEnter', 'PadY') && overlay.code.length > 0 && !overlay.error) {
       if (overlay.submit(overlay.code)) {
         this.#closeOverlay();
-      } else {
-        this.hud.showKeypad(overlay, true);
-        overlay.code = '';
+        return;
       }
+      overlay.error = true;
     }
+    this.#showKeypad();
   }
 
-  /** Pilotage : souris ou flèches pour viser, molette ou Z / S pour zoomer, clic ou Espace pour changer. */
-  #updateCamera(dt, { dx, dy }) {
+  /** Affiche le clavier ouvert ; à la manette, avec le chiffre proposé dans la case suivante. */
+  #showKeypad() {
+    const { label, code, length, choices, pick, error } = this.overlay;
+    this.hud.showKeypad({ label, code, length, pick: this.input.usingPad ? choices[pick] : null }, error);
+  }
+
+  /**
+   * Pilotage : souris, flèches ou stick droit pour viser ; molette, Z / S ou gâchettes pour
+   * zoomer ; clic, Espace ou A pour changer de caméra.
+   */
+  #updateCamera(dt, look) {
     const { input, security } = this;
     const held = (...codes) => codes.some((code) => input.isDown(code));
     const axis = (plus, minus) => Number(held(...plus)) - Number(held(...minus));
     const camera = security.current;
     // Plus le champ est serré, plus la visée ralentit, pour cadrer finement au zoom.
-    const mouse = PLAYER.mouseSensitivity * camera.fovRatio;
     const keys = CAMERA_TURN_SPEED * camera.fovRatio * dt;
     camera.aim(
-      -dx * mouse + axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) * keys,
-      -dy * mouse + axis(['ArrowUp'], ['ArrowDown']) * keys,
+      -look.x * camera.fovRatio + axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) * keys,
+      -look.y * camera.fovRatio + axis(['ArrowUp'], ['ArrowDown']) * keys,
     );
-    camera.zoom(Math.exp(axis(['KeyW'], ['KeyS']) * CAMERA_ZOOM_SPEED * dt - input.consumeWheel() * WHEEL_ZOOM));
-    if (input.consumePressed('Space', 'Mouse0') && security.cameras.length > 1) {
+    const zoom = axis(['KeyW'], ['KeyS']) + input.triggers.right - input.triggers.left;
+    camera.zoom(Math.exp(zoom * CAMERA_ZOOM_SPEED * dt - input.consumeWheel() * WHEEL_ZOOM));
+    if (input.consumePressed('Space', 'Mouse0', 'PadA') && security.cameras.length > 1) {
       this.#controlCamera((security.index + 1) % security.cameras.length);
       this.audio.click();
     }
     this.hud.setCameraZoom(security.current.magnification);
     this.hud.setCameraClock(this.clock.elapsedTime);
-    if (input.consumePressed('KeyE')) {
+    if (input.consumePressed('KeyE', 'PadB')) {
       this.#leaveCamera();
       this.state = 'play';
     }
@@ -713,10 +739,12 @@ export class Game {
     return true;
   }
 
-  /** Molette ou touches 1 à 0 : choisir la case de l'inventaire. */
+  /** Molette, touches 1 à 0, LB et RB ou la croix : choisir la case de l'inventaire. */
   #browseInventory() {
-    const wheel = this.input.consumeWheel();
-    if (wheel !== 0) this.inventory.scroll(Math.sign(wheel));
+    const { input } = this;
+    const step = Math.sign(input.consumeWheel())
+      + Number(input.consumePressed('PadRB', 'PadRight')) - Number(input.consumePressed('PadLB', 'PadLeft'));
+    if (step !== 0) this.inventory.scroll(Math.sign(step));
     const digit = this.input.consumeDigits().replaceAll('-', '').at(-1);
     if (digit !== undefined) this.inventory.select((Number(digit) + 9) % 10);
   }
@@ -828,6 +856,7 @@ export class Game {
     this.player.faceTowards(monster.position.x, monster.position.z);
     this.audio.screech(monster.soundPosition);
     this.audio.scream();
+    this.input.rumble();
     this.hud.flash();
     this.story.onDeath();
     await this.hud.fade(1, 900);
@@ -860,7 +889,56 @@ export class Game {
 
   #resumePlay() {
     this.state = 'play';
-    if (!this.input.locked) this.#pause();
+    if (!this.input.playable) this.#pause();
+  }
+
+  /**
+   * Met en pause depuis le jeu : en rendant la souris si elle est capturée (l'événement de
+   * perte de capture fait la pause), directement sinon (on joue à la manette).
+   */
+  #requestPause() {
+    if (this.input.locked) document.exitPointerLock();
+    else if (ACTIVE_STATES.has(this.state)) this.#pause();
+  }
+
+  /** Start : pause en jeu, reprise depuis l'écran de pause, sans capturer la souris. */
+  #togglePause() {
+    if (this.state !== 'paused') {
+      if (ACTIVE_STATES.has(this.state)) this.#requestPause();
+      return;
+    }
+    this.#unpause();
+    // Sans geste du joueur, le navigateur refuse la capture : on joue alors à la manette.
+    this.input.lock();
+  }
+
+  /** Écrans plein cadre à la manette : la croix choisit un bouton, A le presse. */
+  #navigateMenu() {
+    const { input, hud } = this;
+    const step = Number(input.consumePressed('PadDown', 'PadRight')) - Number(input.consumePressed('PadUp', 'PadLeft'));
+    if (step !== 0) hud.moveFocus(step);
+    if (!input.consumePressed('PadA')) return;
+    // Le son et la capture de la souris exigent un premier geste du joueur sur la page, que
+    // tous les navigateurs n'accordent pas à la manette.
+    if (this.state === 'title' && navigator.userActivation?.hasBeenActive === false) {
+      hud.setPadStatus('Ton navigateur attend un premier clic ou une touche du clavier avant d\'autoriser le son. Ensuite, tout se joue à la manette.');
+      return;
+    }
+    hud.pressFocused();
+  }
+
+  /** Une manette arrive ou part ; si elle part en pleine partie sans souris capturée, pause. */
+  #onPadChange(pad) {
+    if (pad) {
+      const name = pad.id.replace(/\s*\(.*\)\s*$/, '') || 'manette';
+      const warning = pad.mapping === 'standard' ? '' : ' Sa disposition n\'est pas reconnue : ses boutons risquent d\'être mélangés.';
+      this.hud.setPadStatus(`Manette connectée : ${name}.${warning}`);
+      if (warning) this.hud.toast(warning.trim(), 6);
+      return;
+    }
+    this.hud.setPadStatus('');
+    this.hud.toast('Manette déconnectée.', 4);
+    if (!this.input.locked && ACTIVE_STATES.has(this.state)) this.#pause();
   }
 
   #pause() {
@@ -944,6 +1022,8 @@ export class Game {
         this.#pause();
       }
     });
+    // À la manette, la souris n'est pas capturée : quitter la fenêtre doit quand même mettre en pause.
+    window.addEventListener('blur', () => this.#requestPause());
   }
 
   #resize() {

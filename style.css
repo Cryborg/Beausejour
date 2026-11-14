@@ -163,6 +163,9 @@ body.camera-mode :is(#objective, #crosshair, #prompt, #hotbar, #noise, #help, #h
   background: #0a1a10; color: var(--accent);
 }
 #keypad-display.error { color: var(--danger); }
+/* Chiffre proposé à la manette, pas encore tapé. */
+#keypad-display .pick { color: #ffcf6b; animation: blink 1s infinite steps(2, jump-none); }
+@keyframes blink { 50% { opacity: 0.35; } }
 .keypad small { color: #aab; line-height: 1.5; }
 
 /* Écrans plein cadre */
@@ -194,3 +197,10 @@ button:disabled { cursor: wait; opacity: 0.45; filter: none; }
 button[hidden] { display: none; }
 button.secondary { font-size: 15px; padding: 8px 20px; color: var(--accent); background: transparent; border: 1px solid var(--accent); box-shadow: none; }
 #screen-pause, #screen-won { cursor: pointer; }
+/* Bouton choisi à la croix de la manette. */
+body.using-pad button:focus { outline: 2px solid #fff; outline-offset: 4px; }
+#pad-info { margin: 0; color: var(--accent); }
+#pad-info:empty { display: none; }
+
+/* Commandes de l'appareil en main : clavier et souris, ou manette (Hud.setPadMode). */
+body:not(.using-pad) [data-device="pad"], body.using-pad [data-device="keyboard"] { display: none; }

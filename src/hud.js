@@ -42,9 +42,11 @@ export class Hud {
       camClock: $('cam-clock'),
       camZoom: $('cam-zoom'),
       camSwitch: $('cam-switch'),
+      padInfo: $('pad-info'),
     };
-    // Une seule liste de commandes : celle de l'écran titre, recopiée dans le panneau d'aide.
-    this.el.help.append(document.querySelector('#screen-title .controls').cloneNode(true));
+    // Une seule liste de commandes par appareil : celles de l'écran titre, recopiées dans le
+    // panneau d'aide ; style.css montre celle de l'appareil en main.
+    this.el.help.append(...[...document.querySelectorAll('#screen-title .controls')].map((list) => list.cloneNode(true)));
     this.screens = {
       title: $('screen-title'),
       pause: $('screen-pause'),
@@ -137,17 +139,57 @@ export class Hud {
     this.el.note.hidden = false;
   }
 
-  /** Clavier : son titre (`label`), la saisie (`code`) et ses `length` cases ; `error` le fait clignoter. */
-  showKeypad({ label, code, length }, error = false) {
+  /**
+   * Clavier : son titre (`label`), la saisie (`code`) et ses `length` cases ; `pick`, le
+   * chiffre proposé à la manette dans la case suivante (null au clavier) ; `error` le fait
+   * clignoter. Redessiné seulement quand il change.
+   */
+  showKeypad({ label, code, length, pick }, error = false) {
     this.#setText('keypadLabel', label);
-    this.el.keypadDisplay.textContent = code.padEnd(length, '_');
-    this.el.keypadDisplay.classList.toggle('error', error);
+    const signature = `${code}|${length}|${pick}|${error}`;
+    if (this.cache.get('keypad') !== signature) {
+      this.cache.set('keypad', signature);
+      const { keypadDisplay } = this.el;
+      const proposed = pick !== null && code.length < length && !error;
+      keypadDisplay.replaceChildren(code);
+      if (proposed) keypadDisplay.append(Object.assign(document.createElement('span'), { className: 'pick', textContent: pick }));
+      keypadDisplay.append('_'.repeat(length - code.length - Number(proposed)));
+      keypadDisplay.classList.toggle('error', error);
+    }
     this.el.keypad.hidden = false;
   }
 
   hideOverlays() {
     this.el.note.hidden = true;
     this.el.keypad.hidden = true;
+    this.cache.delete('keypad');
+  }
+
+  /** Manette en main ou non : l'écran cite ses boutons ou les touches du clavier (style.css). */
+  setPadMode(on) { document.body.classList.toggle('using-pad', on); }
+
+  /** Ligne d'état de la manette sur l'écran titre (vide sans manette). */
+  setPadStatus(text) { this.#setText('padInfo', text); }
+
+  /** Boutons de l'écran plein cadre affiché, dans l'ordre de la page. */
+  #screenButtons() {
+    const screen = Object.values(this.screens).find((s) => !s.hidden);
+    return screen ? [...screen.querySelectorAll('button')].filter((b) => !b.hidden && !b.disabled) : [];
+  }
+
+  /** Passe au bouton suivant (`step` 1) ou précédent (-1) de l'écran affiché, en boucle. */
+  moveFocus(step) {
+    const buttons = this.#screenButtons();
+    if (buttons.length === 0) return;
+    const current = buttons.indexOf(document.activeElement);
+    const next = current < 0 ? (step > 0 ? 0 : buttons.length - 1) : (current + step + buttons.length) % buttons.length;
+    buttons[next].focus();
+  }
+
+  /** Presse le bouton choisi de l'écran affiché, ou son premier bouton si aucun ne l'est. */
+  pressFocused() {
+    const buttons = this.#screenButtons();
+    (buttons.find((b) => b === document.activeElement) ?? buttons[0])?.click();
   }
 
   /** Fondu au noir (`opacity` 1) ou retour à l'image (0). */
