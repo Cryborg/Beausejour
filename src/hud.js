@@ -69,7 +69,25 @@ export class Hud {
     this.timers.set(key, setTimeout(fn, seconds * 1000));
   }
 
-  setObjective(text) { this.#setText('objective', text); }
+  /**
+   * Objectif : une ligne par entrée, un texte, ou une étape `{ text, done }` d'une liste,
+   * à puce tant qu'elle reste à faire, cochée et en vert une fois faite. Redessiné seulement
+   * quand il change.
+   */
+  setObjective(lines) {
+    const signature = JSON.stringify(lines);
+    if (this.cache.get('objective') === signature) return;
+    this.cache.set('objective', signature);
+    this.el.objective.replaceChildren(...lines.map((line) => {
+      const row = document.createElement('div');
+      if (typeof line === 'string') row.textContent = line;
+      else {
+        row.textContent = `${line.done ? '✓' : '•'} ${line.text}`;
+        row.classList.toggle('done', line.done);
+      }
+      return row;
+    }));
+  }
 
   setPrompt(text) { this.#setText('prompt', text); }
 

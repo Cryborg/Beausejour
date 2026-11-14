@@ -621,31 +621,33 @@ export function installStory(game) {
 
   // --- Rendez-vous avec le jeu --------------------------------------------------
 
-  const has = (done, text) => `${done ? '✓' : '•'} ${text}`;
+  /** Étape d'une liste d'objectifs, cochée (en vert) une fois faite. */
+  const has = (done, text) => ({ text, done });
   const nextTaunt = () => rand(...CHATTER.idleEvery);
   let tauntIn = nextTaunt();
   return {
     flags,
 
+    /** Lignes de l'objectif courant : un texte, ou une étape `has` (voir Hud.setObjective). */
     objective() {
       const liftKey = holds(ITEMS.liftKey.id);
       const remote = holds(ITEMS.remote.id);
       const fuse = holds(ITEMS.fuse.id) || flags.fuseInstalled;
-      if (!holds(ITEMS.flashlight.id)) return 'Le téléphone t\'a réveillé. Prends la lampe de poche, sur le bureau de ta chambre.';
+      if (!holds(ITEMS.flashlight.id)) return ['Le téléphone t\'a réveillé. Prends la lampe de poche, sur le bureau de ta chambre.'];
       if (game.floor === game.floors[floorIndex('-1')]) {
-        return flags.shutterOpen
+        return [flags.shutterOpen
           ? 'Le rideau se lève. Passe dessous et sors !'
-          : 'Ouvre le rideau métallique du parking : son boîtier est à gauche de la sortie.';
+          : 'Ouvre le rideau métallique du parking : son boîtier est à gauche de la sortie.'];
       }
       if (!flags.lobbySeen && !game.powered) {
-        return 'Descends au rez-de-chaussée par l\'escalier, au bout du couloir (porte SORTIE).';
+        return ['Descends au rez-de-chaussée par l\'escalier, au bout du couloir (porte SORTIE).'];
       }
       if (game.powered) {
         return [
           'Le courant est revenu. Prends l\'ascenseur jusqu\'au parking (-1).',
           has(liftKey, liftKey ? 'Clé de manœuvre (pour le -1)' : 'Clé de manœuvre : chez le gérant, chambre 410'),
           has(remote, remote ? 'Bip du rideau du parking' : 'Bip du parking : chambre 105'),
-        ].join('\n');
+        ];
       }
       const code = flags.ninaCalled ? `code ${TECH_CODE}` : flags.ninaNote ? 'code : appelle Nina, 508' : 'code inconnu';
       return [
@@ -654,7 +656,7 @@ export function installStory(game) {
         has(flags.techOpen, `Local technique du 5e (${code})`),
         has(liftKey, liftKey ? 'Clé de manœuvre, pour le -1' : flags.ninaCalled ? 'Clé de manœuvre : chez le gérant, 410 (sa clé : lingerie du 4e)' : 'Clé de manœuvre, pour descendre au -1'),
         has(remote, remote ? 'Bip du rideau du parking' : flags.ledgerRead ? 'Bip du parking : chambre 105 (double de la clé : coffre de la 208)' : 'Bip du rideau du parking'),
-      ].join('\n');
+      ];
     },
 
     /** L'avancement, pour la sauvegarde : drapeaux, répliques déjà dites, objets emportés. */

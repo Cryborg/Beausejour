@@ -3,6 +3,7 @@
   --ink: #d7e3d9;
   --accent: #e0bf6a;
   --danger: #ff4d4d;
+  --done: #7fd18b;
   --panel: rgba(6, 8, 10, 0.78);
   --font: "Courier New", ui-monospace, monospace;
 }
@@ -81,6 +82,7 @@ body.camera-mode :is(#objective, #crosshair, #prompt, #hotbar, #noise, #help, #h
   white-space: pre-line; line-height: 1.45;
 }
 #objective:empty { display: none; }
+#objective .done { color: var(--done); }
 #crosshair {
   position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
   background: rgba(230, 240, 230, 0.6); border-radius: 50%;
