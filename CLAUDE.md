@@ -70,8 +70,10 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   bouton de manette est un code (`PadA`, `PadStart`…) qu'on lit avec `consumePressed` /
   `isDown` à côté des touches. Toute nouvelle commande a donc son bouton de manette, et les
   textes qui citent une touche passent par `Input.label` (ou un `data-device` dans la page).
-  Le nom d'un bouton de manette n'est jamais écrit en dur : il vient de `PAD_NAMES` d'`input.js`
-  (Xbox, ou Nintendo dont A/B et X/Y sont inversés), via `data-pad-button` dans la page.
+  Un code suit l'étiquette du bouton, pas sa place : sur une manette Nintendo (A/B et X/Y
+  inversés par rapport à la Xbox), `PadA` est le bouton de droite (`PAD_FAMILIES` d'`input.js`).
+  Le nom d'un bouton n'est jamais écrit en dur : il vient de `PAD_FAMILIES`, via
+  `data-pad-button` dans la page.
   À la manette, on joue sans capture de la souris (`Input.playable`) : Start, la perte du
   focus de la fenêtre ou la manette qui se déconnecte mettent en pause.
 

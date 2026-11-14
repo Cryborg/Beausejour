@@ -27,13 +27,20 @@ const LEFT_TRIGGER = PAD_BUTTONS.indexOf('PadLT');
 const RIGHT_TRIGGER = PAD_BUTTONS.indexOf('PadRT');
 
 /**
- * Noms imprimés sur les boutons, par famille de manette. La disposition standard range les
- * boutons par position : `PadA` est celui du bas, que Nintendo appelle B (et A celui de
- * droite) ; X et Y sont inversés de même.
+ * Familles de manettes : l'ordre de leurs boutons dans la Gamepad API et les noms imprimés
+ * dessus. Un code suit l'étiquette, pas la position : sur une manette Nintendo, le bouton du
+ * bas s'appelle B et celui de droite A (X et Y sont inversés de même), donc `PadA` y est le
+ * bouton de droite, comme le veut l'habitude de la Switch (A pour agir, B pour reculer).
  */
-const PAD_NAMES = {
-  xbox: { PadA: 'A', PadB: 'B', PadX: 'X', PadY: 'Y', PadLB: 'LB', PadRB: 'RB', PadLT: 'LT', PadRT: 'RT', PadStart: 'Start' },
-  nintendo: { PadA: 'B', PadB: 'A', PadX: 'Y', PadY: 'X', PadLB: 'L', PadRB: 'R', PadLT: 'ZL', PadRT: 'ZR', PadStart: '+' },
+const PAD_FAMILIES = {
+  xbox: {
+    buttons: PAD_BUTTONS,
+    names: { PadA: 'A', PadB: 'B', PadX: 'X', PadY: 'Y', PadLB: 'LB', PadRB: 'RB', PadLT: 'LT', PadRT: 'RT', PadStart: 'Start' },
+  },
+  nintendo: {
+    buttons: ['PadB', 'PadA', 'PadY', 'PadX', ...PAD_BUTTONS.slice(4)],
+    names: { PadA: 'A', PadB: 'B', PadX: 'X', PadY: 'Y', PadLB: 'L', PadRB: 'R', PadLT: 'ZL', PadRT: 'ZR', PadStart: '+' },
+  },
 };
 /** Une manette Nintendo se reconnaît à son nom ou à l'identifiant de fabricant 057e. */
 const NINTENDO = /nintendo|057e/i;
@@ -69,8 +76,8 @@ export class Input {
     this.gamepad = null;
     this.sticks = { left: STILL, right: STILL };
     this.triggers = { left: 0, right: 0 };
-    /** Noms imprimés sur les boutons de la manette en main (PAD_NAMES), par code `Pad…`. */
-    this.padNames = PAD_NAMES.xbox;
+    /** Famille de la manette en main (PAD_FAMILIES) : ordre de ses boutons et leurs noms. */
+    this.padFamily = PAD_FAMILIES.xbox;
     /** Vrai quand la dernière commande venait de la manette : l'écran cite alors ses boutons. */
     this.usingPad = false;
     /** Appelés quand on passe du clavier à la manette ou l'inverse, et quand une manette arrive ou part. */
@@ -122,6 +129,9 @@ export class Input {
     return this.usingPad ? pad(this.padNames) : keyboard;
   }
 
+  /** Noms imprimés sur les boutons de la manette en main, par code `Pad…`. */
+  get padNames() { return this.padFamily.names; }
+
   /**
    * Lit la manette, à chaque image avant le reste : la Gamepad API n'a pas d'événements de
    * boutons. Un bouton qui s'enfonce devient un appui (`pressed`), comme une touche.
@@ -131,7 +141,7 @@ export class Input {
     const changed = (pad?.id ?? null) !== (this.gamepad?.id ?? null);
     this.gamepad = pad;
     if (changed) {
-      this.padNames = pad && NINTENDO.test(pad.id) ? PAD_NAMES.nintendo : PAD_NAMES.xbox;
+      this.padFamily = pad && NINTENDO.test(pad.id) ? PAD_FAMILIES.nintendo : PAD_FAMILIES.xbox;
       this.onPadChange(pad);
     }
     if (!pad) {
@@ -141,7 +151,7 @@ export class Input {
       this.triggers = { left: 0, right: 0 };
       return;
     }
-    PAD_BUTTONS.forEach((code, i) => {
+    this.padFamily.buttons.forEach((code, i) => {
       const held = (pad.buttons[i]?.value ?? 0) >= PAD.trigger;
       if (held && !this.down.has(code)) {
         this.pressed.add(code);
