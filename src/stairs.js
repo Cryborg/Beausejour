@@ -17,6 +17,7 @@ import * as T from './textures.js';
 const REACH = 2;
 const SLAB = 0.3;
 const SPINE = 0.2;
+const SPINE_SETBACK = 0.01;
 const LINING_GAP = 0.005;
 
 const materials = () => ({
@@ -57,6 +58,7 @@ export function buildStairTower(grids, labels, index) {
   const group = new THREE.Group();
   const lowest = Math.max(-REACH, -index);
   const highest = Math.min(REACH, grids.length - 1 - index);
+  const walled = (cells) => cells.some(([x, z]) => grid.char(x, z) === '#');
 
   for (let k = lowest; k <= highest; k++) {
     const g = grids[index + k];
@@ -64,7 +66,11 @@ export function buildStairTower(grids, labels, index) {
     addSlabs(parts, g.cellsOf('L'), base, k !== 0);
     addSlabs(parts, g.cellsOf('M'), base - STAIRS.halfRise, true);
     addFlight(parts, g.cellsOf('A'), stairs, base, 1);
-    addFlight(parts, g.cellsOf('B'), stairs, base, -1);
+    // La volée descendante de l'étage du dessus traverse celui-ci. Là où il a des murs à sa
+    // place (le parking, sous le rez-de-chaussée), elle y est noyée : sa première contremarche
+    // se confondait avec la face du mur, qui scintillait.
+    const descending = g.cellsOf('B');
+    if (k !== 1 || !walled(descending)) addFlight(parts, descending, stairs, base, -1);
     addLining(parts, g, cage, base, k !== 0);
     group.add(stencil(labels[index + k], g, base));
   }
@@ -129,6 +135,8 @@ function addFlight(parts, cells, stairs, base, dir) {
  * Mur de refend entre les volées A et B : sur la frontière entre leurs deux rangées, le
  * long des volées seulement (paliers et palier intermédiaire relient les deux côtés). Calculé
  * sur tous les étages : là où une volée manque (parking, toit), il ne bouge pas d'un pouce.
+ * Ses bouts s'arrêtent à SPINE_SETBACK des paliers : au parking, où la volée descendante est
+ * murée, ils tombaient sur la face du mur et scintillaient.
  */
 function spineBox(grids, stairs) {
   const lanes = grids.flatMap((g) => [...g.cellsOf('A'), ...g.cellsOf('B')]);
@@ -138,10 +146,10 @@ function spineBox(grids, stairs) {
   // Les deux rangées se touchent au milieu de l'emprise des volées.
   if (axis === 'x') {
     const middle = (all.minZ + all.maxZ) / 2;
-    return { minX: all.minX, maxX: all.maxX, minZ: middle - SPINE / 2, maxZ: middle + SPINE / 2 };
+    return { minX: all.minX + SPINE_SETBACK, maxX: all.maxX - SPINE_SETBACK, minZ: middle - SPINE / 2, maxZ: middle + SPINE / 2 };
   }
   const middle = (all.minX + all.maxX) / 2;
-  return { minX: middle - SPINE / 2, maxX: middle + SPINE / 2, minZ: all.minZ, maxZ: all.maxZ };
+  return { minX: middle - SPINE / 2, maxX: middle + SPINE / 2, minZ: all.minZ + SPINE_SETBACK, maxZ: all.maxZ - SPINE_SETBACK };
 }
 
 /**
