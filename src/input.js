@@ -8,9 +8,6 @@ for (let d = 0; d <= 9; d++) {
   DIGIT_CODES.set(`Digit${d}`, String(d));
   DIGIT_CODES.set(`Numpad${d}`, String(d));
 }
-// Le signe moins, pour l'étage -1 au panneau de l'ascenseur.
-DIGIT_CODES.set('Minus', '-');
-DIGIT_CODES.set('NumpadSubtract', '-');
 
 /** Touches dont le comportement par défaut du navigateur gênerait le jeu. */
 const BLOCKED_DEFAULTS = new Set(['Space', 'Tab', 'Quote', 'Slash', 'Backspace']);

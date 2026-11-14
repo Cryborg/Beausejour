@@ -241,15 +241,14 @@ export class Game {
   }
 
   /**
-   * Clavier à chiffres (digicode, coffre, téléphone). `label` s'affiche au-dessus,
-   * `length` chiffres au plus (`minus` : la touche moins est permise). Entrée appelle
-   * `submit(code)` : vrai ferme le clavier, faux le fait clignoter en erreur et l'efface.
+   * Clavier à chiffres (digicode, coffre, téléphone). `label` s'affiche au-dessus, `length`
+   * chiffres au plus. Entrée appelle `submit(code)` : vrai ferme le clavier, faux le fait
+   * clignoter en erreur et l'efface.
    */
-  openKeypad({ label, length = 4, minus = false, submit, onKey = null }) {
+  openKeypad({ label, length = 4, submit, onKey = null }) {
     this.state = 'overlay';
-    // À la manette, on fait défiler `choices` jusqu'au chiffre voulu (`pick`), puis on le tape.
-    const choices = minus ? `${KEYPAD_DIGITS}-` : KEYPAD_DIGITS;
-    this.overlay = { kind: 'keypad', code: '', label, length, minus, submit, onKey, choices, pick: 0, error: false };
+    // À la manette, on fait défiler les chiffres jusqu'à celui voulu (`pick`), puis on le tape.
+    this.overlay = { kind: 'keypad', code: '', label, length, submit, onKey, pick: 0, error: false };
     this.hud.setPrompt('');
     this.#showKeypad();
   }
@@ -350,9 +349,15 @@ export class Game {
     document.exitPointerLock();
     this.hud.showHud(false);
     const seconds = Math.round((performance.now() - this.stats.startedAt) / 1000);
-    this.hud.showWon(`Temps : ${Math.floor(seconds / 60)} min ${seconds % 60} s   ·   Morts : ${this.stats.deaths}   ·   Objets lancés : ${this.stats.thrown}`);
+    let stats = `Temps : ${Math.floor(seconds / 60)} min ${seconds % 60} s   ·   Morts : ${this.stats.deaths}   ·   Objets lancés : ${this.stats.thrown}`;
     // La partie est finie : plus rien à reprendre (le profil garde son nom).
-    if (this.profile !== null) clearSave(this.profile);
+    try {
+      if (this.profile !== null) clearSave(this.profile);
+    } catch (error) {
+      console.error(error);
+      stats += '   ·   Ta partie n\'a pas pu être effacée : l\'écran titre la proposera encore.';
+    }
+    this.hud.showWon(stats);
   }
 
   // --- Sauvegarde ---------------------------------------------------------------
@@ -363,7 +368,7 @@ export class Game {
    * n'y sont pas : à la reprise, ils retournent à leur poste. Renvoie un message d'erreur, ou null.
    */
   saveGame() {
-    if (this.profile === null) return 'Sauvegarde impossible : le stockage du navigateur est indisponible.';
+    if (this.profile === null) return 'Tu joues sans sauvegarde : rien n\'est enregistré.';
     const { x, z } = this.player.position;
     try {
       writeSave(this.profile, {
@@ -379,12 +384,15 @@ export class Game {
       });
       return null;
     } catch (error) {
+      console.error(error);
       return `Sauvegarde impossible : ${error.message}`;
     }
   }
 
   /** Sauvegarde automatique à chaque arrivée sur un étage ; un échec s'affiche, il n'arrête pas le jeu. */
   #autosave() {
+    // Sans profil, le joueur a choisi de jouer sans sauvegarde : pas de message à chaque étage.
+    if (this.profile === null) return;
     const error = this.saveGame();
     if (error) this.hud.toast(error, 5);
   }
@@ -673,10 +681,8 @@ export class Game {
     }
     // Manette : haut et bas font défiler le chiffre proposé, A le tape.
     const scroll = Number(input.consumePressed('PadUp')) - Number(input.consumePressed('PadDown'));
-    const { choices } = overlay;
-    overlay.pick = (overlay.pick + scroll + choices.length) % choices.length;
-    const raw = input.consumeDigits() + (input.consumePressed('PadA') ? choices[overlay.pick] : '');
-    const typed = overlay.minus ? raw : raw.replaceAll('-', '');
+    overlay.pick = (overlay.pick + scroll + KEYPAD_DIGITS.length) % KEYPAD_DIGITS.length;
+    const typed = input.consumeDigits() + (input.consumePressed('PadA') ? KEYPAD_DIGITS[overlay.pick] : '');
     const erase = input.consumePressed('Backspace', 'PadX');
     // Un code refusé reste affiché en rouge jusqu'à la touche suivante, qui repart de zéro.
     if (overlay.error && (typed || erase)) {
@@ -708,8 +714,8 @@ export class Game {
       let pick = overlay.pick;
       do pick = (pick + step + options.length) % options.length;
       while (options[pick].disabled);
+      if (pick !== overlay.pick) this.audio.click();
       overlay.pick = pick;
-      this.audio.click();
     }
     if (input.consumePressed('Enter', 'NumpadEnter', 'Space', 'PadA')) {
       const { choose, pick } = overlay;
@@ -722,8 +728,8 @@ export class Game {
 
   /** Affiche le clavier ouvert ; à la manette, avec le chiffre proposé dans la case suivante. */
   #showKeypad() {
-    const { label, code, length, choices, pick, error } = this.overlay;
-    this.hud.showKeypad({ label, code, length, pick: this.input.usingPad ? choices[pick] : null }, error);
+    const { label, code, length, pick, error } = this.overlay;
+    this.hud.showKeypad({ label, code, length, pick: this.input.usingPad ? KEYPAD_DIGITS[pick] : null }, error);
   }
 
   /**
@@ -795,7 +801,7 @@ export class Game {
     const step = Math.sign(input.consumeWheel())
       + Number(input.consumePressed('PadRB', 'PadRight')) - Number(input.consumePressed('PadLB', 'PadLeft'));
     if (step !== 0) this.inventory.scroll(Math.sign(step));
-    const digit = this.input.consumeDigits().replaceAll('-', '').at(-1);
+    const digit = this.input.consumeDigits().at(-1);
     if (digit !== undefined) this.inventory.select((Number(digit) + 9) % 10);
   }
 
@@ -974,10 +980,16 @@ export class Game {
     this.input.lock();
   }
 
-  /** Écrans plein cadre à la manette : la croix choisit un bouton, A le presse. */
+  /**
+   * Écrans plein cadre : la croix ou les flèches haut et bas choisissent un bouton, A le presse
+   * (au clavier, Entrée, comme sur tout bouton de la page ; Tab est pris par le jeu).
+   */
   #navigateMenu() {
     const { input, hud } = this;
-    const step = Number(input.consumePressed('PadDown', 'PadRight')) - Number(input.consumePressed('PadUp', 'PadLeft'));
+    // Dans le champ du nom, les flèches déplacent le curseur du texte.
+    const arrow = (code) => (document.activeElement instanceof HTMLInputElement ? [] : [code]);
+    const step = Number(input.consumePressed('PadDown', 'PadRight', ...arrow('ArrowDown')))
+      - Number(input.consumePressed('PadUp', 'PadLeft', ...arrow('ArrowUp')));
     if (step !== 0) hud.moveFocus(step);
     if (!input.consumePressed('PadA')) return;
     // Le son et la capture de la souris exigent un premier geste du joueur sur la page, que
@@ -1026,17 +1038,26 @@ export class Game {
    */
   async #begin(profile, saved) {
     this.profile = profile;
-    drawPuzzle(saved?.puzzle);
-    drawAlarmDial();
     this.hud.hide('title');
     this.hud.showHud(true);
     this.input.lock();
-    await this.audio.start();
-    // Pas d'attente : une réplique jouée avant la fin du chargement passe par la synthèse du navigateur.
-    this.voice.preload().catch((error) => console.warn('Voix enregistrées non chargées :', error));
-    this.stats.startedAt = performance.now();
-    if (saved) this.#restore(saved);
-    else this.story.onStart();
+    try {
+      drawPuzzle(saved ? saved.puzzle : null);
+      drawAlarmDial();
+      await this.audio.start();
+      // Pas d'attente : une réplique jouée avant la fin du chargement passe par la synthèse du navigateur.
+      this.voice.preload().catch((error) => console.warn('Voix enregistrées non chargées :', error));
+      this.stats.startedAt = performance.now();
+      if (saved) this.#restore(saved);
+      else this.story.onStart();
+    } catch (error) {
+      // Retour à l'écran titre, qui dit l'erreur (TitleMenu) ; l'état est resté `title`.
+      this.hud.showHud(false);
+      document.exitPointerLock();
+      this.audio.suspend();
+      this.hud.show('title');
+      throw error;
+    }
     this.state = 'play';
     this.hud.fade(0, 1500);
   }

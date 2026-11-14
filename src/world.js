@@ -131,7 +131,7 @@ export function updateClocks(time) {
   clockDials.blink.draw(on ? '00:00' : '');
 }
 
-/** Affiche sur le réveil de la 208 l'heure tirée pour la partie (à chaque `drawPuzzle`). */
+/** Affiche sur le réveil de la 208 l'heure tirée pour la partie : à appeler après chaque `drawPuzzle`. */
 export function drawAlarmDial() {
   clockDials.alarm.draw(ALARM_TIME);
 }

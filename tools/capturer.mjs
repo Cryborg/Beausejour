@@ -43,10 +43,14 @@ async function pageSocket() {
   throw new Error('Chrome ne répond pas');
 }
 
-// Dans la page : attend le jeu, masque l'écran titre et le fondu.
+// Dans la page : attend le jeu, tire l'énigme et l'affiche sur le radio-réveil (comme
+// Game.#begin, sans entrer dans l'hôtel), masque l'écran titre et le fondu.
 const PREPARE = `
   for (let i = 0; i < 100 && !window.hotel; i++) await new Promise((r) => setTimeout(r, 300));
   if (!window.hotel) throw new Error(document.querySelector('#screen-title .warn')?.textContent || 'jeu non démarré');
+  const [{ drawPuzzle }, { drawAlarmDial }] = await Promise.all([import('/src/puzzle.js'), import('/src/world.js')]);
+  drawPuzzle(null);
+  drawAlarmDial();
   document.getElementById('screen-title').style.display = 'none';
   document.getElementById('fade').style.display = 'none';
 `;

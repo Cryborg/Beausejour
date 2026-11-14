@@ -659,12 +659,12 @@ export function installStory(game) {
       saved.spoken.forEach((key) => spoken.add(key));
       // Les sauvegardes d'avant le compte des variantes n'en ont pas : rien n'avait été compté.
       for (const [id, times] of Object.entries(saved.said ?? {})) {
-        if (!(id in LINES)) throw new Error(`Sauvegarde : réplique inconnue « ${id} »`);
+        if (!(id in LINES)) throw new Error(`réplique inconnue « ${id} » dans la sauvegarde`);
         said.set(id, times);
       }
       onRestore.forEach((restore) => restore());
       for (const name of saved.taken) {
-        if (!pickables.has(name)) throw new Error(`Sauvegarde : objet inconnu « ${name} »`);
+        if (!pickables.has(name)) throw new Error(`objet inconnu « ${name} » dans la sauvegarde`);
         take(name);
       }
     },

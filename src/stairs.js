@@ -58,19 +58,20 @@ export function buildStairTower(grids, labels, index) {
   const group = new THREE.Group();
   const lowest = Math.max(-REACH, -index);
   const highest = Math.min(REACH, grids.length - 1 - index);
-  const walled = (cells) => cells.some(([x, z]) => grid.char(x, z) === '#');
+  const isWall = ([x, z]) => grid.char(x, z) === '#';
 
   for (let k = lowest; k <= highest; k++) {
     const g = grids[index + k];
     const base = k * WALL_HEIGHT;
+    // Le palier intermédiaire et la volée descendante de l'étage du dessus (k = 1) traversent
+    // celui-ci. Là où il a des murs à leur place (le parking, sous le rez-de-chaussée), ils y
+    // sont noyés : dessinés, leurs faces se confondraient avec celles du mur (scintillement).
+    const buried = (cells) => k === 1 && cells.every(isWall);
     addSlabs(parts, g.cellsOf('L'), base, k !== 0);
-    addSlabs(parts, g.cellsOf('M'), base - STAIRS.halfRise, true);
+    addSlabs(parts, g.cellsOf('M').filter((cell) => !buried([cell])), base - STAIRS.halfRise, true);
     addFlight(parts, g.cellsOf('A'), stairs, base, 1);
-    // La volée descendante de l'étage du dessus traverse celui-ci. Là où il a des murs à sa
-    // place (le parking, sous le rez-de-chaussée), elle y est noyée : sa première contremarche
-    // se confondait avec la face du mur, qui scintillait.
     const descending = g.cellsOf('B');
-    if (k !== 1 || !walled(descending)) addFlight(parts, descending, stairs, base, -1);
+    if (!buried(descending)) addFlight(parts, descending, stairs, base, -1);
     addLining(parts, g, cage, base, k !== 0);
     group.add(stencil(labels[index + k], g, base));
   }
@@ -136,7 +137,7 @@ function addFlight(parts, cells, stairs, base, dir) {
  * long des volées seulement (paliers et palier intermédiaire relient les deux côtés). Calculé
  * sur tous les étages : là où une volée manque (parking, toit), il ne bouge pas d'un pouce.
  * Ses bouts s'arrêtent à SPINE_SETBACK des paliers : au parking, où la volée descendante est
- * murée, ils tombaient sur la face du mur et scintillaient.
+ * murée, ils tomberaient sur la face du mur (scintillement).
  */
 function spineBox(grids, stairs) {
   const lanes = grids.flatMap((g) => [...g.cellsOf('A'), ...g.cellsOf('B')]);

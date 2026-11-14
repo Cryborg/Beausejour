@@ -122,8 +122,9 @@ joue ; un emplacement libre accueille un nouveau joueur, qui se nomme avant d'en
 manette, il garde le nom proposé). Un profil se renomme ou se supprime depuis l'écran titre.
 
 Sauvegarde : automatique à chaque arrivée sur un étage, ou depuis l'écran de pause (Échap),
-dans le profil qui joue. Son écran titre propose alors de continuer la partie ou d'en commencer
-une nouvelle ; les codes tirés au hasard sont gardés avec la partie.
+dans le profil qui joue. À l'écran titre, ce profil propose alors de continuer la partie ou d'en
+commencer une nouvelle ; les codes tirés au hasard sont gardés avec la partie. Une partie qui ne
+se relit pas (format d'une autre version, données abîmées) est signalée à l'écran titre.
 
 ## Organisation
 

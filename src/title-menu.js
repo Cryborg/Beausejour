@@ -1,7 +1,7 @@
 // Écran titre : les profils de joueur (save.js). On choisit le sien pour reprendre sa partie, en
 // commencer une autre, le renommer ou le supprimer ; un emplacement libre accueille un nouveau
-// joueur, qui se nomme avant d'entrer. À la manette, la croix passe d'un bouton à l'autre
-// (Hud.moveFocus) et le nom proposé est gardé.
+// joueur, qui se nomme avant d'entrer. Game fait passer d'un bouton à l'autre (Hud.moveFocus) ;
+// à la manette, le nom proposé est gardé.
 import { LEVELS } from './levels.js';
 import { NAME_LENGTH, clearSave, defaultName, deleteProfile, readProfiles, writeProfile } from './save.js';
 
@@ -20,8 +20,9 @@ function status(save) {
 
 export class TitleMenu {
   /**
-   * `onBegin(slot, data)` entre dans l'hôtel avec le profil `slot` (null : sans sauvegarde
-   * possible), pour reprendre la partie `data`, ou en commencer une si elle est null.
+   * `onBegin(slot, data)` entre dans l'hôtel avec le profil `slot` (null : le stockage du
+   * navigateur est refusé, la partie ne sera pas sauvegardée), pour reprendre la partie `data`,
+   * ou en commencer une si elle est null ; sa promesse échoue si l'entrée échoue.
    * `usingPad()` dit si l'on joue à la manette.
    */
   constructor(container, { onBegin, usingPad }) {
@@ -37,10 +38,7 @@ export class TitleMenu {
     try {
       profiles = readProfiles();
     } catch (error) {
-      this.#render({
-        text: `Impossible de garder ta partie : ${error.message}.`,
-        buttons: [{ label: 'Jouer sans sauvegarde', action: () => this.onBegin(null, null) }],
-      });
+      this.#offerUnsaved(error, false);
       return;
     }
     this.#render({
@@ -63,7 +61,7 @@ export class TitleMenu {
         heading: name,
         text: `Partie sauvegardée : ${progress(save.data)}.`,
         buttons: [
-          { label: 'Continuer la partie', action: () => this.onBegin(slot, save.data) },
+          { label: 'Continuer la partie', action: () => this.#enter(slot, save.data) },
           { label: 'Nouvelle partie', action: () => this.#confirmNewGame(profile), secondary: true },
           ...others,
         ],
@@ -89,9 +87,38 @@ export class TitleMenu {
     });
   }
 
+  /**
+   * Le stockage refuse de lire ou d'écrire un profil : on peut toujours jouer, sans sauvegarde.
+   * `back` : la liste des profils se relit, on peut y revenir.
+   */
+  #offerUnsaved(error, back) {
+    console.error(error);
+    const buttons = [{ label: 'Jouer sans sauvegarde', action: () => this.#enter(null, null) }];
+    if (back) buttons.push({ label: 'Retour', action: () => this.#showList(), secondary: true });
+    this.#render({ text: `Impossible de garder ta partie : ${reason(error)}.`, buttons });
+  }
+
   #newGame(slot) {
     clearSave(slot);
-    this.onBegin(slot, null);
+    this.#enter(slot, null);
+  }
+
+  /**
+   * Entre dans l'hôtel. Le menu disparaît aussitôt : une touche qui se répète ne peut pas y
+   * entrer deux fois. Si l'entrée échoue, le monde est peut-être à moitié restauré : seul un
+   * rechargement de la page repart proprement.
+   */
+  #enter(slot, data) {
+    this.container.replaceChildren();
+    this.onBegin(slot, data).catch((error) => {
+      console.error(error);
+      this.#render({
+        text: data
+          ? `Impossible de reprendre ta partie : ${reason(error)}. Recharge la page ; si ça se reproduit, lance une nouvelle partie.`
+          : `Impossible d'entrer dans l'hôtel : ${reason(error)}. Recharge la page.`,
+        buttons: [{ label: 'Recharger la page', action: () => window.location.reload() }],
+      });
+    });
   }
 
   #confirmDelete(profile) {
@@ -122,9 +149,20 @@ export class TitleMenu {
           label: profile ? 'Valider' : START_LABEL,
           submit: true,
           action: () => {
-            writeProfile(slot, field.value);
-            if (profile) this.#showProfile(readProfiles()[slot - 1]);
-            else this.onBegin(slot, null);
+            if (profile) {
+              writeProfile(slot, field.value);
+              this.#showProfile(readProfiles()[slot - 1]);
+              return;
+            }
+            try {
+              // Un nouveau joueur part d'un emplacement vide.
+              clearSave(slot);
+              writeProfile(slot, field.value);
+            } catch (error) {
+              this.#offerUnsaved(error, true);
+              return;
+            }
+            this.#enter(slot, null);
           },
         },
         { label: 'Retour', action: () => (profile ? this.#showProfile(profile) : this.#showList()), secondary: true },
@@ -135,7 +173,7 @@ export class TitleMenu {
   /**
    * Affiche une vue : un titre, une ligne de texte, un champ de saisie éventuel et des boutons.
    * Un bouton `submit` valide aussi le champ par Entrée. Une action qui échoue (stockage refusé)
-   * laisse la vue en place, son erreur à l'écran.
+   * laisse la vue en place, son erreur à l'écran ; l'entrée dans l'hôtel a la sienne (#enter).
    */
   #render({ heading = null, text, field = null, buttons }) {
     const error = element('p', 'warn');
@@ -143,7 +181,8 @@ export class TitleMenu {
       try {
         action();
       } catch (failure) {
-        error.textContent = `Impossible : ${failure.message}.`;
+        console.error(failure);
+        error.textContent = `Impossible : ${reason(failure)}.`;
       }
     };
     const form = document.createElement('form');
@@ -172,6 +211,9 @@ export class TitleMenu {
     }
   }
 }
+
+/** Message d'une erreur, à placer dans une phrase : sans le point final que portent ceux du navigateur. */
+const reason = (error) => (error instanceof Error ? error.message : '').replace(/[.\s]+$/, '') || 'erreur inconnue';
 
 function element(tag, className, text = '') {
   const el = document.createElement(tag);

@@ -1,9 +1,13 @@
 // Sauvegardes dans le stockage du navigateur : PROFILE_COUNT profils de joueur, chacun avec son
-// nom et sa partie en cours (une au plus). Ce module ne fait que lire, écrire et effacer ;
-// game.js et story.js disent quoi mettre dans une partie, title-menu.js gère les profils.
+// nom et sa partie en cours (une au plus). Ce module lit, écrit et efface, et ne rend une partie
+// que si l'écran titre peut l'afficher et en reprendre les codes ; game.js et story.js disent
+// quoi mettre dans une partie, title-menu.js gère les profils.
+import { LEVELS } from './levels.js';
+import { isPuzzle } from './puzzle.js';
 
 /** Nombre d'emplacements de joueur, numérotés de 1 à PROFILE_COUNT. */
 export const PROFILE_COUNT = 3;
+const SLOTS = Array.from({ length: PROFILE_COUNT }, (_, i) => i + 1);
 /** Longueur maximale d'un nom de joueur. */
 export const NAME_LENGTH = 20;
 
@@ -24,13 +28,13 @@ export const defaultName = (slot) => `Joueur ${slot}`;
 /**
  * Les emplacements, de 1 à PROFILE_COUNT : null s'il est libre, sinon `{ slot, name, save }`,
  * où `save` est null (pas de partie en cours), `{ data }`, ou `{ error }` si la partie est
- * illisible (format ancien, données abîmées). Lève une erreur si le navigateur refuse son stockage.
+ * illisible (format ancien, données abîmées). Range d'abord la partie d'avant les profils
+ * (adoptLegacySave). Lève une erreur si le navigateur refuse de lire ou d'écrire son stockage.
  */
 export function readProfiles() {
   const storage = browserStorage();
   adoptLegacySave(storage);
-  return Array.from({ length: PROFILE_COUNT }, (_, i) => {
-    const slot = i + 1;
+  return SLOTS.map((slot) => {
     const name = storage.getItem(nameKey(slot));
     return name === null ? null : { slot, name, save: parseSave(storage.getItem(gameKey(slot))) };
   });
@@ -71,11 +75,19 @@ function browserStorage() {
   }
 }
 
+/**
+ * `{ data }` pour une partie que l'écran titre peut afficher (étage, date) et reprendre (codes
+ * de l'énigme), `{ error }` sinon. Le reste n'est lu qu'à la reprise : ce qui ne s'y relit pas
+ * fait échouer l'entrée dans l'hôtel, que l'écran titre affiche (TitleMenu.#enter).
+ */
 function parseSave(raw) {
   if (raw === null) return null;
   try {
     const data = JSON.parse(raw);
     if (data.version !== VERSION) return { error: `sauvegarde d'une autre version du jeu (${data.version})` };
+    if (!Number.isInteger(data.floor) || !LEVELS[data.floor]) return { error: `étage inconnu (${data.floor})` };
+    if (!Number.isFinite(new Date(data.savedAt).getTime())) return { error: 'date de la sauvegarde illisible' };
+    if (!isPuzzle(data.puzzle)) return { error: 'codes de la partie illisibles' };
     return { data };
   } catch (error) {
     return { error: `sauvegarde abîmée (${error.message})` };
@@ -85,11 +97,13 @@ function parseSave(raw) {
 /**
  * La partie unique d'avant les profils devient celle du premier emplacement libre, à son nom
  * par défaut ; s'il n'y en a plus, elle reste en place jusqu'à ce qu'un emplacement se libère.
+ * L'ancienne clé s'efface en dernier : une écriture refusée en route ne perd rien, la copie
+ * reprend au chargement suivant dans le même emplacement (toujours sans nom, donc libre).
  */
 function adoptLegacySave(storage) {
   const raw = storage.getItem(LEGACY_KEY);
   if (raw === null) return;
-  const slot = Array.from({ length: PROFILE_COUNT }, (_, i) => i + 1).find((s) => storage.getItem(nameKey(s)) === null);
+  const slot = SLOTS.find((s) => storage.getItem(nameKey(s)) === null);
   if (slot === undefined) return;
   storage.setItem(gameKey(slot), raw);
   storage.setItem(nameKey(slot), defaultName(slot));

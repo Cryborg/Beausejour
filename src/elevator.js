@@ -15,10 +15,11 @@ const OPENING = 2.8;
 const OVERLAP = 0.05;
 /** Faces des portes : la façade côté palier, les vantaux juste derrière, côté cabine. */
 const FACADE = { back: -0.04, front: 0.02 };
+/** Vantail : position, épaisseur, et largeur du joint de caoutchouc, prise sur l'inox. */
 const LEAF = { at: 0.05, thickness: 0.05, seal: 0.02 };
 /**
  * Plancher de la cabine, au-dessus de la moquette et de sa frise que world.js pose sur les cases
- * de l'ascenseur comme sur un couloir (1 et 1,2 cm) : à la même hauteur, elles scintillaient.
+ * de l'ascenseur comme sur un couloir : à la même hauteur, elles scintilleraient.
  * Le seuil d'aluminium dépasse d'un centimètre.
  */
 const CABIN_FLOOR_Y = 0.02;
@@ -88,7 +89,7 @@ export class Elevator {
 
   /**
    * Vantail inox : joint de caoutchouc sur son chant de fermeture (côté `seam` : +1 à droite),
-   * plinthe côté palier. L'inox s'arrête au joint : un chant commun aux deux scintillait.
+   * plinthe côté palier. L'inox s'arrête au joint : un chant commun aux deux scintillerait.
    */
   #leaf(seam, { steel, rubber, kick }) {
     const leaf = new THREE.Group();
