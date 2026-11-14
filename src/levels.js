@@ -595,7 +595,8 @@ export const LEVELS = [
       // La 307 : la caisse à outils du technicien des ascenseurs, et son fusible.
       { f: 'toolbox', cell: [16, 2], offset: [-0.3, 0.4] },
       { type: 'fuse', id: 'fuse', cell: [16, 2], offset: [-0.3, 0.4], y: 0.4 },
-      { f: 'ladder', cell: [15, 1], angle: 90, offset: [-0.4, -0.2] },
+      // L'escabeau, le long du mur, entre la lampe sur pied de l'angle et la valise.
+      { f: 'ladder', cell: [15, 1], offset: [-0.65, 0.6] },
       { type: 'stain', cell: [14, 5], size: 1.4 },
     ],
     throwables: [
