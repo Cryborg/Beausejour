@@ -15,7 +15,14 @@ const OPENING = 2.8;
 const OVERLAP = 0.05;
 /** Faces des portes : la façade côté palier, les vantaux juste derrière, côté cabine. */
 const FACADE = { back: -0.04, front: 0.02 };
-const LEAF = { at: 0.05, thickness: 0.05 };
+const LEAF = { at: 0.05, thickness: 0.05, seal: 0.02 };
+/**
+ * Plancher de la cabine, au-dessus de la moquette et de sa frise que world.js pose sur les cases
+ * de l'ascenseur comme sur un couloir (1 et 1,2 cm) : à la même hauteur, elles scintillaient.
+ * Le seuil d'aluminium dépasse d'un centimètre.
+ */
+const CABIN_FLOOR_Y = 0.02;
+const SILL_HEIGHT = CABIN_FLOOR_Y + 0.01;
 /** Voyant du bouton d'appel, rouge tant que le courant n'est pas revenu (buildElevatorPanel). */
 const LED = { ok: 0x20ff60 };
 
@@ -40,7 +47,7 @@ export class Elevator {
     const metal = new THREE.MeshLambertMaterial({ map: T.metalTexture() });
     const cabinFloor = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX, CELL), metal);
     cabinFloor.rotation.x = -Math.PI / 2;
-    cabinFloor.position.set(this.center.x, 0.01, this.center.z);
+    cabinFloor.position.set(this.center.x, CABIN_FLOOR_Y, this.center.z);
     group.add(cabinFloor);
     const lamp = new THREE.PointLight(0xfff4dd, 3, 5, 1.5);
     lamp.position.set(this.center.x, WALL_HEIGHT - 0.4, this.center.z);
@@ -62,7 +69,7 @@ export class Elevator {
     const trim = P.lambert(0x9aa1aa);
     for (const side of [-1, 1]) group.add(P.block(0.06, DOOR_HEIGHT, 0.03, trim, this.center.x + side * (half + 0.03), DOOR_HEIGHT / 2, minZ + FACADE.back - 0.01));
     group.add(P.block(OPENING + 0.12, 0.06, 0.03, trim, this.center.x, DOOR_HEIGHT + 0.03, minZ + FACADE.back - 0.01));
-    group.add(P.block(OPENING, 0.012, 0.16, trim, this.center.x, 0.006, minZ + 0.03));
+    group.add(P.block(OPENING, SILL_HEIGHT, 0.16, trim, this.center.x, SILL_HEIGHT / 2, minZ + 0.03));
 
     // Deux vantaux qui se rejoignent au milieu et s'effacent derrière les piédroits (et dans
     // le mur au-delà, la baie étant plus large que les piédroits).
@@ -81,12 +88,12 @@ export class Elevator {
 
   /**
    * Vantail inox : joint de caoutchouc sur son chant de fermeture (côté `seam` : +1 à droite),
-   * plinthe côté palier.
+   * plinthe côté palier. L'inox s'arrête au joint : un chant commun aux deux scintillait.
    */
   #leaf(seam, { steel, rubber, kick }) {
     const leaf = new THREE.Group();
-    leaf.add(P.block(this.leafWidth, DOOR_HEIGHT, LEAF.thickness, steel, 0, DOOR_HEIGHT / 2, 0));
-    leaf.add(P.block(0.02, DOOR_HEIGHT, LEAF.thickness + 0.006, rubber, seam * (this.leafWidth / 2 - 0.01), DOOR_HEIGHT / 2, 0));
+    leaf.add(P.block(this.leafWidth - LEAF.seal, DOOR_HEIGHT, LEAF.thickness, steel, -seam * LEAF.seal / 2, DOOR_HEIGHT / 2, 0));
+    leaf.add(P.block(LEAF.seal, DOOR_HEIGHT, LEAF.thickness + 0.006, rubber, seam * (this.leafWidth - LEAF.seal) / 2, DOOR_HEIGHT / 2, 0));
     leaf.add(P.block(this.leafWidth - 0.04, 0.22, 0.004, kick, 0, 0.14, -LEAF.thickness / 2 - 0.002));
     leaf.position.z = this.bounds.minZ + LEAF.at + LEAF.thickness / 2;
     return leaf;
