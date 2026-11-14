@@ -136,8 +136,8 @@ export function installStory(game) {
     taken.add(name);
   };
   /**
-   * Objet qu'on ramasse : s'il reste une case, il passe dans l'inventaire (`item`) et disparaît
-   * du décor, puis `then` raconte la suite. Sinon il reste là.
+   * Objet du scénario qu'on ramasse : il passe dans l'inventaire (`item`) et disparaît du
+   * décor, puis `then` raconte la suite.
    */
   const pickup = (floor, object, label, item, then) => {
     const name = `${floor.index}:${label}`;
@@ -190,7 +190,7 @@ export function installStory(game) {
       return;
     }
     if (number && holds(roomKey(number).id)) {
-      // La clé reste dans la serrure : sa case se libère.
+      // La clé reste dans la serrure.
       game.inventory.remove(roomKey(number).id);
       door.unlock();
       game.audio.clunk(door.position);
@@ -376,7 +376,7 @@ export function installStory(game) {
         take(bagName);
         game.audio.pickup();
         game.inventory.enlarge(INVENTORY.bagSlots);
-        game.hud.toast(`Un sac à dos : tu peux maintenant porter ${INVENTORY.bagSlots} objets.`, 4);
+        game.hud.toast(`Un sac à dos : tu peux maintenant porter ${INVENTORY.bagSlots} objets à lancer.`, 4);
       },
     }));
     readable(lobby, prop(lobby, 'ninaNote'), 'Lire le mot', NOTES.nina, () => { flags.ninaNote = true; });

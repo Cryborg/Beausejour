@@ -91,9 +91,10 @@ son pied racler), le rampant se hisse sur ses longs bras au ras du sol (à peine
 entend du bruit tout près, il hurle et se cabre un instant avant de bondir, plus vite qu'on ne
 marche, moins vite qu'on ne court), le saccadé se fige net puis bondit. Leur démarche est déclarée par monstre (`gait`).
 
-Inventaire : une barre en bas de l'écran, six cases (dix avec le sac à dos oublié à la
-bagagerie). La molette ou les touches 1 à 0 choisissent l'objet ; G lance celui qui est choisi.
-Une clé reste dans sa serrure et le fusible dans l'armoire : leur case se libère.
+Inventaire : une barre en bas de l'écran. À gauche, à part, les objets du scénario (lampe,
+clés, fusible, bip) : on ne les choisit pas, ils servent d'eux-mêmes (une clé reste dans sa
+serrure, le fusible dans l'armoire). Puis six cases pour les objets à lancer (dix avec le sac à
+dos oublié à la bagagerie) : la molette ou les touches 1 à 0 choisissent la case, G lance son objet.
 
 Manette (Bluetooth ou USB, disposition standard). Les commandes suivent l'étiquette des boutons,
 pas leur place : sur une manette Nintendo comme la Pro de la Switch, A (à droite) interagit et

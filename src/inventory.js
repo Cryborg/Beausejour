@@ -1,5 +1,8 @@
-// Inventaire du joueur : une case par objet porté (lampe, clés, objets du scénario, objets à
-// lancer), une case choisie qu'on fait défiler. Seule source de ce que le joueur a sur lui.
+// Inventaire du joueur. Seule source de ce que le joueur a sur lui, en deux parts :
+// - les objets du scénario (lampe, clés, fusible...) : hors des cases, jamais choisis, ils
+//   servent d'eux-mêmes quand il le faut ;
+// - les objets à lancer : une case chacun, une case choisie qu'on fait défiler, et c'est son
+//   objet qu'on lance.
 
 /** Objets du scénario : leur nom et leur icône (dessinée par hud.js). */
 export const ITEMS = {
@@ -21,19 +24,26 @@ export const throwableItem = (kind, name) => ({
 });
 
 export class Inventory {
+  /** `slots` : cases des objets à lancer. */
   constructor(slots) {
     this.slots = slots;
     this.items = [];
     this.selected = 0;
   }
 
-  get full() { return this.items.length >= this.slots; }
+  /** Objets du scénario, dans l'ordre où on les a pris. */
+  get quest() { return this.items.filter((item) => !item.throwable); }
+
+  /** Objets à lancer, une case chacun, dans l'ordre des cases. */
+  get throwables() { return this.items.filter((item) => item.throwable); }
+
+  get full() { return this.throwables.length >= this.slots; }
 
   has(id) { return this.items.some((item) => item.id === id); }
 
-  /** Range un objet dans la première case libre ; faux si toutes sont prises. */
+  /** Prend un objet ; faux si c'est un objet à lancer et que toutes les cases sont prises. */
   add(item) {
-    if (this.full) return false;
+    if (item.throwable && this.full) return false;
     this.items.push(item);
     return true;
   }
@@ -64,16 +74,19 @@ export class Inventory {
   /** Fait défiler la case choisie (molette), en boucle. */
   scroll(step) { this.selected = (this.selected + step + this.slots) % this.slots; }
 
-  get current() { return this.items[this.selected] ?? null; }
+  /** L'objet à lancer de la case choisie, null si elle est vide. */
+  get current() { return this.throwables[this.selected] ?? null; }
 
   /**
-   * Retire et renvoie la sorte de l'objet à lancer : celui de la case choisie s'il se lance,
-   * sinon le premier qui se lance. Null s'il n'y en a aucun.
+   * Retire et renvoie la sorte de l'objet de la case choisie (null si elle est vide). Les
+   * suivants se décalent d'une case : on relance aussitôt le suivant, ou le dernier s'il n'y
+   * en a plus après.
    */
-  takeThrowable() {
-    const item = this.current?.throwable ? this.current : this.items.find((i) => i.throwable);
+  takeSelected() {
+    const item = this.current;
     if (!item) return null;
     this.remove(item.id);
+    this.selected = Math.max(0, Math.min(this.selected, this.throwables.length - 1));
     return item.throwable;
   }
 }

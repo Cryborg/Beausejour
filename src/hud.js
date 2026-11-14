@@ -22,6 +22,7 @@ export class Hud {
       subtitle: $('subtitle'),
       toast: $('toast'),
       hotbar: $('hotbar'),
+      hotbarQuest: $('hotbar-quest'),
       hotbarSlots: $('hotbar-slots'),
       hotbarName: $('hotbar-name'),
       noiseFill: $('noise-fill'),
@@ -73,28 +74,34 @@ export class Hud {
   setPrompt(text) { this.#setText('prompt', text); }
 
   /**
-   * Barre d'inventaire : une case par emplacement, l'icône de l'objet qui l'occupe (avec le
-   * numéro d'une clé), la case choisie en relief et son nom au-dessus. Redessinée seulement
-   * quand l'inventaire change.
+   * Barre d'inventaire : à gauche, les objets du scénario, à part et jamais choisis ; puis une
+   * case par objet à lancer, la case choisie en relief et son nom au-dessus. Redessinée
+   * seulement quand l'inventaire change.
    */
-  setInventory({ slots, items, selected }) {
-    const signature = `${slots}|${selected}|${items.map((item) => item.id).join(',')}`;
+  setInventory({ slots, quest, throwables, selected }) {
+    const ids = (items) => items.map((item) => item.id).join(',');
+    const signature = `${slots}|${selected}|${ids(quest)}|${ids(throwables)}`;
     if (this.cache.get('hotbar') === signature) return;
     this.cache.set('hotbar', signature);
+    this.el.hotbarQuest.replaceChildren(...quest.map((item) => this.#slot(item, 'slot quest')));
     this.el.hotbarSlots.replaceChildren(...Array.from({ length: slots }, (_, i) => {
-      const item = items[i];
-      const slot = document.createElement('div');
-      slot.className = i === selected ? 'slot selected' : 'slot';
+      const slot = this.#slot(throwables[i], i === selected ? 'slot selected' : 'slot');
       slot.dataset.key = String((i + 1) % 10);
-      if (item) {
-        if (!ICONS[item.icon]) throw new Error(`Icône d'inventaire inconnue : ${item.icon}`);
-        slot.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[item.icon]}</svg>`;
-        if (item.tag) slot.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: item.tag }));
-        slot.title = item.name;
-      }
       return slot;
     }));
-    this.el.hotbarName.textContent = items[selected]?.name ?? '';
+    this.el.hotbarName.textContent = throwables[selected]?.name ?? '';
+  }
+
+  /** Une case de la barre, avec l'icône de son objet (et le numéro d'une clé) s'il y en a un. */
+  #slot(item, className) {
+    const slot = document.createElement('div');
+    slot.className = className;
+    if (!item) return slot;
+    if (!ICONS[item.icon]) throw new Error(`Icône d'inventaire inconnue : ${item.icon}`);
+    slot.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[item.icon]}</svg>`;
+    if (item.tag) slot.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: item.tag }));
+    slot.title = item.name;
+    return slot;
   }
 
   /** Affiche une réplique jusqu'à `hideSubtitle` : sa durée est celle de la voix. */

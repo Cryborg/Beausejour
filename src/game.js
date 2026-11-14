@@ -728,12 +728,12 @@ export class Game {
   }
 
   /**
-   * Ramasse un objet (voir inventory.js), s'il reste une case libre. Renvoie vrai si c'est
-   * fait ; sinon l'objet reste où il est.
+   * Ramasse un objet (voir inventory.js) : toujours un objet du scénario, un objet à lancer
+   * s'il reste une case libre. Renvoie vrai si c'est fait ; sinon l'objet reste où il est.
    */
   carry(item) {
     if (!this.inventory.add(item)) {
-      this.hud.toast(`Tes poches sont pleines (${this.inventory.slots} objets). Lance un objet, ou utilise une clé, pour faire de la place.`, 4);
+      this.hud.toast(`Tes poches sont pleines (${this.inventory.slots} objets à lancer). Lances-en un pour faire de la place.`, 4);
       return false;
     }
     this.audio.pickup();
@@ -751,9 +751,11 @@ export class Game {
   }
 
   #throw() {
-    const kind = this.inventory.takeThrowable();
+    const kind = this.inventory.takeSelected();
     if (!kind) {
-      this.hud.toast('Tu n\'as rien à lancer.');
+      this.hud.toast(this.inventory.throwables.length === 0
+        ? 'Tu n\'as rien à lancer.'
+        : `Cette case est vide. ${this.input.label('browse')} : choisir l'objet à lancer.`);
       return;
     }
     this.stats.thrown++;

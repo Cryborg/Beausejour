@@ -61,8 +61,10 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   courant, rideaux, et ce que `story.js` déclare (`save` / `restore` : drapeaux, objets pris,
   par nom stable `rang:libellé`). Tout nouvel état du scénario passe par là, sinon il se perd
   au rechargement. Une sauvegarde illisible est signalée à l'écran titre, jamais ignorée.
-- **Inventaire** (`Inventory`) : `INVENTORY.slots` cases, `bagSlots` avec le sac à dos. Un
-  objet qu'on utilise pour de bon (clé dans sa serrure, fusible) sort de l'inventaire.
+- **Inventaire** (`Inventory`) : les objets du scénario (lampe, clés, fusible...) sont à part,
+  à gauche de la barre, jamais choisis ni limités : ils servent d'eux-mêmes, et celui qu'on
+  utilise pour de bon (clé dans sa serrure, fusible) sort de l'inventaire. Les objets à lancer
+  ont `INVENTORY.slots` cases (`bagSlots` avec le sac à dos) ; on lance celui de la case choisie.
 - **Machine à états de `Game`** : `title`, `play`, `overlay` (note, clavier), `camera`,
   `cutscene`, `paused`, `dead`, `won`. Le monde vit dans `ACTIVE_STATES` uniquement.
   Perdre la capture de la souris dans un de ces états met en pause.
