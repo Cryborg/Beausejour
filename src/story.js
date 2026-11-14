@@ -1,7 +1,7 @@
 // Scénario : répliques, énigmes, objets interactifs et déclencheurs de l'hôtel.
 // Le jeu (game.js) fournit la mécanique ; ce module décide de ce qui se raconte.
 // Les étages sont désignés par leur nom court (`label` de levels.js), jamais par un objet gardé.
-import { INVENTORY, NOISE, PHONE } from './config.js';
+import { CHATTER, INVENTORY, NOISE, PHONE } from './config.js';
 import { ITEMS, roomKey, throwableItem } from './inventory.js';
 import { LEVELS } from './levels.js';
 import { SAFE_CODE, TECH_CODE, ALARM_TIME } from './puzzle.js';
@@ -14,14 +14,13 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const floorIndex = (label) => LEVELS.findIndex((level) => level.label === label);
 
 /**
- * Réplique `key`, ou l'une de ses variantes `key-1`, `key-2`… tirée au hasard.
- * L'identifiant sert aussi de nom au fichier de voix enregistré.
+ * Variantes `key-1`, `key-2`… d'une réplique tirée au hasard. L'identifiant d'une réplique
+ * sert aussi de nom à son fichier de voix enregistré.
  */
-function lineOf(key) {
-  const ids = key in LINES ? [key] : Object.keys(LINES).filter((id) => id.startsWith(`${key}-`));
+function variantsOf(key) {
+  const ids = Object.keys(LINES).filter((id) => id.startsWith(`${key}-`));
   if (ids.length === 0) throw new Error(`Réplique inconnue : ${key}`);
-  const id = pick(ids);
-  return { id, ...LINES[id] };
+  return ids;
 }
 
 const NOTES = {
@@ -77,7 +76,32 @@ export function installStory(game) {
   };
   const spoken = new Set();
   const lastSaid = new Map();
-  const say = (key, options) => game.voice.say(lineOf(key), options);
+  /** Fois où chaque variante a été dite dans la partie, et dernière variante de chaque réplique. */
+  const said = new Map();
+  const lastVariant = new Map();
+  const timesSaid = (id) => said.get(id) ?? 0;
+  /** Vrai quand toutes les variantes de `key` ont été dites CHATTER.repeats fois. */
+  const exhausted = (key) => !(key in LINES) && Math.min(...variantsOf(key).map(timesSaid)) >= CHATTER.repeats;
+  /**
+   * La réplique `key`, ou, pour une réplique à variantes, l'une des moins dites (jamais la
+   * même que la fois d'avant) ; null quand elles sont épuisées.
+   */
+  const draw = (key) => {
+    if (key in LINES) return { id: key, ...LINES[key] };
+    if (exhausted(key)) return null;
+    const ids = variantsOf(key);
+    const fewest = Math.min(...ids.map(timesSaid));
+    const pool = ids.filter((id) => timesSaid(id) === fewest);
+    const fresh = pool.filter((id) => id !== lastVariant.get(key));
+    const id = pick(fresh.length > 0 ? fresh : pool);
+    said.set(id, timesSaid(id) + 1);
+    lastVariant.set(key, id);
+    return { id, ...LINES[id] };
+  };
+  const say = (key, options) => {
+    const line = draw(key);
+    if (line) game.voice.say(line, options);
+  };
   const once = (key) => {
     if (spoken.has(key)) return;
     spoken.add(key);
@@ -566,7 +590,7 @@ export function installStory(game) {
     FLOOR_STORIES[LEVELS[floor.index].label]?.(floor);
     for (const monster of floor.monsters) {
       monster.onStateChange = (state) => {
-        if (state === 'chase' && floor === game.floor) sometimes('chase', 40);
+        if (state === 'chase' && floor === game.floor) sometimes('chase', CHATTER.chaseCooldown);
       };
     }
   }
@@ -588,7 +612,8 @@ export function installStory(game) {
     lastRoom = room ?? null;
     if (!room || roomTime < PHONE.prankAfter || prankIn > 0) return;
     const phone = game.floor.phones.find((p) => p.room === room);
-    if (!phone || phone.ringing) return;
+    // Plus rien à dire : le gérant n'appelle plus.
+    if (!phone || phone.ringing || exhausted('prank')) return;
     prankIn = PHONE.prankCooldown;
     game.ringPhone(phone, { rings: 6, onAnswer: () => say('prank') });
   }
@@ -596,7 +621,8 @@ export function installStory(game) {
   // --- Rendez-vous avec le jeu --------------------------------------------------
 
   const has = (done, text) => `${done ? '✓' : '•'} ${text}`;
-  let tauntIn = rand(70, 100);
+  const nextTaunt = () => rand(...CHATTER.idleEvery);
+  let tauntIn = nextTaunt();
   return {
     flags,
 
@@ -631,12 +657,17 @@ export function installStory(game) {
     },
 
     /** L'avancement, pour la sauvegarde : drapeaux, répliques déjà dites, objets emportés. */
-    save: () => ({ flags: { ...flags }, spoken: [...spoken], taken: [...taken] }),
+    save: () => ({ flags: { ...flags }, spoken: [...spoken], said: Object.fromEntries(said), taken: [...taken] }),
 
     /** Reprend une partie : avancement, puis tableau, coffre, armoire, et objets déjà emportés. */
     restore(saved) {
       Object.assign(flags, saved.flags);
       saved.spoken.forEach((key) => spoken.add(key));
+      // Les sauvegardes d'avant le compte des variantes n'en ont pas : rien n'avait été compté.
+      for (const [id, times] of Object.entries(saved.said ?? {})) {
+        if (!(id in LINES)) throw new Error(`Sauvegarde : réplique inconnue « ${id} »`);
+        said.set(id, times);
+      }
       onRestore.forEach((restore) => restore());
       for (const name of saved.taken) {
         if (!pickables.has(name)) throw new Error(`Sauvegarde : objet inconnu « ${name} »`);
@@ -663,7 +694,7 @@ export function installStory(game) {
       if (label === '0') flags.lobbySeen = true;
     },
 
-    onDeath() { game.voice.say(lineOf('death'), { interrupt: true }); },
+    onDeath() { say('death', { interrupt: true }); },
 
     onFirstThrow() { once('throw'); },
 
@@ -679,8 +710,8 @@ export function installStory(game) {
       }
       tauntIn -= dt;
       if (tauntIn > 0) return;
-      tauntIn = rand(70, 110);
-      if (game.voice.silentFor > 40) say('idle');
+      tauntIn = nextTaunt();
+      if (game.voice.silentFor > CHATTER.idleSilence) say('idle');
     },
   };
 }

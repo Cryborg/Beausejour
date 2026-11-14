@@ -110,7 +110,20 @@ export const PHONE = {
   outside: '9',
   /** Le gérant appelle la chambre où l'on traîne : après tant de secondes, puis au plus tous les… */
   prankAfter: 35,
-  prankCooldown: 120,
+  prankCooldown: 300,
+};
+
+/**
+ * Répliques tirées au hasard parmi des variantes (`chase-1`, `idle-2`…) : chacune revient au
+ * plus `repeats` fois par partie, après les autres et jamais deux fois de suite. Le gérant
+ * commente une poursuite au plus toutes les `chaseCooldown` s, et fait une annonce toutes les
+ * `idleEvery` s (bornes du tirage) si personne n'a parlé depuis `idleSilence` s.
+ */
+export const CHATTER = {
+  repeats: 2,
+  chaseCooldown: 150,
+  idleEvery: [150, 240],
+  idleSilence: 60,
 };
 
 /**
