@@ -210,14 +210,15 @@ export class Game {
   }
 
   /**
-   * Le joueur ouvre ou ferme une porte : ça s'entend un peu. Le bruit part de lui, de son côté
-   * du battant : la porte qu'il vient de fermer l'étouffe pour qui est de l'autre côté.
+   * Le joueur ouvre ou ferme une porte : ça s'entend un peu. Le bruit part du battant, pas du
+   * joueur : c'est vers la porte qu'accourt un monstre qui l'entend. Sur le plan du battant,
+   * il s'entend sans mur des deux côtés (`Grid.wallsBetween`).
    */
   toggleDoor(door) {
     if (door.isOpen) door.close();
     else door.open();
     this.audio.door(door.isOpen);
-    this.emitNoise(this.player.position, NOISE.door, { fromPlayer: true });
+    this.emitNoise(door.position, NOISE.door, { fromPlayer: true });
   }
 
   /** Prend la main sur les caméras de l'hôtel depuis la console, sur la dernière consultée. */
