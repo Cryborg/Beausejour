@@ -168,6 +168,18 @@ export class Hud {
   /** Manette en main ou non : l'écran cite ses boutons ou les touches du clavier (style.css). */
   setPadMode(on) { document.body.classList.toggle('using-pad', on); }
 
+  /**
+   * Écrit le nom de chaque bouton de manette cité dans la page (`data-pad-button`, aide
+   * comprise) d'après `names` : ceux imprimés sur la manette en main (Input.padNames).
+   */
+  setPadNames(names) {
+    for (const el of document.querySelectorAll('[data-pad-button]')) {
+      const name = names[el.dataset.padButton];
+      if (!name) throw new Error(`Bouton de manette sans nom : ${el.dataset.padButton}`);
+      el.textContent = name;
+    }
+  }
+
   /** Ligne d'état de la manette sur l'écran titre (vide sans manette). */
   setPadStatus(text) { this.#setText('padInfo', text); }
 

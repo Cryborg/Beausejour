@@ -94,8 +94,8 @@ Inventaire : une barre en bas de l'écran, six cases (dix avec le sac à dos oub
 bagagerie). La molette ou les touches 1 à 0 choisissent l'objet ; G lance celui qui est choisi.
 Une clé reste dans sa serrure et le fusible dans l'armoire : leur case se libère.
 
-Manette (Bluetooth ou USB, disposition standard ; noms Xbox, A étant la croix d'une manette
-PlayStation) : stick gauche pour se déplacer (une petite poussée avance lentement), stick droit
+Manette (Bluetooth ou USB, disposition standard ; boutons nommés à la Xbox, ou comme sur la
+manette, inversés, quand c'est une manette Nintendo comme la Pro de la Switch) : stick gauche pour se déplacer (une petite poussée avance lentement), stick droit
 pour regarder, LT maintenue pour courir, B pour s'accroupir, A pour interagir, X pour la lampe,
 RT pour lancer, LB et RB (ou la croix) pour l'inventaire, Y pour l'aide, Start pour la pause.
 Aux claviers à code, haut et bas choisissent le chiffre, A le tape, X efface, Y valide, B ferme ;

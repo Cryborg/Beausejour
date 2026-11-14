@@ -67,6 +67,7 @@ export class Game {
     this.input = new Input(canvas);
     this.input.onDeviceChange = (pad) => this.hud.setPadMode(pad);
     this.input.onPadChange = (pad) => this.#onPadChange(pad);
+    this.hud.setPadNames(this.input.padNames);
     this.player = new Player(this.camera);
     this.dust = new Dust(this.scene);
     this.models = models;
@@ -929,6 +930,7 @@ export class Game {
 
   /** Une manette arrive ou part ; si elle part en pleine partie sans souris capturée, pause. */
   #onPadChange(pad) {
+    this.hud.setPadNames(this.input.padNames);
     if (pad) {
       const name = pad.id.replace(/\s*\(.*\)\s*$/, '') || 'manette';
       const warning = pad.mapping === 'standard' ? '' : ' Sa disposition n\'est pas reconnue : ses boutons risquent d\'être mélangés.';

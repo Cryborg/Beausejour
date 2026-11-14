@@ -26,12 +26,24 @@ const PAD_BUTTONS = [
 const LEFT_TRIGGER = PAD_BUTTONS.indexOf('PadLT');
 const RIGHT_TRIGGER = PAD_BUTTONS.indexOf('PadRT');
 
-/** Commande de chaque action citée à l'écran, au clavier puis à la manette. */
+/**
+ * Noms imprimés sur les boutons, par famille de manette. La disposition standard range les
+ * boutons par position : `PadA` est celui du bas, que Nintendo appelle B (et A celui de
+ * droite) ; X et Y sont inversés de même.
+ */
+const PAD_NAMES = {
+  xbox: { PadA: 'A', PadB: 'B', PadX: 'X', PadY: 'Y', PadLB: 'LB', PadRB: 'RB', PadLT: 'LT', PadRT: 'RT', PadStart: 'Start' },
+  nintendo: { PadA: 'B', PadB: 'A', PadX: 'Y', PadY: 'X', PadLB: 'L', PadRB: 'R', PadLT: 'ZL', PadRT: 'ZR', PadStart: '+' },
+};
+/** Une manette Nintendo se reconnaît à son nom ou à l'identifiant de fabricant 057e. */
+const NINTENDO = /nintendo|057e/i;
+
+/** Commande de chaque action citée à l'écran : au clavier, puis à la manette (selon ses noms). */
 const LABELS = {
-  interact: ['E', 'A'],
-  flashlight: ['F', 'X'],
-  throw: ['Clic droit ou G', 'RT'],
-  browse: ['Molette ou 1 à 0', 'LB et RB'],
+  interact: ['E', (n) => n.PadA],
+  flashlight: ['F', (n) => n.PadX],
+  throw: ['Clic droit ou G', (n) => n.PadRT],
+  browse: ['Molette ou 1 à 0', (n) => `${n.PadLB} et ${n.PadRB}`],
 };
 
 const STILL = Object.freeze({ x: 0, y: 0 });
@@ -57,6 +69,8 @@ export class Input {
     this.gamepad = null;
     this.sticks = { left: STILL, right: STILL };
     this.triggers = { left: 0, right: 0 };
+    /** Noms imprimés sur les boutons de la manette en main (PAD_NAMES), par code `Pad…`. */
+    this.padNames = PAD_NAMES.xbox;
     /** Vrai quand la dernière commande venait de la manette : l'écran cite alors ses boutons. */
     this.usingPad = false;
     /** Appelés quand on passe du clavier à la manette ou l'inverse, et quand une manette arrive ou part. */
@@ -103,7 +117,10 @@ export class Input {
   get playable() { return this.locked || (this.usingPad && this.gamepad !== null); }
 
   /** La commande de l'action `action` (voir LABELS) sur l'appareil en main. */
-  label(action) { return LABELS[action][Number(this.usingPad)]; }
+  label(action) {
+    const [keyboard, pad] = LABELS[action];
+    return this.usingPad ? pad(this.padNames) : keyboard;
+  }
 
   /**
    * Lit la manette, à chaque image avant le reste : la Gamepad API n'a pas d'événements de
@@ -111,8 +128,12 @@ export class Input {
    */
   pollPad() {
     const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.connected) ?? null;
-    if ((pad?.id ?? null) !== (this.gamepad?.id ?? null)) this.onPadChange(pad);
+    const changed = (pad?.id ?? null) !== (this.gamepad?.id ?? null);
     this.gamepad = pad;
+    if (changed) {
+      this.padNames = pad && NINTENDO.test(pad.id) ? PAD_NAMES.nintendo : PAD_NAMES.xbox;
+      this.onPadChange(pad);
+    }
     if (!pad) {
       if (this.usingPad) this.#use(false);
       PAD_BUTTONS.forEach((code) => this.down.delete(code));

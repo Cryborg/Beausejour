@@ -29,7 +29,7 @@
     <div id="subtitle"></div>
     <div id="hotbar"><div id="hotbar-name"></div><div id="hotbar-slots"></div></div>
     <aside id="help" hidden><h3>Commandes</h3></aside>
-    <div id="help-hint"><span data-device="keyboard">H</span><span data-device="pad">Y</span> : commandes</div>
+    <div id="help-hint"><span data-device="keyboard">H</span><span data-device="pad"><span data-pad-button="PadY"></span></span> : commandes</div>
     <div id="noise"><span>Bruit</span><div class="bar"><div id="noise-fill"></div></div></div>
   </div>
 
@@ -39,9 +39,9 @@
     <ul class="cam-keys">
       <li><b><span data-device="keyboard">Souris · flèches</span><span data-device="pad">Stick droit</span></b> orienter</li>
       <li data-device="keyboard"><b>Q / D</b> pivoter</li>
-      <li><b><span data-device="keyboard">Molette · Z / S</span><span data-device="pad">RT / LT</span></b> zoomer</li>
-      <li id="cam-switch"><b><span data-device="keyboard">Clic · Espace</span><span data-device="pad">A</span></b> caméra suivante</li>
-      <li><b><span data-device="keyboard">E</span><span data-device="pad">B</span></b> quitter</li>
+      <li><b><span data-device="keyboard">Molette · Z / S</span><span data-device="pad"><span data-pad-button="PadRT"></span> / <span data-pad-button="PadLT"></span></span></b> zoomer</li>
+      <li id="cam-switch"><b><span data-device="keyboard">Clic · Espace</span><span data-device="pad"><span data-pad-button="PadA"></span></span></b> caméra suivante</li>
+      <li><b><span data-device="keyboard">E</span><span data-device="pad"><span data-pad-button="PadB"></span></span></b> quitter</li>
     </ul>
   </div>
 
@@ -49,7 +49,7 @@
     <div class="paper">
       <h2 id="note-title"></h2>
       <p id="note-body"></p>
-      <small><span data-device="keyboard">E ou Espace</span><span data-device="pad">A ou B</span> pour fermer</small>
+      <small><span data-device="keyboard">E ou Espace</span><span data-device="pad"><span data-pad-button="PadA"></span> ou <span data-pad-button="PadB"></span></span> pour fermer</small>
     </div>
   </div>
 
@@ -57,7 +57,7 @@
     <div class="keypad">
       <div class="kp-label" id="keypad-label"></div>
       <div id="keypad-display">____</div>
-      <small><span data-device="keyboard">Chiffres pour saisir · Retour arrière pour effacer · Entrée pour valider · E pour fermer</span><span data-device="pad">Haut et bas pour choisir un chiffre · A pour le taper · X pour effacer · Y pour valider · B pour fermer</span></small>
+      <small><span data-device="keyboard">Chiffres pour saisir · Retour arrière pour effacer · Entrée pour valider · E pour fermer</span><span data-device="pad">Haut et bas pour choisir un chiffre · <span data-pad-button="PadA"></span> pour le taper · <span data-pad-button="PadX"></span> pour effacer · <span data-pad-button="PadY"></span> pour valider · <span data-pad-button="PadB"></span> pour fermer</span></small>
     </div>
   </div>
 
@@ -81,14 +81,14 @@
     <ul class="controls" data-device="pad">
       <li><b>Stick gauche</b> se déplacer</li>
       <li><b>Stick droit</b> regarder</li>
-      <li><b>LT (maintenue)</b> courir (bruyant)</li>
-      <li><b>B</b> s'accroupir ou se relever (silencieux)</li>
-      <li><b>A</b> interagir</li>
-      <li><b>X</b> lampe torche</li>
-      <li><b>RT</b> lancer un objet (diversion)</li>
-      <li><b>LB / RB · croix</b> choisir un objet de l'inventaire</li>
-      <li><b>Y</b> afficher ou cacher les commandes</li>
-      <li><b>Start</b> pause</li>
+      <li><b><span data-pad-button="PadLT"></span> (maintenue)</b> courir (bruyant)</li>
+      <li><b><span data-pad-button="PadB"></span></b> s'accroupir ou se relever (silencieux)</li>
+      <li><b><span data-pad-button="PadA"></span></b> interagir</li>
+      <li><b><span data-pad-button="PadX"></span></b> lampe torche</li>
+      <li><b><span data-pad-button="PadRT"></span></b> lancer un objet (diversion)</li>
+      <li><b><span data-pad-button="PadLB"></span> / <span data-pad-button="PadRB"></span> · croix</b> choisir un objet de l'inventaire</li>
+      <li><b><span data-pad-button="PadY"></span></b> afficher ou cacher les commandes</li>
+      <li><b><span data-pad-button="PadStart"></span></b> pause</li>
     </ul>
     <p class="warn">Ils sont aveugles, mais ils entendent tout. Et un téléphone qui sonne, ça s'entend de loin.
       Joue au casque.</p>
@@ -100,7 +100,7 @@
 
   <section id="screen-pause" class="screen" hidden>
     <h2>Pause</h2>
-    <p><span data-device="keyboard">Clique pour reprendre.</span><span data-device="pad">Start pour reprendre.</span></p>
+    <p><span data-device="keyboard">Clique pour reprendre.</span><span data-device="pad"><span data-pad-button="PadStart"></span> pour reprendre.</span></p>
     <button id="btn-save" class="secondary" type="button">Sauvegarder la partie</button>
     <p id="save-status"></p>
   </section>
