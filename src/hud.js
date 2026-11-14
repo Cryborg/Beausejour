@@ -1,4 +1,6 @@
 // Interface en surimpression (DOM). Le texte n'est réécrit que s'il change.
+import { ATMOSPHERE } from './config.js';
+
 const $ = (id) => document.getElementById(id);
 
 /** Icônes des objets de l'inventaire (`icon` des objets d'inventory.js), en SVG 16 × 16. */
@@ -52,7 +54,8 @@ export class Hud {
     this.cache = new Map();
     this.timers = new Map();
     this.grain = $('grain');
-    this.grainTimer = null;
+    // Le grain tourne en permanence : fin et discret en jeu, épais dans la vue des caméras.
+    this.#animateGrain();
   }
 
   #setText(key, text) {
@@ -120,8 +123,13 @@ export class Hud {
     this.el.noiseFill.classList.toggle('loud', level > 0.6);
   }
 
-  /** `fear` de 0 à 1 : resserre le vignettage quand un monstre approche. */
-  setFear(fear) { document.documentElement.style.setProperty('--fear', fear.toFixed(2)); }
+  /** `fear` de 0 à 1 : resserre le vignettage et épaissit le grain quand un monstre approche. */
+  setFear(fear) {
+    const root = document.documentElement.style;
+    root.setProperty('--fear', fear.toFixed(2));
+    const { calm, fear: scared } = ATMOSPHERE.grain;
+    root.setProperty('--grain', (calm + (scared - calm) * fear).toFixed(3));
+  }
 
   showNote(title, body) {
     this.el.noteTitle.textContent = title;
@@ -162,8 +170,6 @@ export class Hud {
     document.body.classList.toggle('camera-mode', on);
     this.el.cameraView.hidden = !on;
     this.el.camSwitch.hidden = !canSwitch;
-    clearInterval(this.grainTimer);
-    this.grainTimer = on ? this.#animateGrain() : null;
   }
 
   setCameraLabel(label) { this.#setText('camLabel', label); }
@@ -194,7 +200,7 @@ export class Hud {
   #animateGrain() {
     const ctx = this.grain.getContext('2d');
     const image = ctx.createImageData(this.grain.width, this.grain.height);
-    return setInterval(() => {
+    setInterval(() => {
       for (let i = 0; i < image.data.length; i += 4) {
         const v = Math.random() * 255;
         image.data[i] = v;

@@ -3,7 +3,8 @@
 // même temps (leurs monstres rôdent et entendent les téléphones) ; seul celui du joueur
 // est dessiné et s'entend.
 import * as THREE from 'three';
-import { GAIT, INVENTORY, LIGHTS_PER_FLOOR, MAX_PIXEL_RATIO, MONSTER, NOISE, PHONE, PLAYER, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
+import { ATMOSPHERE, GAIT, INVENTORY, LIGHTS_PER_FLOOR, MAX_PIXEL_RATIO, MONSTER, NOISE, PHONE, PLAYER, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
+import { Dust } from './atmosphere.js';
 import { ITEMS, Inventory } from './inventory.js';
 import { LEVELS, START_FLOOR } from './levels.js';
 import { buildFloor, updateClocks, updateRain } from './world.js';
@@ -62,6 +63,7 @@ export class Game {
     this.voice = new Voice(this.audio, this.hud);
     this.input = new Input(canvas);
     this.player = new Player(this.camera);
+    this.dust = new Dust(this.scene);
     this.models = models;
     const grids = LEVELS.map((level) => new Grid(level.map));
     const labels = LEVELS.map((level) => level.label);
@@ -439,9 +441,11 @@ export class Game {
     ambient.intensity = NIGHT_VISION.intensity;
     scene.fog.far = NIGHT_VISION.fogFar;
     setNightVision(true);
+    this.dust.visible = false;
     renderer.setRenderTarget(target);
     renderer.render(scene, view.camera);
     renderer.setRenderTarget(null);
+    this.dust.visible = true;
     setNightVision(false);
     ambient.color.copy(saved.sky);
     ambient.groundColor.copy(saved.ground);
@@ -453,7 +457,13 @@ export class Game {
   #update(dt, time) {
     const floor = this.floor;
     const active = ACTIVE_STATES.has(this.state);
-    for (const light of floor.lights) light.update(dt, (l) => this.#onLightBurst(l));
+    for (const light of floor.lights) {
+      light.update(dt, (l) => this.#onLightBurst(l));
+      // Un monstre qui passe sous une lampe la fait grésiller : il ne la voit pas, mais on le voit venir.
+      const near = floor.monsters.some((m) => m.walker.distanceTo(light.position) < ATMOSPHERE.monsterFlicker.distance);
+      if (near && light.disturb()) this.#onLightBurst(light);
+    }
+    this.dust.update(dt, this.camera, floor, this.player.flashlight, this.renderer.domElement.height);
     updateClocks(time);
     updateRain(dt);
     for (const f of this.floors) {
@@ -799,6 +809,7 @@ export class Game {
     }
     this.audio.update(dt, { fear, hum });
     this.hud.setFear(fear);
+    this.player.fear = fear;
   }
 
   #onLightBurst(light) {

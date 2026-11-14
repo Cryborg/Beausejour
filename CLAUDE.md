@@ -123,6 +123,13 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 - Allumer ou éteindre une lumière se fait par son intensité, jamais par `visible`.
 - Pas de look low poly ni rétro pixelisé (c'était celui de Crunch) : rendu en pleine
   résolution, anticrénelé (`MAX_PIXEL_RATIO`), et des textures aussi riches que possible.
+- Effets d'ambiance, tous visuels, réglés dans `ATMOSPHERE` de `config.js` : poussière en
+  suspension (`atmosphere.js`, des points qui suivent l'œil et ne brillent que dans le faisceau
+  de la torche ou près d'un plafonnier allumé de la même zone), halo des ampoules allumées
+  (`lights.js`, opacité liée à `setLit`), lampe qui grésille au passage d'un monstre (`disturb`,
+  même sous courant ; le monstre ne voit toujours rien), souffle de la caméra à l'arrêt qui
+  s'accélère avec la peur (`player.js`), grain de film en jeu qui s'épaissit avec elle (`hud.js`).
+  La poussière est masquée pendant le rendu des caméras de surveillance.
 - La caméra de surveillance peut filmer un autre étage : on affiche cet étage (et ses zones)
   le temps du rendu, en « vision nocturne » (`setNightVision` : elle voit aussi dans les pièces
   noires), puis on rend l'étage du joueur.

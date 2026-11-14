@@ -676,6 +676,17 @@ export const neonTexture = () => cachedTexture('neon', () => canvasTexture(24, 1
   ctx.strokeRect(0.4, 0.4, w - 0.8, h - 0.8);
 }));
 
+/** Halo d'une ampoule : lumière diffusée par l'air, plus vive au centre, multipliée par sa couleur. */
+export const haloTexture = () => cachedTexture('halo', () => canvasTexture(16, 16, (ctx, w, h) => {
+  const glow = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  glow.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  glow.addColorStop(0.15, 'rgba(255, 255, 255, 0.55)');
+  glow.addColorStop(0.45, 'rgba(255, 255, 255, 0.12)');
+  glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+}, { detail: 8 }));
+
 /** Abat-jour d'applique en tissu plissé, multiplié par la couleur de l'ampoule. */
 export const shadeTexture = () => cachedTexture('shade', () => canvasTexture(16, 16, (ctx, w, h) => {
   ctx.fillStyle = '#ffffff';

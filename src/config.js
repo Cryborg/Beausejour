@@ -24,6 +24,28 @@ export const MAX_PIXEL_RATIO = 2;
  */
 export const LIGHTS_PER_FLOOR = 9;
 
+/**
+ * Effets d'ambiance, tous visuels (aucune nappe sonore) :
+ * - `dust` (atmosphere.js) : poussière en suspension autour de l'œil, `count` grains dans un cube
+ *   de `range` m de côté qui le suit ; elle ne se voit que dans le faisceau de la torche
+ *   (jusqu'à `beamRange` m) et près d'un plafonnier allumé de la même pièce (`lampRadius` m).
+ *   `size` : diamètre d'un grain, en pixels à 1 m ; `drift` : chute lente, en m/s.
+ * - `halo` (lights.js) : halo autour des ampoules allumées, opacité sous courant ou sur le
+ *   secours électrique ; `size` : diamètre en mètres.
+ * - `monsterFlicker` (game.js) : un monstre à moins de `distance` m (à plat) d'une lampe la
+ *   fait grésiller, même sous courant ; elle se calme ensuite `cooldown` s.
+ * - `breath` (player.js) : à l'arrêt, l'œil monte et descend de `height` m toutes les `period` s ;
+ *   la peur rend le souffle jusqu'à `fearFactor` fois plus ample et plus rapide.
+ * - `grain` (hud.js) : grain de film en jeu, opacité au calme et à peur maximale.
+ */
+export const ATMOSPHERE = {
+  dust: { count: 2600, range: 9, size: 13, drift: 0.02, beamRange: 9, lampRadius: 4.5 },
+  halo: { size: 0.9, opacity: 0.55, emergencyOpacity: 0.35 },
+  monsterFlicker: { distance: 4, cooldown: 2.5 },
+  breath: { height: 0.012, period: 4.2, fearFactor: 2.2 },
+  grain: { calm: 0.06, fear: 0.16 },
+};
+
 export const PLAYER = {
   radius: 0.3,
   eyeHeight: 1.7,

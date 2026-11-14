@@ -1,9 +1,10 @@
 // Lumières de plafond : stables, capricieuses ou mourantes, sur le secours électrique.
-// Le retour du courant (`setPower`) les rend franches et stables.
+// Le retour du courant (`setPower`) les rend franches et stables ; un monstre qui passe
+// dessous les fait encore grésiller (`disturb`).
 import * as THREE from 'three';
-import { WALL_HEIGHT } from './config.js';
+import { ATMOSPHERE, WALL_HEIGHT } from './config.js';
 import { cellCenter } from './grid.js';
-import { neonTexture, shadeTexture } from './textures.js';
+import { haloTexture, neonTexture, shadeTexture } from './textures.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const OFF_COLOR = new THREE.Color(0x1d1d1f);
@@ -17,6 +18,8 @@ const FIXTURES = {
     housing: new THREE.CylinderGeometry(0.1, 0.1, 0.06, 10),
     housingColor: 0x8a6a28,
     drop: 0.05,
+    /** Taille du halo, relative à ATMOSPHERE.halo.size. */
+    halo: [1, 1],
   },
   /** Réglette de néon du parking. */
   neon: {
@@ -25,13 +28,14 @@ const FIXTURES = {
     housing: new THREE.BoxGeometry(1.3, 0.06, 0.3),
     housingColor: 0x8a8c90,
     drop: 0.03,
+    halo: [2, 0.7],
   },
 };
 const housingMaterials = new Map();
 
 /**
- * Modes : `steady` ne clignote jamais, `flicker` s'éteint par rafales, `dying` reste éteint
- * et ne s'allume que par rafales. `intensity` : puissance sur le secours électrique.
+ * Modes : `steady` ne clignote jamais de lui-même, `flicker` s'éteint par rafales, `dying`
+ * reste éteint et ne s'allume que par rafales. `intensity` : puissance sur le secours électrique.
  */
 export class FlickerLight {
   constructor({ cell, mode, color = 0xffe0b0, intensity = 9 }, group, style) {
@@ -50,20 +54,32 @@ export class FlickerLight {
     if (!housingMaterials.has(fixture)) housingMaterials.set(fixture, new THREE.MeshLambertMaterial({ color: fixture.housingColor }));
     const housing = new THREE.Mesh(fixture.housing, housingMaterials.get(fixture));
     housing.position.set(c.x, WALL_HEIGHT - 0.02, c.z);
-    group.add(this.light, bulb, housing);
+    // Halo : additif et sans écrire la profondeur, il ne cache rien ; murs et meubles le cachent.
+    this.halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: haloTexture(), color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    }));
+    this.halo.position.set(c.x, WALL_HEIGHT - fixture.drop - 0.08, c.z);
+    this.halo.scale.set(fixture.halo[0] * ATMOSPHERE.halo.size, fixture.halo[1] * ATMOSPHERE.halo.size, 1);
+    group.add(this.light, bulb, housing, this.halo);
     this.burst = 0;
     this.toggleIn = 0;
     this.nextBurst = rand(1, 6);
+    this.calm = 0;
     this.setLit(mode !== 'dying');
   }
+
+  /** Part de sa pleine puissance (sous courant) que la lampe donne en ce moment, de 0 à 1. */
+  get glow() { return this.light.intensity / (this.baseIntensity * POWER_BOOST); }
 
   setLit(on) {
     this.isLit = on;
     this.light.intensity = on ? this.baseIntensity * (this.powered ? POWER_BOOST : 1) : 0;
     this.bulbMaterial.color.copy(on ? this.color : OFF_COLOR);
+    const { opacity, emergencyOpacity } = ATMOSPHERE.halo;
+    this.halo.material.opacity = on ? (this.powered ? opacity : emergencyOpacity) : 0;
   }
 
-  /** Le courant revient : la lumière s'allume pour de bon, plus fort. */
+  /** Le courant revient : la lampe s'allume pour de bon, plus fort. */
   setPower(on) {
     this.powered = on;
     if (on) this.mode = 'steady';
@@ -71,9 +87,20 @@ export class FlickerLight {
     this.setLit(on || this.mode !== 'dying');
   }
 
-  /** `onBurst` est appelé au début de chaque rafale (grésillement). */
+  /**
+   * Un monstre passe dessous : la lampe grésille, même sous courant, puis se calme un moment.
+   * Renvoie vrai si une rafale commence (pour le grésillement).
+   */
+  disturb() {
+    if (this.burst > 0 || this.calm > 0) return false;
+    this.burst = rand(0.3, 0.8);
+    this.calm = ATMOSPHERE.monsterFlicker.cooldown;
+    return true;
+  }
+
+  /** `onBurst` est appelé au début de chaque rafale qu'elle déclenche d'elle-même (grésillement). */
   update(dt, onBurst) {
-    if (this.mode === 'steady') return;
+    this.calm -= dt;
     if (this.burst > 0) {
       this.burst -= dt;
       this.toggleIn -= dt;
@@ -84,6 +111,7 @@ export class FlickerLight {
       if (this.burst <= 0) this.setLit(this.mode !== 'dying');
       return;
     }
+    if (this.mode === 'steady') return;
     this.nextBurst -= dt;
     if (this.nextBurst > 0) return;
     const dying = this.mode === 'dying';

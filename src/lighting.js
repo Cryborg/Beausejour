@@ -22,6 +22,9 @@ const uniforms = {
   nightVision: { value: 0 },
 };
 
+/** Carte de zones de l'étage affiché, pour les shaders qui ne sont pas des matériaux Lambert (poussière). */
+export const zoneMapUniforms = { zoneMap: uniforms.zoneMap, zoneMapSize: uniforms.zoneMapSize };
+
 /** La vision nocturne des caméras éclaire aussi les pièces noires. */
 export function setNightVision(on) { uniforms.nightVision.value = on ? 1 : 0; }
 

@@ -112,6 +112,8 @@ tirés au hasard sont gardés avec la partie.
   textures se dessinent sur canvas à partir d'images générées par l'API image d'OpenAI
   (`assets/textures/`, prompts dans `assets/textures/prompts/`, rangées par
   `tools/convertir-texture.py`). `src/lighting.js` : chaque lumière n'éclaire que sa pièce.
+  `src/atmosphere.js` : la poussière en suspension dans la lumière ; halos des ampoules, lampes
+  qui grésillent au passage d'un monstre, souffle et grain de film complètent l'ambiance.
   `node tools/capturer.mjs` prend des captures du jeu dans Chrome sans interface.
 - `src/models.js` : chargement des modèles 3D de `assets/modeles/` (Poly Pizza en CC0, et
   3DGarden ; voir `assets/modeles/LICENCE.txt`). `node tools/mesurer-modeles.mjs` donne leurs

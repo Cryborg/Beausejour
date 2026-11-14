@@ -1,6 +1,6 @@
 // Joueur à la première personne : déplacement, allure, foulées et lampe torche.
 import * as THREE from 'three';
-import { GAIT, PLAYER } from './config.js';
+import { ATMOSPHERE, GAIT, PLAYER } from './config.js';
 
 const FLASHLIGHT_INTENSITY = 18;
 
@@ -20,6 +20,9 @@ export class Player {
     this.strideLeft = GAIT.walk.stride / 2;
     this.bobPhase = 0;
     this.bobAmount = 0;
+    /** Peur du moment, de 0 à 1 (game.js) : elle accélère et amplifie le souffle. */
+    this.fear = 0;
+    this.breathPhase = 0;
 
     // Lampe torche : intensité à zéro plutôt que masquée, pour ne pas recompiler les shaders.
     // Éteinte au départ : le joueur la ramasse sur le bureau de sa chambre (story.js).
@@ -105,13 +108,18 @@ export class Player {
     const smoothing = 1 - Math.exp(-10 * dt);
     this.crouch += (Number(this.crouching) - this.crouch) * smoothing;
     this.bobAmount += (Number(length > 0 && moved > 1e-4) - this.bobAmount) * smoothing;
+    const { period, fearFactor } = ATMOSPHERE.breath;
+    this.breathPhase += (dt * Math.PI * 2 * (1 + this.fear * (fearFactor - 1))) / period;
     this.syncCamera();
   }
 
   syncCamera() {
     const eye = THREE.MathUtils.lerp(PLAYER.eyeHeight, PLAYER.crouchEyeHeight, this.crouch);
     const bob = Math.abs(Math.sin(this.bobPhase)) * 0.045 * this.bobAmount;
-    this.camera.position.set(this.position.x, this.ground + eye + bob, this.position.z);
-    this.camera.rotation.set(this.pitch, this.yaw, Math.sin(this.bobPhase) * 0.004 * this.bobAmount);
+    // Le souffle, à l'arrêt seulement : en marche, la foulée le couvre.
+    const { height, fearFactor } = ATMOSPHERE.breath;
+    const breath = Math.sin(this.breathPhase) * height * (1 + this.fear * (fearFactor - 1)) * (1 - this.bobAmount);
+    this.camera.position.set(this.position.x, this.ground + eye + bob + breath, this.position.z);
+    this.camera.rotation.set(this.pitch + breath * 0.15, this.yaw, Math.sin(this.bobPhase) * 0.004 * this.bobAmount);
   }
 }
