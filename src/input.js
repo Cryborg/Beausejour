@@ -84,7 +84,8 @@ export class Input {
     this.onDeviceChange = () => {};
     this.onPadChange = () => {};
     window.addEventListener('keydown', (e) => {
-      if (BLOCKED_DEFAULTS.has(e.code)) e.preventDefault();
+      // Dans un champ de saisie (nom du joueur), ces touches écrivent : on les laisse faire.
+      if (BLOCKED_DEFAULTS.has(e.code) && !(e.target instanceof HTMLInputElement)) e.preventDefault();
       if (e.repeat) return;
       this.#use(false);
       this.down.add(e.code);

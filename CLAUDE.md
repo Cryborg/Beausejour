@@ -33,8 +33,8 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   - les réglages d'équilibrage : `src/config.js` ;
   - les répliques : `src/lines.json` (lues par le jeu ET par le générateur de voix) ;
   - les énigmes tirées à chaque partie : `src/puzzle.js` (code du local technique, que Nina
-    dicte en deux nombres, « 22, 30 » ; heure du radio-réveil de la 208, qui ouvre son coffre). Une
-    partie sauvegardée garde ses codes : `puzzle.js` les relit avant d'en tirer de nouveaux ;
+    dicte en deux nombres, « 22, 30 » ; heure du radio-réveil de la 208, qui ouvre son coffre).
+    `drawPuzzle` les tire à l'entrée dans l'hôtel, ou reprend ceux de la partie sauvegardée ;
   - les objets portables : `ITEMS` et `roomKey` de `src/inventory.js` (nom, icône) ; leurs
     icônes SVG dans `ICONS` de `hud.js`, qui refuse une icône inconnue ;
   - les pièces se déduisent de la carte (`src/rooms.js`), partagé par le jeu et le vérificateur :
@@ -61,6 +61,8 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   courant, rideaux, et ce que `story.js` déclare (`save` / `restore` : drapeaux, objets pris,
   par nom stable `rang:libellé`). Tout nouvel état du scénario passe par là, sinon il se perd
   au rechargement. Une sauvegarde illisible est signalée à l'écran titre, jamais ignorée.
+  Jusqu'à `PROFILE_COUNT` profils de joueur, chacun son nom et sa partie : l'écran titre
+  (`title-menu.js`) demande qui joue, et `Game.profile` dit dans quel emplacement on sauve.
 - **Inventaire** (`Inventory`) : les objets du scénario (lampe, clés, fusible...) sont à part,
   à gauche de la barre, jamais choisis ni limités : ils servent d'eux-mêmes, et celui qu'on
   utilise pour de bon (clé dans sa serrure, fusible) sort de l'inventaire. Les objets à lancer

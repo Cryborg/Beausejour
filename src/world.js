@@ -117,7 +117,6 @@ const clockDials = {
   blink: T.clockCanvas(),
   alarm: T.clockCanvas(),
 };
-clockDials.alarm.draw(ALARM_TIME);
 const dialMaterials = {
   blink: new THREE.MeshBasicMaterial({ map: clockDials.blink.texture }),
   alarm: new THREE.MeshBasicMaterial({ map: clockDials.alarm.texture }),
@@ -130,6 +129,11 @@ export function updateClocks(time) {
   if (on === blinkOn) return;
   blinkOn = on;
   clockDials.blink.draw(on ? '00:00' : '');
+}
+
+/** Affiche sur le réveil de la 208 l'heure tirée pour la partie (à chaque `drawPuzzle`). */
+export function drawAlarmDial() {
+  clockDials.alarm.draw(ALARM_TIME);
 }
 
 /** Pluie qui ruisselle derrière les fenêtres : texture partagée, défilement commun. */

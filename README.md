@@ -116,9 +116,13 @@ s'affiche alors que le système voit la manette (manette Nintendo surtout), Chro
 droit de lire son accès brut (`/dev/hidraw*`, réservé à root) : `sudo apt install
 steam-devices` (règles udev des manettes de jeu), puis rallumer la manette et relancer Chrome.
 
-Sauvegarde : automatique à chaque arrivée sur un étage, ou depuis l'écran de pause (Échap).
-L'écran titre propose alors de continuer la partie ou d'en commencer une nouvelle ; les codes
-tirés au hasard sont gardés avec la partie.
+Profils : jusqu'à trois joueurs, chacun avec son nom et sa partie. L'écran titre demande qui
+joue ; un emplacement libre accueille un nouveau joueur, qui se nomme avant d'entrer (à la
+manette, il garde le nom proposé). Un profil se renomme ou se supprime depuis l'écran titre.
+
+Sauvegarde : automatique à chaque arrivée sur un étage, ou depuis l'écran de pause (Échap),
+dans le profil qui joue. Son écran titre propose alors de continuer la partie ou d'en commencer
+une nouvelle ; les codes tirés au hasard sont gardés avec la partie.
 
 ## Organisation
 
@@ -145,7 +149,8 @@ tirés au hasard sont gardés avec la partie.
   tuyauterie, porte qui claque, charpente qui gémit) que les monstres n'entendent pas.
 - `src/monster.js`, `walker.js` : IA des monstres aveugles (errance, ronde ou garde, démarche).
 - `src/story.js` : interactions, énigmes, appels. `src/puzzle.js` : les codes tirés à chaque
-  partie. `src/inventory.js` : objets portés. `src/save.js` : sauvegarde (`localStorage`). `src/lines.json` : les répliques. `src/game.js` : boucle, états, étages.
+  partie. `src/inventory.js` : objets portés. `src/save.js` : profils et sauvegardes (`localStorage`). `src/title-menu.js` : choix du
+  joueur à l'écran titre. `src/lines.json` : les répliques. `src/game.js` : boucle, états, étages.
 - `src/voice.js` : lecture des voix enregistrées et sous-titres. `tools/` : génération des voix
   (`./tools/generer-voix.sh`, Chatterbox Multilingual sur GPU NVIDIA ; voir `docs/voix.md`).
 - `vendor/` : three.js r170 (licence MIT), et dans `vendor/addons/` les modules d'exemple de la

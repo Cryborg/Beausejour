@@ -7,7 +7,7 @@ import { ATMOSPHERE, GAIT, INVENTORY, LIGHTS_PER_FLOOR, MAX_PIXEL_RATIO, MONSTER
 import { Dust } from './atmosphere.js';
 import { ITEMS, Inventory } from './inventory.js';
 import { LEVELS, START_FLOOR } from './levels.js';
-import { buildFloor, updateClocks, updateRain } from './world.js';
+import { buildFloor, drawAlarmDial, updateClocks, updateRain } from './world.js';
 import { Grid, cellCenter, toCell } from './grid.js';
 import { THROWABLES, buildShards } from './props.js';
 import { AudioEngine } from './audio.js';
@@ -19,8 +19,9 @@ import { Monster, keepApart } from './monster.js';
 import { Elevator } from './elevator.js';
 import { SecurityCamera, FEED_ASPECT } from './security-camera.js';
 import { installStory } from './story.js';
-import { ALARM_TIME, TECH_CODE } from './puzzle.js';
-import { clearSave, readSave, writeSave } from './save.js';
+import { ALARM_TIME, TECH_CODE, drawPuzzle } from './puzzle.js';
+import { clearSave, writeSave } from './save.js';
+import { TitleMenu } from './title-menu.js';
 import { applyZones, buildZoneMap, setNightVision, useZones } from './lighting.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -89,6 +90,8 @@ export class Game {
     this.noiseLevel = 0;
     this.powered = false;
     this.stats = { deaths: 0, thrown: 0, startedAt: 0 };
+    /** Emplacement du profil qui joue (save.js), choisi à l'écran titre ; null sans stockage. */
+    this.profile = null;
     this.#setFloor(this.floors[START_FLOOR]);
     this.story = installStory(this);
     this.#placeAtSpawn();
@@ -333,8 +336,8 @@ export class Game {
     this.hud.showHud(false);
     const seconds = Math.round((performance.now() - this.stats.startedAt) / 1000);
     this.hud.showWon(`Temps : ${Math.floor(seconds / 60)} min ${seconds % 60} s   ·   Morts : ${this.stats.deaths}   ·   Objets lancés : ${this.stats.thrown}`);
-    // La partie est finie : plus rien à reprendre.
-    clearSave();
+    // La partie est finie : plus rien à reprendre (le profil garde son nom).
+    if (this.profile !== null) clearSave(this.profile);
   }
 
   // --- Sauvegarde ---------------------------------------------------------------
@@ -345,9 +348,10 @@ export class Game {
    * n'y sont pas : à la reprise, ils retournent à leur poste. Renvoie un message d'erreur, ou null.
    */
   saveGame() {
+    if (this.profile === null) return 'Sauvegarde impossible : le stockage du navigateur est indisponible.';
     const { x, z } = this.player.position;
     try {
-      writeSave({
+      writeSave(this.profile, {
         puzzle: { techCode: TECH_CODE, alarmTime: ALARM_TIME },
         floor: this.floor.index,
         player: { x, z, yaw: this.player.yaw },
@@ -976,8 +980,14 @@ export class Game {
     this.voice.resume();
   }
 
-  /** Entre dans l'hôtel : une nouvelle partie, ou la reprise de `saved` (voir saveGame). */
-  async #begin(saved = null) {
+  /**
+   * Entre dans l'hôtel avec le profil `profile` : une nouvelle partie, ou la reprise de `saved`
+   * (voir saveGame). Les codes de l'énigme sont tirés ici, ou repris de la sauvegarde.
+   */
+  async #begin(profile, saved) {
+    this.profile = profile;
+    drawPuzzle(saved?.puzzle);
+    drawAlarmDial();
     this.hud.hide('title');
     this.hud.showHud(true);
     this.input.lock();
@@ -991,37 +1001,11 @@ export class Game {
     this.hud.fade(0, 1500);
   }
 
-  /**
-   * Écran titre : « Continuer » reprend la partie sauvegardée ; une nouvelle partie l'efface.
-   * Ses codes ayant été tirés au chargement de la page (puzzle.js), on recharge pour en tirer d'autres.
-   */
-  #bindTitle() {
-    const start = document.getElementById('btn-start');
-    const resume = document.getElementById('btn-continue');
-    const info = document.getElementById('save-info');
-    const save = readSave();
-    if (save?.data) {
-      resume.hidden = false;
-      resume.addEventListener('click', () => this.#begin(save.data));
-      start.textContent = 'Nouvelle partie';
-      start.classList.add('secondary');
-      const when = new Date(save.data.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
-      info.textContent = `Partie sauvegardée : ${LEVELS[save.data.floor].name}, le ${when}.`;
-      start.addEventListener('click', () => {
-        clearSave();
-        window.location.reload();
-      });
-      return;
-    }
-    if (save?.error) info.textContent = `Sauvegarde illisible (${save.error}) : une nouvelle partie la remplacera.`;
-    start.addEventListener('click', () => {
-      if (save?.error) clearSave();
-      this.#begin();
-    });
-  }
-
   #bindUi() {
-    this.#bindTitle();
+    this.titleMenu = new TitleMenu(document.getElementById('profiles'), {
+      onBegin: (profile, saved) => this.#begin(profile, saved),
+      usingPad: () => this.input.usingPad,
+    });
     document.getElementById('btn-save').addEventListener('click', (event) => {
       // Le clic ne doit pas reprendre la partie (l'écran de pause entier le fait).
       event.stopPropagation();
