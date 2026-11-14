@@ -125,11 +125,12 @@ export class AudioEngine {
     compressor.ratio.value = 4;
     compressor.connect(ctx.destination);
     this.master = makeGain(ctx, 0.9, compressor);
-    this.sfx = makeGain(ctx, 1, this.master);
-    const reverb = ctx.createConvolver();
-    reverb.buffer = impulseResponse(ctx, 2.8, 2.5);
-    reverb.connect(this.master);
-    this.reverbSend = makeGain(ctx, 0.45, reverb);
+    this.impulse = impulseResponse(ctx, 2.8, 2.5);
+    /** Respirations des monstres : branchées une fois, rebranchées sur chaque nouvelle scène. */
+    this.breaths = new Set();
+    this.breathBus = makeGain(ctx, 1);
+    this.breathSend = makeGain(ctx, 1);
+    this.#createScene();
     this.noiseBuffer = whiteNoise(ctx, 3);
     this.distortion = distortionCurve(40);
     this.lineDistortion = distortionCurve(HANDSET.saturation);
@@ -140,6 +141,38 @@ export class AudioEngine {
   suspend() { this.ctx?.suspend(); }
 
   resume() { this.ctx?.resume(); }
+
+  /**
+   * Scène : les bus où partent les sons du jeu (`sfx`, et `reverbSend` vers sa réverbération).
+   * La nappe d'ambiance n'en fait pas partie.
+   */
+  #createScene() {
+    const ctx = this.ctx;
+    this.scene = makeGain(ctx, 1, this.master);
+    this.sfx = makeGain(ctx, 1, this.scene);
+    const reverb = ctx.createConvolver();
+    reverb.buffer = this.impulse;
+    reverb.connect(this.scene);
+    this.reverbSend = makeGain(ctx, 0.45, reverb);
+    this.breathBus.connect(this.sfx);
+    this.breathSend.connect(this.reverbSend);
+  }
+
+  /**
+   * Fin de partie : coupe net tout ce qui joue (sons ponctuels déjà lancés ou programmés,
+   * réverbération, respirations). Ils restent branchés sur l'ancienne scène, qu'on éteint ;
+   * les sons suivants partent sur une neuve. Une respiration reprend à sa prochaine mise à jour.
+   */
+  cut() {
+    if (!this.ctx) return;
+    const old = this.scene;
+    old.gain.setTargetAtTime(0, this.now, 0.015);
+    setTimeout(() => old.disconnect(), 200);
+    this.breathBus.disconnect();
+    this.breathSend.disconnect();
+    this.#createScene();
+    for (const breath of this.breaths) breath.silence();
+  }
 
   get now() { return this.ctx.currentTime; }
 
@@ -357,11 +390,18 @@ export class AudioEngine {
     const muffle = makeFilter(ctx, 'lowpass', 18000);
     const panner = makePanner(ctx, { x: 0, y: 0, z: 0 });
     source.connect(makeFilter(ctx, 'bandpass', 650, 1.8)).connect(amp).connect(muffle).connect(panner);
-    panner.connect(this.sfx);
-    panner.connect(this.reverbSend);
+    panner.connect(this.breathBus);
+    panner.connect(this.breathSend);
     source.start();
     lfo.start();
-    return {
+    const breath = {
+      /** Se tait d'un coup (fin de partie), jusqu'à la prochaine mise à jour. */
+      silence: () => {
+        amp.gain.cancelScheduledValues(this.now);
+        amp.gain.setValueAtTime(0, this.now);
+        depth.gain.cancelScheduledValues(this.now);
+        depth.gain.setValueAtTime(0, this.now);
+      },
       update: (pos, rate, level) => {
         const t = this.now;
         setPosition(panner, pos);
@@ -376,8 +416,11 @@ export class AudioEngine {
         source.stop();
         lfo.stop();
         panner.disconnect();
+        this.breaths.delete(breath);
       },
     };
+    this.breaths.add(breath);
+    return breath;
   }
 
   // --- Monde --------------------------------------------------------------

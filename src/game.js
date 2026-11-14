@@ -325,6 +325,7 @@ export class Game {
   /** La sortie : le joueur passe sous le rideau du parking. */
   async escape() {
     this.#enterCutscene();
+    this.#silence();
     this.story.onEscape();
     await this.hud.fade(1, 2500);
     this.state = 'won';
@@ -861,6 +862,7 @@ export class Game {
     this.hud.setPrompt('');
     this.stats.deaths++;
     this.player.faceTowards(monster.position.x, monster.position.z);
+    this.#silence();
     this.audio.screech(monster.soundPosition);
     this.audio.scream();
     this.input.rumble();
@@ -869,6 +871,15 @@ export class Game {
     await this.hud.fade(1, 900);
     document.exitPointerLock();
     this.hud.show('dead');
+  }
+
+  /**
+   * La partie prend fin (mort ou sortie) : tout ce qui jouait se tait, voix comprises, avant
+   * les sons de la fin elle-même (cri, réplique du gérant).
+   */
+  #silence() {
+    this.audio.cut();
+    this.voice.stop();
   }
 
   #enterCutscene() {

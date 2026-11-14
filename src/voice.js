@@ -150,6 +150,12 @@ export class Voice {
     setTimeout(done, readingTime * 2.5);
   }
 
+  /** Fin de partie : se tait et oublie tout ce qui attendait, essentiel ou non. */
+  stop() {
+    this.queue = [];
+    this.#stopCurrent();
+  }
+
   pause() { this.synth?.pause(); }
 
   resume() { this.synth?.resume(); }
