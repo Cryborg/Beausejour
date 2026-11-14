@@ -4,7 +4,8 @@
 // bruit lointain), chase (fonce sur un bruit proche), listen (s'arrête et sonde la pièce).
 // Un dormeur a quatre états de plus, au lit (IN_BED) : asleep (couché), stir (réveillé, il
 // remue), rise (il se lève), lieDown (il se recouche).
-// Il ne connaît jamais la position du joueur, seulement celle du dernier bruit.
+// Il ne connaît jamais la position du joueur, seulement celle du bruit qu'il suit : le plus fort
+// qu'il ait entendu, tant que son souvenir ne s'est pas estompé (MONSTER.noiseFade).
 import { CELL, MONSTER, MONSTER_GAITS, PASSING, SLEEPER, WALKER_RADIUS, WALL_DAMPING } from './config.js';
 import { STAIR_CHARS, cellCenter, toCell } from './grid.js';
 import { PathWalker } from './walker.js';
@@ -71,6 +72,9 @@ export function keepApart(monsters, grid) {
     if (walker.path.length === 1 && walker.distanceTo(cellCenter(...walker.path[0])) < 3 * WALKER_RADIUS) walker.stop();
   }
 }
+
+/** En deçà de cette distance (m), un bruit ne lui paraît pas plus fort. */
+const POINT_BLANK = 1;
 
 /** Assis au bord du lit, son bassin est à tant de mètres à l'intérieur du bord. */
 const SEAT_DEPTH = 0.12;
@@ -201,6 +205,8 @@ export class Monster {
     this.mouth = 0;
     this.growlIn = rand(6, 12);
     this.clickIn = 0;
+    /** Force du bruit qu'il suit, telle qu'il l'a entendue, et depuis combien de secondes. */
+    this.lure = { loudness: 0, age: 0 };
     /** Dormeur : 1 couché, 0 debout (poseInBed) ; secondes sans rien entendre ; le bruit qui l'a réveillé. */
     this.rest = 0;
     this.quiet = 0;
@@ -229,7 +235,9 @@ export class Monster {
 
   /**
    * Reçoit un bruit `{ x, z, radius, alarming }`. Renvoie vrai s'il l'a entendu.
-   * Un bruit alarmant le fait foncer, d'aussi loin qu'il l'entende.
+   * Un bruit alarmant le fait foncer, d'aussi loin qu'il l'entende. Couvert par un bruit plus
+   * fort qu'il suit encore (MONSTER.noiseFade), il ne s'en détourne pas : un téléphone qui
+   * sonne près de lui l'emporte sur la porte qu'on referme.
    */
   hear({ x, z, radius, alarming = false, throughWalls = false }) {
     const distance = this.walker.distanceTo({ x, z });
@@ -238,6 +246,9 @@ export class Monster {
     const reach = radius * this.sensitivity * drowsy * WALL_DAMPING ** walls;
     if (distance > reach) return false;
     this.quiet = 0;
+    const loudness = reach / Math.max(distance, POINT_BLANK);
+    if (loudness < this.#lureLoudness) return true;
+    this.lure = { loudness, age: 0 };
     if (IN_BED.has(this.state)) {
       this.#wake({ x, z });
       return true;
@@ -250,7 +261,7 @@ export class Monster {
 
   /**
    * Un bruit parvient au dormeur au lit : endormi, il se met à remuer ; en train de se
-   * recoucher, il se relève. Il retient le dernier bruit, qu'il ira voir une fois debout.
+   * recoucher, il se relève. Il retient le bruit qu'il suit (hear), qu'il ira voir une fois debout.
    */
   #wake(noise) {
     this.wakeNoise = noise;
@@ -261,7 +272,11 @@ export class Monster {
     } else if (this.state === 'lieDown') this.#setState('rise');
   }
 
+  /** Force qu'a encore pour lui le bruit qu'il suit : elle s'estompe en MONSTER.noiseFade s. */
+  get #lureLoudness() { return this.lure.loudness * Math.max(0, 1 - this.lure.age / MONSTER.noiseFade); }
+
   update(dt, time) {
+    this.lure.age += dt;
     if (IN_BED.has(this.state)) {
       this.#updateInBed(dt, time);
       return;

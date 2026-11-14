@@ -98,7 +98,10 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 ## Invariants de gameplay
 
 1. Les monstres sont aveugles : ils ne connaissent **jamais** la position du joueur, seulement
-   celle du dernier bruit entendu (`Monster.hear`). Pas de détection par la vue ni par la
+   celle du bruit qu'ils suivent (`Monster.hear`) : de deux bruits, le plus fort pour eux (portée
+   sur distance, murs compris), tant que son souvenir ne s'est pas estompé (`MONSTER.noiseFade`).
+   Un téléphone qui sonne près d'un monstre couvre donc la porte qu'on referme sur lui.
+   Pas de détection par la vue ni par la
    distance, sauf le contact (`MONSTER.catchDistance`), qui tue. Ils ont un corps de rayon
    `WALKER_RADIUS` : deux monstres ne se chevauchent pas (`keepApart`), et celui qui ne peut
    atteindre sa dernière case, occupée par un autre, s'arrête à côté. Leurs chemins suivent
