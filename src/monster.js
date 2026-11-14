@@ -149,6 +149,8 @@ export class Monster {
     this.phase = 0;
     this.frozen = false;
     this.joltIn = 0;
+    /** Secondes qu'il reste sur place à se cabrer avant de foncer (`windup` de sa démarche). */
+    this.windup = 0;
     this.stride = 0;
     this.mouth = 0;
     this.growlIn = rand(6, 12);
@@ -159,7 +161,10 @@ export class Monster {
     if (next === this.state) return;
     const previous = this.state;
     this.state = next;
-    if (next === 'chase') this.#sfx.screech(this.soundPosition);
+    if (next === 'chase') {
+      this.#sfx.screech(this.soundPosition);
+      this.windup = this.gait.windup ?? 0;
+    }
     else if (next === 'investigate') this.#sfx.growl(this.soundPosition, 0.7);
     this.onStateChange?.(next, previous);
   }
@@ -187,7 +192,9 @@ export class Monster {
     if (this.walker.arrived) this.#think(dt);
     if (this.#atPost) this.walker.turnTowards(this.guardYaw, dt);
     const pace = this.state === 'chase' ? this.gait.chaseSpeed : this.gait.speed;
-    const moved = this.walker.step(dt, SPEED[this.state] * pace * this.#jolt(dt));
+    this.windup = Math.max(0, this.windup - dt);
+    const rearing = this.windup > 0;
+    const moved = rearing ? 0 : this.walker.step(dt, SPEED[this.state] * pace * this.#jolt(dt));
 
     // Un appui (pied ou main) à chaque fois que la phase passe un multiple de π.
     const before = Math.floor(this.phase / Math.PI);
@@ -204,7 +211,7 @@ export class Monster {
       stride: this.stride,
       time,
       lean: this.state === 'chase' ? 0.2 : 0,
-      twitch: listening || this.frozen ? Math.sin(time * 11) * Math.sin(time * 2.3) * 0.5 : 0,
+      twitch: listening || this.frozen || rearing ? Math.sin(time * 11) * Math.sin(time * 2.3) * 0.5 : 0,
       mouth: this.mouth,
     });
     this.body.root.position.set(this.position.x, this.#ground, this.position.z);
@@ -279,7 +286,8 @@ export class Monster {
    * longtemps, il ferait demi-tour lui aussi.
    */
   #checkProgress(dt) {
-    if (this.walker.arrived) {
+    // Cabré avant de bondir, il ne piétine pas : il attend exprès.
+    if (this.walker.arrived || this.windup > 0) {
       this.resetProgress();
       return;
     }

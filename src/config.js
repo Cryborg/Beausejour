@@ -167,14 +167,16 @@ export const MONSTER = {
  * la seconde en chasse. `stride` : distance (m) entre deux appuis, chacun fait un bruit tiré
  * à tour de rôle dans `steps` (`monsterStep` d'audio.js). `jolt` : il avance par à-coups,
  * figé `freeze` s, puis bondit `lurch` s à `speed` fois son allure (durées tirées entre les
- * deux bornes).
+ * deux bornes). `windup` : quand il se lance en chasse, il hurle et reste sur place tant de
+ * secondes avant de bondir, le temps pour le joueur de réagir.
  */
 export const MONSTER_GAITS = {
   walk: { pose: 'walk', speed: 1, chaseSpeed: 1, stride: 0.85, steps: ['step'] },
   // Boiteux : il traîne une jambe raide, lent même en chasse ; on l'entend venir.
   limp: { pose: 'walk', limp: 1, speed: 0.75, chaseSpeed: 0.8, stride: 0.75, steps: ['step', 'drag'] },
-  // Rampant : il se hisse sur ses longs bras, jambes mortes. À peine audible, vif en chasse.
-  crawl: { pose: 'crawl', speed: 0.7, chaseSpeed: 0.95, stride: 0.55, steps: ['slap'] },
+  // Rampant : il se hisse sur ses longs bras, jambes mortes. À peine audible, il se cabre
+  // avant de bondir, puis va plus vite qu'on ne marche, moins vite qu'on ne court.
+  crawl: { pose: 'crawl', speed: 0.7, chaseSpeed: 0.8, stride: 0.55, steps: ['slap'], windup: 0.7 },
   // Saccadé : il se fige net, puis bondit, comme un film qui saute.
   jerky: {
     pose: 'walk', speed: 1, chaseSpeed: 1, stride: 0.85, steps: ['step'],

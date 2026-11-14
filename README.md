@@ -87,8 +87,9 @@ défonce que s'il accourt vers un bruit qu'elle lui cache. Un objet lancé (clic
 et attire les monstres ailleurs.
 
 Tous les monstres ne marchent pas pareil : le boiteux traîne une jambe raide (lent, et on entend
-son pied racler), le rampant se hisse sur ses longs bras au ras du sol (à peine audible, vif en
-chasse), le saccadé se fige net puis bondit. Leur démarche est déclarée par monstre (`gait`).
+son pied racler), le rampant se hisse sur ses longs bras au ras du sol (à peine audible ; quand il
+entend du bruit tout près, il hurle et se cabre un instant avant de bondir, plus vite qu'on ne
+marche, moins vite qu'on ne court), le saccadé se fige net puis bondit. Leur démarche est déclarée par monstre (`gait`).
 
 Inventaire : une barre en bas de l'écran, six cases (dix avec le sac à dos oublié à la
 bagagerie). La molette ou les touches 1 à 0 choisissent l'objet ; G lance celui qui est choisi.
