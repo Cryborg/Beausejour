@@ -220,11 +220,41 @@ def signature(line: dict) -> str:
     return digest(payload)
 
 
+UNITS = "zero un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize".split()
+TENS = {2: "vingt", 3: "trente", 4: "quarante", 5: "cinquante", 6: "soixante"}
+
+
+def french_number(n: int) -> str:
+    """Un nombre de 0 à 99 en toutes lettres, sans accents ni traits d'union ; au-delà, en chiffres."""
+    if n < 17:
+        return UNITS[n]
+    if n < 20:
+        return f"dix {UNITS[n - 10]}"
+    if n < 70:
+        tens, unit = divmod(n, 10)
+        return TENS[tens] + ("" if unit == 0 else " et un" if unit == 1 else f" {UNITS[unit]}")
+    if n < 80:
+        return "soixante " + ("et onze" if n == 71 else french_number(n - 60))
+    if n < 100:
+        return "quatre vingts" if n == 80 else f"quatre vingt {french_number(n - 80)}"
+    return str(n)
+
+
+def spell_digits(token: str) -> list[str]:
+    """« 07 » → zero sept : Whisper écrit les nombres en chiffres, les répliques en lettres."""
+    words = []
+    while len(token) > 1 and token.startswith("0"):
+        words.append("zero")
+        token = token[1:]
+    return words + french_number(int(token)).split()
+
+
 def normalize(text: str) -> list[str]:
-    """Mots en minuscules, sans accents ni ponctuation, pour comparer à la transcription."""
+    """Mots en minuscules, sans accents ni ponctuation, nombres en lettres, pour comparer à la transcription."""
     plain = unicodedata.normalize("NFKD", text.lower().replace("œ", "oe").replace("æ", "ae"))
     plain = "".join(c for c in plain if not unicodedata.combining(c))
-    return re.findall(r"[a-z0-9]+", plain)
+    return [word for token in re.findall(r"[a-z0-9]+", plain)
+            for word in (spell_digits(token) if token.isdigit() else [token])]
 
 
 def similarity(expected: str, heard: str) -> float:
@@ -356,12 +386,19 @@ class Studio:
         """Meilleure prise d'un morceau : mélodie de question s'il finit par « ? », texte reconnu."""
         self.condition(voice, style)
         best = None
+        crashes = []
         for attempt in range(SEGMENT_ATTEMPTS):
             torch.manual_seed(seed * 1000 + attempt)
-            wav = self.tts.generate(
-                model_text(part), language_id="fr", exaggeration=tone["exaggeration"],
-                cfg_weight=tone["cfg_weight"], temperature=tone["temperature"],
-            ).squeeze(0).cpu().numpy()
+            try:
+                wav = self.tts.generate(
+                    model_text(part), language_id="fr", exaggeration=tone["exaggeration"],
+                    cfg_weight=tone["cfg_weight"], temperature=tone["temperature"],
+                ).squeeze(0).cpu().numpy()
+            except IndexError as error:
+                # L'analyseur d'alignement de Chatterbox plante parfois sur un texte très court
+                # (« Un. ») : une autre graine peut passer. Le plantage reste dans le message final.
+                crashes.append(str(error))
+                continue
             failures = []
             if part.endswith("?"):
                 failure = question_failure(wav, self.sr, voice.settings["f0_range"], voice.usual)
@@ -375,6 +412,8 @@ class Studio:
                 best = ((-len(failures), score), wav, failures)
             if not failures:
                 break
+        if best is None:
+            raise RuntimeError(f"Chatterbox a planté sur « {part} » à chaque prise : {crashes[-1]}")
         return best[1], best[2]
 
     def style(self, voice: Voice, tone_name: str, kind: str) -> Path:
@@ -449,6 +488,10 @@ def check_lines(lines: dict) -> None:
         sys.exit("\n".join(errors))
 
 
+def write_manifest(manifest: dict) -> None:
+    MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def main(cache: Path) -> None:
     lines = json.loads(LINES_FILE.read_text(encoding="utf-8"))
     check_lines(lines)
@@ -462,14 +505,19 @@ def main(cache: Path) -> None:
     for line_id, line in lines.items():
         file_name = f"{line_id}.mp3"
         sig = signature(line)
-        manifest[line_id] = {"file": file_name, "who": line["who"], "text": line["text"], "signature": sig}
+        entry = {"file": file_name, "who": line["who"], "text": line["text"], "signature": sig}
         if previous.get(line_id, {}).get("signature") == sig and (OUT_DIR / file_name).exists():
+            manifest[line_id] = entry
             continue
         studio = studio or Studio(cache)
         with tempfile.TemporaryDirectory() as tmp:
             wav_path = Path(tmp) / "ligne.wav"
             take = studio.record(line, wav_path)
             encode_mp3(wav_path, OUT_DIR / file_name, VOICES[line["who"]], studio.sr)
+        manifest[line_id] = entry
+        # Manifeste tenu à jour à chaque réplique : un arrêt en route ne fait rien refaire
+        # de ce qui est déjà enregistré.
+        write_manifest({**previous, **manifest})
         generated += 1
         status = "ok" if not take.failures else f"{len(take.failures)} défaut(s)"
         print(f"  {line_id} ({line['who']}, {line['tone']}) : fidélité {take.similarity:.2f}, {status}", flush=True)
@@ -481,7 +529,7 @@ def main(cache: Path) -> None:
         if orphan.name not in kept:
             orphan.unlink()
             print(f"  supprimé : {orphan.name}")
-    MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_manifest(manifest)
 
     print(f"{generated} réplique(s) générée(s), {len(manifest) - generated} inchangée(s).")
     if studio and studio.doubtful_styles:

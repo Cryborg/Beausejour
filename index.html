@@ -27,7 +27,7 @@
     <div id="prompt"></div>
     <div id="toast"></div>
     <div id="subtitle"></div>
-    <div id="inventory"></div>
+    <div id="hotbar"><div id="hotbar-name"></div><div id="hotbar-slots"></div></div>
     <aside id="help" hidden><h3>Commandes</h3></aside>
     <div id="help-hint">H : commandes</div>
     <div id="noise"><span>Bruit</span><div class="bar"><div id="noise-fill"></div></div></div>
@@ -74,17 +74,22 @@
       <li><b>E</b> interagir</li>
       <li><b>F</b> lampe torche</li>
       <li><b>Clic droit / G</b> lancer un objet (diversion)</li>
+      <li><b>Molette · 1 à 0</b> choisir un objet de l'inventaire</li>
       <li><b>H</b> afficher ou cacher les commandes</li>
       <li><b>Échap</b> pause</li>
     </ul>
     <p class="warn">Ils sont aveugles, mais ils entendent tout. Et un téléphone qui sonne, ça s'entend de loin.
       Joue au casque.</p>
+    <p id="save-info"></p>
+    <button id="btn-continue" type="button" hidden>Continuer la partie</button>
     <button id="btn-start" type="button">Sortir de la chambre 304</button>
   </section>
 
   <section id="screen-pause" class="screen" hidden>
     <h2>Pause</h2>
     <p>Clique pour reprendre.</p>
+    <button id="btn-save" class="secondary" type="button">Sauvegarder la partie</button>
+    <p id="save-status"></p>
   </section>
 
   <section id="screen-dead" class="screen" hidden>

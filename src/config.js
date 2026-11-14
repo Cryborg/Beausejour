@@ -3,6 +3,8 @@
 /** Taille d'une case de la grille (m) et hauteur d'un étage, du sol au plafond (m). */
 export const CELL = 2;
 export const WALL_HEIGHT = 3;
+/** Hauteur d'une porte (m) : au-dessus, le linteau est un mur comme un autre. */
+export const DOOR_HEIGHT = 2.4;
 
 /**
  * Escalier : chaque volée monte d'un demi-étage. La cage est la même à tous les étages,
@@ -10,8 +12,11 @@ export const WALL_HEIGHT = 3;
  */
 export const STAIRS = { halfRise: WALL_HEIGHT / 2, steps: 9 };
 
-/** Rendu en basse résolution agrandi en pixels nets (look rétro low poly). */
-export const RENDER_SCALE = 0.5;
+/**
+ * Plafond du rapport pixels physiques / pixels CSS du rendu : net sur un écran haute densité,
+ * sans en payer le coût au-delà de 2.
+ */
+export const MAX_PIXEL_RATIO = 2;
 
 /**
  * Nombre de lumières ponctuelles de chaque étage. Tous les étages en ont exactement autant
@@ -21,7 +26,7 @@ export const LIGHTS_PER_FLOOR = 9;
 
 export const PLAYER = {
   radius: 0.3,
-  eyeHeight: 1.62,
+  eyeHeight: 1.7,
   crouchEyeHeight: 0.95,
   reach: 2.4,
   mouseSensitivity: 0.0022,
@@ -72,6 +77,13 @@ export const PHONE = {
 export const WALKER_RADIUS = 0.3;
 
 /**
+ * Deux monstres qui se croisent serrent chacun leur droite : à `lookahead` m l'un de l'autre,
+ * ils s'écartent de l'axe de leur chemin jusqu'à `offset` m, à `shift` m/s. Dans un couloir
+ * d'une case (2 m), offset + WALKER_RADIUS doit rester sous la demi-largeur.
+ */
+export const PASSING = { lookahead: 2.5, offset: 0.5, shift: 1.6 };
+
+/**
  * Chaque mur (ou porte fermée) traversé divise un bruit par 3 sans jamais l'arrêter :
  * sa portée pour les monstres, son volume pour le joueur.
  */
@@ -85,11 +97,43 @@ export const MONSTER = {
   chaseTriggerDistance: 7,
   listenTime: 3,
   catchDistance: 0.85,
-  stride: 1.1,
+  /**
+   * Bloqué (par un autre monstre, contre un meuble) : avancé de moins de `distance` m en
+   * `after` s (± `spread`, pour que l'un cède avant l'autre), il fait demi-tour.
+   */
+  stuck: { after: 1.4, spread: 0.5, distance: 0.4 },
 };
 
-/** Objets qu'on lance pour faire diversion : vitesse, élan vers le haut, gravité, nombre porté au plus. */
-export const THROW = { speed: 10, lift: 2.2, gravity: 9.8, carry: 4 };
+/**
+ * Démarches des monstres (`gait` de leur déclaration dans levels.js, `walk` sans précision).
+ * `pose` : son animation (characters.js), où `limp` (0 à 1) raidit la jambe droite, à défaut
+ * de celle de sa silhouette. `speed` et `chaseSpeed` multiplient les vitesses de MONSTER,
+ * la seconde en chasse. `stride` : distance (m) entre deux appuis, chacun fait un bruit tiré
+ * à tour de rôle dans `steps` (`monsterStep` d'audio.js). `jolt` : il avance par à-coups,
+ * figé `freeze` s, puis bondit `lurch` s à `speed` fois son allure (durées tirées entre les
+ * deux bornes).
+ */
+export const MONSTER_GAITS = {
+  walk: { pose: 'walk', speed: 1, chaseSpeed: 1, stride: 0.85, steps: ['step'] },
+  // Boiteux : il traîne une jambe raide, lent même en chasse ; on l'entend venir.
+  limp: { pose: 'walk', limp: 1, speed: 0.75, chaseSpeed: 0.8, stride: 0.75, steps: ['step', 'drag'] },
+  // Rampant : il se hisse sur ses longs bras, jambes mortes. À peine audible, vif en chasse.
+  crawl: { pose: 'crawl', speed: 0.7, chaseSpeed: 0.95, stride: 0.55, steps: ['slap'] },
+  // Saccadé : il se fige net, puis bondit, comme un film qui saute.
+  jerky: {
+    pose: 'walk', speed: 1, chaseSpeed: 1, stride: 0.85, steps: ['step'],
+    jolt: { freeze: [0.2, 0.55], lurch: [0.35, 0.8], speed: 1.7 },
+  },
+};
+
+/**
+ * Objets qu'on lance pour faire diversion : vitesse, élan vers le haut, gravité. `scatter` : posé
+ * au sol sans `offset`, un objet tombe au hasard à ± scatter m du centre de sa case.
+ */
+export const THROW = { speed: 10, lift: 2.2, gravity: 9.8, scatter: 0.35 };
+
+/** Cases de l'inventaire : au départ, puis avec le sac à dos de la bagagerie. */
+export const INVENTORY = { slots: 6, bagSlots: 10 };
 
 /** Rideau métallique du parking : durée de la montée (s), ouverture (0 à 1) qui laisse passer. */
 export const SHUTTER = { seconds: 9, passable: 0.55 };

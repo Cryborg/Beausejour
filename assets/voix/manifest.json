@@ -1,0 +1,872 @@
+{
+  "wake": {
+    "file": "wake.mp3",
+    "who": "sorel",
+    "text": "Bonsoir, ici la réception. Monsieur Sorel, le gérant. Tu permets que je te tutoie ? Il est trois heures du matin, on est entre nous.",
+    "signature": "6af8bd04d5ff4941"
+  },
+  "wake2": {
+    "file": "wake2.mp3",
+    "who": "sorel",
+    "text": "Petit souci technique : plus de courant, plus d'ascenseur. Et nos autres clients ont un peu changé. Ils ne voient plus rien, mais ils ont l'oreille fine.",
+    "signature": "0f0b93c10e1cfc6c"
+  },
+  "wake3": {
+    "file": "wake3.mp3",
+    "who": "sorel",
+    "text": "Ta voiture est au parking, au sous-sol. Si tu y arrives, le petit déjeuner est offert. Bonne nuit.",
+    "signature": "1cd2cc83d7ecc586"
+  },
+  "wakeMissed": {
+    "file": "wakeMissed.mp3",
+    "who": "sorel",
+    "text": "Chambre trois cent quatre, tu ne décroches pas ? Comme tu voudras. Ta voiture est au parking, au sous-sol. Bonne chance, et pas de bruit.",
+    "signature": "2830960a97174f47"
+  },
+  "blocked": {
+    "file": "blocked.mp3",
+    "who": "sorel",
+    "text": "L'escalier du parking ? Nous avons fait un peu de rangement. Prends donc l'ascenseur. Ah, il est en panne. Quel dommage.",
+    "signature": "26c542779ceab06b"
+  },
+  "liftDead": {
+    "file": "liftDead.mp3",
+    "who": "sorel",
+    "text": "L'ascenseur ? Son disjoncteur est au cinquième, dans le local technique. Le fusible, en revanche, je ne sais plus où je l'ai mis.",
+    "signature": "45aa8afee07c9097"
+  },
+  "ledger": {
+    "file": "ledger.mp3",
+    "who": "sorel",
+    "text": "Tu lis le registre ? C'est confidentiel. Mais vas-y, ils ne porteront pas plainte.",
+    "signature": "6ac3c3b392a83689"
+  },
+  "key307": {
+    "file": "key307.mp3",
+    "who": "sorel",
+    "text": "Le technicien de la trois cent sept ? Charmant garçon. Il est venu réparer l'ascenseur. Il n'est jamais reparti.",
+    "signature": "cdaaeeed1a631088"
+  },
+  "fuse": {
+    "file": "fuse.mp3",
+    "who": "sorel",
+    "text": "Le fusible ! Bravo. Il ne te reste plus qu'à monter cinq étages dans le noir. Rien de plus simple.",
+    "signature": "79140cb8066c92fc"
+  },
+  "safe": {
+    "file": "safe.mp3",
+    "who": "sorel",
+    "text": "Tu fouilles les coffres de nos clients ? Je le note sur ta facture.",
+    "signature": "3d19bbaa4dfe3c34"
+  },
+  "liftKey": {
+    "file": "liftKey.mp3",
+    "who": "sorel",
+    "text": "Tu es entré chez moi ? Ma clé de manœuvre. Tu as du culot. J'aime ça, chez un client.",
+    "signature": "3a311ac9ae1bbedb"
+  },
+  "remote": {
+    "file": "remote.mp3",
+    "who": "sorel",
+    "text": "Le bip des Dufresne. Ils n'en auront plus besoin, rassure-toi.",
+    "signature": "54eb45f3d198259a"
+  },
+  "floor5": {
+    "file": "floor5.mp3",
+    "who": "sorel",
+    "text": "Le cinquième, l'étage des suites. Silence, je te prie. Nos clients dorment. Les yeux ouverts.",
+    "signature": "d01bbbbed32b5a75"
+  },
+  "power": {
+    "file": "power.mp3",
+    "who": "sorel",
+    "text": "Tiens, la lumière ! Tu vas réveiller tout le monde. Enfin, ils étaient déjà réveillés.",
+    "signature": "596ed1c609224376"
+  },
+  "parking": {
+    "file": "parking.mp3",
+    "who": "sorel",
+    "text": "Le parking. Ta voiture est juste là. Le voiturier aussi.",
+    "signature": "1be278dc0520c779"
+  },
+  "shutter": {
+    "file": "shutter.mp3",
+    "who": "sorel",
+    "text": "Tu pars déjà ? Sans régler la note ? Avec ce vacarme, tu ne partiras pas seul.",
+    "signature": "a685a2288c3b4eec"
+  },
+  "win": {
+    "file": "win.mp3",
+    "who": "sorel",
+    "text": "Merci de ton séjour à l'hôtel Beauséjour. Nous gardons ta chambre. Elle t'attendra.",
+    "signature": "2ff9c7bb98562dc5"
+  },
+  "bell": {
+    "file": "bell.mp3",
+    "who": "sorel",
+    "text": "Tu as sonné ? J'arrive. Enfin, pas moi.",
+    "signature": "6bb561ca8c281571"
+  },
+  "throw": {
+    "file": "throw.mp3",
+    "who": "sorel",
+    "text": "Joli lancer. La casse sera ajoutée à ta note.",
+    "signature": "f1addc13e35195b8"
+  },
+  "camera": {
+    "file": "camera.mp3",
+    "who": "sorel",
+    "text": "Tu joues les veilleurs de nuit ? Les caméras marchent encore. Regarde bien qui se promène dans les couloirs.",
+    "signature": "76a705ad69bc3ffd"
+  },
+  "outside-1": {
+    "file": "outside-1.mp3",
+    "who": "sorel",
+    "text": "Une ligne extérieure ? Ici Sorel. Toutes nos lignes sont occupées. Par moi.",
+    "signature": "a5b47e71e70bb58f"
+  },
+  "outside-2": {
+    "file": "outside-2.mp3",
+    "who": "sorel",
+    "text": "Tu appelles la police ? Je transmets. Voilà, c'est transmis. À la poubelle.",
+    "signature": "cf95344e2a29b327"
+  },
+  "outside-3": {
+    "file": "outside-3.mp3",
+    "who": "sorel",
+    "text": "Allô, maman ? Non, c'est encore moi. Raccroche, tu fais du bruit.",
+    "signature": "c8f30b1a67702ac3"
+  },
+  "prank-1": {
+    "file": "prank-1.mp3",
+    "who": "sorel",
+    "text": "Service d'étage ! Tu avais commandé un monstre ? Il monte.",
+    "signature": "b2fc7e1154622136"
+  },
+  "prank-2": {
+    "file": "prank-2.mp3",
+    "who": "sorel",
+    "text": "Ici la réception. Tu sais qu'un téléphone qui sonne, ça s'entend de loin ? Je dis ça pour toi.",
+    "signature": "4dc4f427833f5c0e"
+  },
+  "prank-3": {
+    "file": "prank-3.mp3",
+    "who": "sorel",
+    "text": "Allô ? Non, rien. Je voulais juste savoir si tu étais encore en vie.",
+    "signature": "55aa00aa4d01c888"
+  },
+  "prank-4": {
+    "file": "prank-4.mp3",
+    "who": "sorel",
+    "text": "Tu traînes dans cette chambre depuis un moment. Le ménage va passer. Je t'aurai prévenu.",
+    "signature": "23c740f1816dca01"
+  },
+  "chase-1": {
+    "file": "chase-1.mp3",
+    "who": "sorel",
+    "text": "Cours ! Non, ne cours pas, ça s'entend.",
+    "signature": "fb09ab4c89966793"
+  },
+  "chase-2": {
+    "file": "chase-2.mp3",
+    "who": "sorel",
+    "text": "Oh, tu as fait la connaissance d'un de nos clients ?",
+    "signature": "ec8f60ed282d7c6d"
+  },
+  "chase-3": {
+    "file": "chase-3.mp3",
+    "who": "sorel",
+    "text": "Il t'a trouvé. Quel flair, pour un aveugle.",
+    "signature": "443fb328537622b5"
+  },
+  "death-1": {
+    "file": "death-1.mp3",
+    "who": "sorel",
+    "text": "Encore un client qui ne laissera pas d'avis.",
+    "signature": "9002734c10c6d9e8"
+  },
+  "death-2": {
+    "file": "death-2.mp3",
+    "who": "sorel",
+    "text": "Je t'avais dit de marcher sur la pointe des pieds.",
+    "signature": "91b2f1c67991322c"
+  },
+  "death-3": {
+    "file": "death-3.mp3",
+    "who": "sorel",
+    "text": "La chambre trois cent quatre se libère. Ah non, tu reviens. Quel dommage.",
+    "signature": "a97b0058e758423a"
+  },
+  "idle-1": {
+    "file": "idle-1.mp3",
+    "who": "sorel",
+    "text": "Petit rappel : le petit déjeuner est servi de sept à dix heures. Pour ceux qui seront encore là.",
+    "signature": "db485e549fc412bc"
+  },
+  "idle-2": {
+    "file": "idle-2.mp3",
+    "who": "sorel",
+    "text": "Les clients sont priés de ne pas courir dans les couloirs. Les autres clients ont faim.",
+    "signature": "0a086857c201da93"
+  },
+  "idle-3": {
+    "file": "idle-3.mp3",
+    "who": "sorel",
+    "text": "Si tu entends gratter à ta porte, ne réponds pas. C'est sûrement le service d'étage.",
+    "signature": "1b2245bb9a3df979"
+  },
+  "idle-4": {
+    "file": "idle-4.mp3",
+    "who": "sorel",
+    "text": "Il pleut. Encore une belle nuit à l'hôtel Beauséjour.",
+    "signature": "a00649d5387842ff"
+  },
+  "nina": {
+    "file": "nina.mp3",
+    "who": "nina",
+    "text": "Allô ? Qui est là ? Tu es vivant ? Parle tout bas, ils entendent le téléphone.",
+    "signature": "c87c8dc84f7de3ac"
+  },
+  "ninaCode": {
+    "file": "ninaCode.mp3",
+    "who": "nina",
+    "text": "Le local technique, au cinquième. Le code de la porte, c'est :",
+    "signature": "9cced47e6642beb6"
+  },
+  "ninaCodeEnd": {
+    "file": "ninaCodeEnd.mp3",
+    "who": "nina",
+    "text": "Retiens-le bien.",
+    "signature": "7331c4b01989b9a0"
+  },
+  "ninaKey": {
+    "file": "ninaKey.mp3",
+    "who": "nina",
+    "text": "La clé de manœuvre de l'ascenseur, elle est chez le gérant, à la quatre cent dix. Sa clé à lui, je l'ai laissée sur mon chariot, à la lingerie du quatrième.",
+    "signature": "2aef8bfdabebdfe8"
+  },
+  "ninaFuse": {
+    "file": "ninaFuse.mp3",
+    "who": "nina",
+    "text": "Et il manque un fusible à l'armoire. Le technicien logeait à la trois cent sept.",
+    "signature": "a5090b708641a670"
+  },
+  "ninaBye": {
+    "file": "ninaBye.mp3",
+    "who": "nina",
+    "text": "Ils grattent à ma porte. Je raccroche. Ne rappelle pas trop souvent !",
+    "signature": "44a0400fce5dbf32"
+  },
+  "ninaAgain": {
+    "file": "ninaAgain.mp3",
+    "who": "nina",
+    "text": "Encore toi ? Le code, c'est :",
+    "signature": "24cb10148d32755f"
+  },
+  "ninaAgainEnd": {
+    "file": "ninaAgainEnd.mp3",
+    "who": "nina",
+    "text": "Maintenant, laisse-moi. Ils sont juste derrière la porte.",
+    "signature": "56d64db54560c0fc"
+  },
+  "code00": {
+    "file": "code00.mp3",
+    "who": "nina",
+    "text": "00.",
+    "signature": "f428da5e8017c6b3"
+  },
+  "code01": {
+    "file": "code01.mp3",
+    "who": "nina",
+    "text": "01.",
+    "signature": "a9457bb964cec934"
+  },
+  "code02": {
+    "file": "code02.mp3",
+    "who": "nina",
+    "text": "02.",
+    "signature": "9bd70d0686fe17ee"
+  },
+  "code03": {
+    "file": "code03.mp3",
+    "who": "nina",
+    "text": "03.",
+    "signature": "a3f711bcfb3d52e7"
+  },
+  "code04": {
+    "file": "code04.mp3",
+    "who": "nina",
+    "text": "04.",
+    "signature": "0f2fd520a15de9b6"
+  },
+  "code05": {
+    "file": "code05.mp3",
+    "who": "nina",
+    "text": "05.",
+    "signature": "25298b8d9a4b0eca"
+  },
+  "code06": {
+    "file": "code06.mp3",
+    "who": "nina",
+    "text": "06.",
+    "signature": "be0dfef3b3739471"
+  },
+  "code07": {
+    "file": "code07.mp3",
+    "who": "nina",
+    "text": "07.",
+    "signature": "b44b11533262db53"
+  },
+  "code08": {
+    "file": "code08.mp3",
+    "who": "nina",
+    "text": "08.",
+    "signature": "0587461cff2aa8fa"
+  },
+  "code09": {
+    "file": "code09.mp3",
+    "who": "nina",
+    "text": "09.",
+    "signature": "e127c011d01bbb35"
+  },
+  "code10": {
+    "file": "code10.mp3",
+    "who": "nina",
+    "text": "10.",
+    "signature": "375831c7ac8dc004"
+  },
+  "code11": {
+    "file": "code11.mp3",
+    "who": "nina",
+    "text": "11.",
+    "signature": "b097031da348e02e"
+  },
+  "code12": {
+    "file": "code12.mp3",
+    "who": "nina",
+    "text": "12.",
+    "signature": "aac0255c957aa501"
+  },
+  "code13": {
+    "file": "code13.mp3",
+    "who": "nina",
+    "text": "13.",
+    "signature": "3e96698d84088e3c"
+  },
+  "code14": {
+    "file": "code14.mp3",
+    "who": "nina",
+    "text": "14.",
+    "signature": "1214f3fef90391fd"
+  },
+  "code15": {
+    "file": "code15.mp3",
+    "who": "nina",
+    "text": "15.",
+    "signature": "a425411ddd3aa6fb"
+  },
+  "code16": {
+    "file": "code16.mp3",
+    "who": "nina",
+    "text": "16.",
+    "signature": "3c7ffab809583cd7"
+  },
+  "code17": {
+    "file": "code17.mp3",
+    "who": "nina",
+    "text": "17.",
+    "signature": "9cbb5c0c8b102807"
+  },
+  "code18": {
+    "file": "code18.mp3",
+    "who": "nina",
+    "text": "18.",
+    "signature": "3771f857e8efabb8"
+  },
+  "code19": {
+    "file": "code19.mp3",
+    "who": "nina",
+    "text": "19.",
+    "signature": "6bfda6f4f3604409"
+  },
+  "code20": {
+    "file": "code20.mp3",
+    "who": "nina",
+    "text": "20.",
+    "signature": "8d1510ecbd5659d3"
+  },
+  "code21": {
+    "file": "code21.mp3",
+    "who": "nina",
+    "text": "21.",
+    "signature": "a47fe1e75bd091b2"
+  },
+  "code22": {
+    "file": "code22.mp3",
+    "who": "nina",
+    "text": "22.",
+    "signature": "2465f6ef0c90b9a1"
+  },
+  "code23": {
+    "file": "code23.mp3",
+    "who": "nina",
+    "text": "23.",
+    "signature": "f41cbbed297879a3"
+  },
+  "code24": {
+    "file": "code24.mp3",
+    "who": "nina",
+    "text": "24.",
+    "signature": "09e0374ffbb78c73"
+  },
+  "code25": {
+    "file": "code25.mp3",
+    "who": "nina",
+    "text": "25.",
+    "signature": "0a4df613f3a9693f"
+  },
+  "code26": {
+    "file": "code26.mp3",
+    "who": "nina",
+    "text": "26.",
+    "signature": "d6e64366501c2c91"
+  },
+  "code27": {
+    "file": "code27.mp3",
+    "who": "nina",
+    "text": "27.",
+    "signature": "9c912f1290c10806"
+  },
+  "code28": {
+    "file": "code28.mp3",
+    "who": "nina",
+    "text": "28.",
+    "signature": "9e19c2f438cfceab"
+  },
+  "code29": {
+    "file": "code29.mp3",
+    "who": "nina",
+    "text": "29.",
+    "signature": "8e32d6eee5bffa2c"
+  },
+  "code30": {
+    "file": "code30.mp3",
+    "who": "nina",
+    "text": "30.",
+    "signature": "95510d45a8c2dcf9"
+  },
+  "code31": {
+    "file": "code31.mp3",
+    "who": "nina",
+    "text": "31.",
+    "signature": "9607d933ef61e064"
+  },
+  "code32": {
+    "file": "code32.mp3",
+    "who": "nina",
+    "text": "32.",
+    "signature": "686880ef82662636"
+  },
+  "code33": {
+    "file": "code33.mp3",
+    "who": "nina",
+    "text": "33.",
+    "signature": "790c55981ac349b5"
+  },
+  "code34": {
+    "file": "code34.mp3",
+    "who": "nina",
+    "text": "34.",
+    "signature": "d1d6a4734887ebe4"
+  },
+  "code35": {
+    "file": "code35.mp3",
+    "who": "nina",
+    "text": "35.",
+    "signature": "d555b2c77905663e"
+  },
+  "code36": {
+    "file": "code36.mp3",
+    "who": "nina",
+    "text": "36.",
+    "signature": "60e5b82318eadfa4"
+  },
+  "code37": {
+    "file": "code37.mp3",
+    "who": "nina",
+    "text": "37.",
+    "signature": "af6f26e4dba114bd"
+  },
+  "code38": {
+    "file": "code38.mp3",
+    "who": "nina",
+    "text": "38.",
+    "signature": "8f4930f343759efe"
+  },
+  "code39": {
+    "file": "code39.mp3",
+    "who": "nina",
+    "text": "39.",
+    "signature": "937cebfb2756d028"
+  },
+  "code40": {
+    "file": "code40.mp3",
+    "who": "nina",
+    "text": "40.",
+    "signature": "ec3248d59524aa75"
+  },
+  "code41": {
+    "file": "code41.mp3",
+    "who": "nina",
+    "text": "41.",
+    "signature": "13b0604a624fe49d"
+  },
+  "code42": {
+    "file": "code42.mp3",
+    "who": "nina",
+    "text": "42.",
+    "signature": "7da4bed479b2da7b"
+  },
+  "code43": {
+    "file": "code43.mp3",
+    "who": "nina",
+    "text": "43.",
+    "signature": "037bdd6ba84fb649"
+  },
+  "code44": {
+    "file": "code44.mp3",
+    "who": "nina",
+    "text": "44.",
+    "signature": "d248076619165970"
+  },
+  "code45": {
+    "file": "code45.mp3",
+    "who": "nina",
+    "text": "45.",
+    "signature": "fdf72d5fdde6060b"
+  },
+  "code46": {
+    "file": "code46.mp3",
+    "who": "nina",
+    "text": "46.",
+    "signature": "21df5974cf1d5f67"
+  },
+  "code47": {
+    "file": "code47.mp3",
+    "who": "nina",
+    "text": "47.",
+    "signature": "0efb9cd4584084ec"
+  },
+  "code48": {
+    "file": "code48.mp3",
+    "who": "nina",
+    "text": "48.",
+    "signature": "8b8a9c212adeefd5"
+  },
+  "code49": {
+    "file": "code49.mp3",
+    "who": "nina",
+    "text": "49.",
+    "signature": "7a400f1ed3d3bdbc"
+  },
+  "code50": {
+    "file": "code50.mp3",
+    "who": "nina",
+    "text": "50.",
+    "signature": "0ec5a1b697109054"
+  },
+  "code51": {
+    "file": "code51.mp3",
+    "who": "nina",
+    "text": "51.",
+    "signature": "5e46f120dce04c87"
+  },
+  "code52": {
+    "file": "code52.mp3",
+    "who": "nina",
+    "text": "52.",
+    "signature": "0aa27eb05d178cae"
+  },
+  "code53": {
+    "file": "code53.mp3",
+    "who": "nina",
+    "text": "53.",
+    "signature": "2db0afc4eaeda13d"
+  },
+  "code54": {
+    "file": "code54.mp3",
+    "who": "nina",
+    "text": "54.",
+    "signature": "dd890ec213223d70"
+  },
+  "code55": {
+    "file": "code55.mp3",
+    "who": "nina",
+    "text": "55.",
+    "signature": "f08c7fb835a8f66e"
+  },
+  "code56": {
+    "file": "code56.mp3",
+    "who": "nina",
+    "text": "56.",
+    "signature": "3a1b4174d5b2bce2"
+  },
+  "code57": {
+    "file": "code57.mp3",
+    "who": "nina",
+    "text": "57.",
+    "signature": "6a0e8b0bdfeb7379"
+  },
+  "code58": {
+    "file": "code58.mp3",
+    "who": "nina",
+    "text": "58.",
+    "signature": "885d57f9826f3c25"
+  },
+  "code59": {
+    "file": "code59.mp3",
+    "who": "nina",
+    "text": "59.",
+    "signature": "50777bfa3354baae"
+  },
+  "code60": {
+    "file": "code60.mp3",
+    "who": "nina",
+    "text": "60.",
+    "signature": "fa785457afcf9af7"
+  },
+  "code61": {
+    "file": "code61.mp3",
+    "who": "nina",
+    "text": "61.",
+    "signature": "1fd173f97b050299"
+  },
+  "code62": {
+    "file": "code62.mp3",
+    "who": "nina",
+    "text": "62.",
+    "signature": "73076ebcacaa6e5b"
+  },
+  "code63": {
+    "file": "code63.mp3",
+    "who": "nina",
+    "text": "63.",
+    "signature": "d9833cdc263ab0b3"
+  },
+  "code64": {
+    "file": "code64.mp3",
+    "who": "nina",
+    "text": "64.",
+    "signature": "795f81e12a4674ed"
+  },
+  "code65": {
+    "file": "code65.mp3",
+    "who": "nina",
+    "text": "65.",
+    "signature": "c2f2c0a6f934543c"
+  },
+  "code66": {
+    "file": "code66.mp3",
+    "who": "nina",
+    "text": "66.",
+    "signature": "9f55318be09289dd"
+  },
+  "code67": {
+    "file": "code67.mp3",
+    "who": "nina",
+    "text": "67.",
+    "signature": "32750230710db049"
+  },
+  "code68": {
+    "file": "code68.mp3",
+    "who": "nina",
+    "text": "68.",
+    "signature": "b00453ceb28a350a"
+  },
+  "code69": {
+    "file": "code69.mp3",
+    "who": "nina",
+    "text": "69.",
+    "signature": "649ab8d5c8742ff4"
+  },
+  "code70": {
+    "file": "code70.mp3",
+    "who": "nina",
+    "text": "70.",
+    "signature": "f4561bd727ad0c52"
+  },
+  "code71": {
+    "file": "code71.mp3",
+    "who": "nina",
+    "text": "71.",
+    "signature": "d91667e206cc49da"
+  },
+  "code72": {
+    "file": "code72.mp3",
+    "who": "nina",
+    "text": "72.",
+    "signature": "8f6dfcbdef42f354"
+  },
+  "code73": {
+    "file": "code73.mp3",
+    "who": "nina",
+    "text": "73.",
+    "signature": "6415ea232e0a3770"
+  },
+  "code74": {
+    "file": "code74.mp3",
+    "who": "nina",
+    "text": "74.",
+    "signature": "1ad44150e0357dd0"
+  },
+  "code75": {
+    "file": "code75.mp3",
+    "who": "nina",
+    "text": "75.",
+    "signature": "f83ffc0efa29cf44"
+  },
+  "code76": {
+    "file": "code76.mp3",
+    "who": "nina",
+    "text": "76.",
+    "signature": "c1cb405d84c26087"
+  },
+  "code77": {
+    "file": "code77.mp3",
+    "who": "nina",
+    "text": "77.",
+    "signature": "f2ea472795a86533"
+  },
+  "code78": {
+    "file": "code78.mp3",
+    "who": "nina",
+    "text": "78.",
+    "signature": "1f8ec338dd7be0ff"
+  },
+  "code79": {
+    "file": "code79.mp3",
+    "who": "nina",
+    "text": "79.",
+    "signature": "e4dd827800086f46"
+  },
+  "code80": {
+    "file": "code80.mp3",
+    "who": "nina",
+    "text": "80.",
+    "signature": "ebd6ac321da1f29e"
+  },
+  "code81": {
+    "file": "code81.mp3",
+    "who": "nina",
+    "text": "81.",
+    "signature": "42d97b7b106f70a6"
+  },
+  "code82": {
+    "file": "code82.mp3",
+    "who": "nina",
+    "text": "82.",
+    "signature": "1bddcd4c22d5b705"
+  },
+  "code83": {
+    "file": "code83.mp3",
+    "who": "nina",
+    "text": "83.",
+    "signature": "d99f97eb6f692d34"
+  },
+  "code84": {
+    "file": "code84.mp3",
+    "who": "nina",
+    "text": "84.",
+    "signature": "21e770cdd934eb0a"
+  },
+  "code85": {
+    "file": "code85.mp3",
+    "who": "nina",
+    "text": "85.",
+    "signature": "e342b91628fda604"
+  },
+  "code86": {
+    "file": "code86.mp3",
+    "who": "nina",
+    "text": "86.",
+    "signature": "634383d0417970d3"
+  },
+  "code87": {
+    "file": "code87.mp3",
+    "who": "nina",
+    "text": "87.",
+    "signature": "59bcc05be2b6eeb0"
+  },
+  "code88": {
+    "file": "code88.mp3",
+    "who": "nina",
+    "text": "88.",
+    "signature": "bbbf10e673b53eff"
+  },
+  "code89": {
+    "file": "code89.mp3",
+    "who": "nina",
+    "text": "89.",
+    "signature": "ce03ee1839adf934"
+  },
+  "code90": {
+    "file": "code90.mp3",
+    "who": "nina",
+    "text": "90.",
+    "signature": "30a8c02d0f1eb785"
+  },
+  "code91": {
+    "file": "code91.mp3",
+    "who": "nina",
+    "text": "91.",
+    "signature": "1c44ac9699b6bd93"
+  },
+  "code92": {
+    "file": "code92.mp3",
+    "who": "nina",
+    "text": "92.",
+    "signature": "ae0d58a394ace45a"
+  },
+  "code93": {
+    "file": "code93.mp3",
+    "who": "nina",
+    "text": "93.",
+    "signature": "fe5d2a55d772f1af"
+  },
+  "code94": {
+    "file": "code94.mp3",
+    "who": "nina",
+    "text": "94.",
+    "signature": "9f1b253e756ad678"
+  },
+  "code95": {
+    "file": "code95.mp3",
+    "who": "nina",
+    "text": "95.",
+    "signature": "81c71893be713739"
+  },
+  "code96": {
+    "file": "code96.mp3",
+    "who": "nina",
+    "text": "96.",
+    "signature": "4985d094d364f42d"
+  },
+  "code97": {
+    "file": "code97.mp3",
+    "who": "nina",
+    "text": "97.",
+    "signature": "9d486947084c3a08"
+  },
+  "code98": {
+    "file": "code98.mp3",
+    "who": "nina",
+    "text": "98.",
+    "signature": "89e4afd7163531d8"
+  },
+  "code99": {
+    "file": "code99.mp3",
+    "who": "nina",
+    "text": "99.",
+    "signature": "a9e1307a65d70860"
+  }
+}

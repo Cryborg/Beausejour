@@ -9,7 +9,7 @@
 // l'image ne bouge pas d'un pixel : on monte sans coupure.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CELL, STAIRS, WALL_HEIGHT } from './config.js';
+import { CELL, DOOR_HEIGHT, STAIRS, WALL_HEIGHT } from './config.js';
 import { DOOR_CHARS } from './grid.js';
 import * as T from './textures.js';
 
@@ -18,7 +18,6 @@ const REACH = 2;
 const SLAB = 0.3;
 const SPINE = 0.2;
 const LINING_GAP = 0.005;
-const DOOR_HEIGHT = 2.4;
 
 const materials = () => ({
   lining: new THREE.MeshLambertMaterial({ map: T.stairwellTexture() }),
@@ -76,7 +75,7 @@ export function buildStairTower(grids, labels, index) {
   parts.slab.push(box(cage.minX, bottom - SLAB, cage.minZ, cage.maxX, bottom, cage.maxZ));
 
   // Mur de refend entre les deux volées, sur toute la hauteur dessinée.
-  const spine = spineBox(grid, stairs);
+  const spine = spineBox(grids, stairs);
   if (spine) {
     // Un pan par étage, pour que la peinture se répète comme sur les murs de la cage.
     for (let y = bottom; y < top - 1e-6; y += WALL_HEIGHT) {
@@ -128,12 +127,11 @@ function addFlight(parts, cells, stairs, base, dir) {
 
 /**
  * Mur de refend entre les volées A et B : sur la frontière entre leurs deux rangées, le
- * long des volées seulement (paliers et palier intermédiaire relient les deux côtés).
+ * long des volées seulement (paliers et palier intermédiaire relient les deux côtés). Calculé
+ * sur tous les étages : là où une volée manque (parking, toit), il ne bouge pas d'un pouce.
  */
-function spineBox(grid, stairs) {
-  const up = grid.cellsOf('A');
-  const down = grid.cellsOf('B');
-  const lanes = [...up, ...down];
+function spineBox(grids, stairs) {
+  const lanes = grids.flatMap((g) => [...g.cellsOf('A'), ...g.cellsOf('B')]);
   if (lanes.length === 0) return null;
   const all = bounds(lanes);
   const { axis } = stairs;

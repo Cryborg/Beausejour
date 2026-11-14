@@ -1,42 +1,51 @@
 // Construit la géométrie 3D d'un étage à partir de sa carte, de ses chambres et de ses
 // accessoires (levels.js).
 import * as THREE from 'three';
-import { CELL, WALL_HEIGHT } from './config.js';
+import { CELL, DOOR_HEIGHT, THROW, WALL_HEIGHT } from './config.js';
 import { ALARM_TIME } from './puzzle.js';
 import { FURNITURE, ROOM_LAYOUTS } from './levels.js';
 import { DOOR_CHARS, NEIGHBORS, STAIR_CHARS, cellCenter, toCell, wallFace } from './grid.js';
 import { FlickerLight } from './lights.js';
 import { instantiate } from './models.js';
 import { buildStairTower } from './stairs.js';
-import { WALL_LIKE, findRooms } from './rooms.js';
+import { WALL_LIKE, findRooms, region } from './rooms.js';
 import * as P from './props.js';
 import * as T from './textures.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const deg = THREE.MathUtils.degToRad;
-const DOOR_HEIGHT = 2.4;
 const WALL_VARIANTS = 3;
 const TRIM = P.lambert(0x2e2016);
-/** Papier peint de chaque étage de chambres (fond, motif), par numéro d'étage. */
-const WALLPAPERS = [['#3a1418', '#5a2a24'], ['#1f2e26', '#34483a'], ['#2a2236', '#3f3450'], ['#3a2c18', '#54422a'], ['#1c2836', '#2e3e52']];
+/** Teinte moyenne du papier peint de chaque étage de chambres, par numéro d'étage, et du hall. */
+const WALLPAPERS = ['#4a1f1e', '#293b30', '#342b43', '#473721', '#253344'];
+const LOBBY_WALLPAPER = '#4a371f';
+/** Largeur (m) de la frise de la moquette des couloirs, le long des murs. */
+const CARPET_BORDER = 0.3;
+/** Répétitions de la frise par case de long : sa texture, trois fois plus longue que large, garde ses proportions. */
+const CARPET_BORDER_REPEAT = Math.round(CELL / (CARPET_BORDER * 3));
 
-/** Angle (rad) d'une porte grande ouverte, et vitesses (fraction d'ouverture par seconde). */
-const DOOR_SWING = 1.7;
+/**
+ * Angle (rad) d'une porte grande ouverte, un peu moins qu'un angle droit : au-delà, le
+ * battant s'enfoncerait dans le mur de l'embrasure. Vitesses : fraction d'ouverture par seconde.
+ */
+const DOOR_SWING = 1.52;
 const DOOR_SPEED = { push: 2.2, bash: 7 };
 
 /**
  * Porte battante. La grille tient son état (ouverte, fermée, verrouillée), qui décide du
  * passage, du son et de la vue ; la porte n'en garde que l'animation. `object` regroupe
  * chambranle, battant et embrasure : on la vise par n'importe lequel des trois.
- * `room` : la chambre qu'elle ferme, s'il y en a une.
+ * `room` : la chambre qu'elle ferme, s'il y en a une. `swing` (+1 ou -1) : le côté du battant
+ * (son +z ou son -z) vers lequel elle s'ouvre.
  */
 class Door {
-  constructor(grid, cell, object, pivot) {
+  constructor(grid, cell, object, pivot, swing) {
     this.grid = grid;
     this.cell = cell;
     this.object = object;
     this.pivot = pivot;
     this.room = null;
+    this.swing = swing;
     this.baseYaw = pivot.rotation.y;
     this.openness = this.isOpen ? 1 : 0;
     this.target = this.openness;
@@ -66,13 +75,21 @@ class Door {
     this.speed = speed;
   }
 
+  /** Rétablit un état sauvegardé, sans animation. */
+  restore({ closed, locked }) {
+    if (!locked) this.unlock();
+    this.grid.setDoorClosed(...this.cell, closed);
+    this.openness = this.target = this.isOpen ? 1 : 0;
+    this.update(0);
+  }
+
   /** Vrai si le point est dans l'embrasure : la porte ne s'y referme pas. */
   contains({ x, z }) { return toCell(x) === this.cell[0] && toCell(z) === this.cell[1]; }
 
   update(dt) {
     const delta = this.target - this.openness;
     this.openness += Math.sign(delta) * Math.min(Math.abs(delta), dt * this.speed);
-    this.pivot.rotation.y = this.baseYaw - this.openness * DOOR_SWING;
+    this.pivot.rotation.y = this.baseYaw - this.swing * this.openness * DOOR_SWING;
   }
 }
 
@@ -145,7 +162,7 @@ export function buildFloor(level, models, { grids, labels, index }) {
 function floorStyles(grid, level, rooms) {
   const styles = new Map();
   for (const room of rooms) {
-    const style = room.layout === 'linen' || room.layout === 'technical' ? 'tile' : 'room';
+    const style = room.layoutDef.service ? 'tile' : 'room';
     for (const [x, z] of room.cells) styles.set(grid.key(x, z), style);
   }
   for (const area of level.flooring ?? []) {
@@ -163,9 +180,8 @@ function floorStyles(grid, level, rooms) {
 
 // --- Coque : sol, plafond, murs, fenêtres, portes ----------------------------------------
 
-/** Sol et plafond case par case, texturés par atlas ; percés au-dessus de la cage d'escalier. */
+/** Sol et plafond case par case ; percés au-dessus de la cage d'escalier. */
 function addShell({ grid, group, level }, styleOf) {
-  const floorMap = T.floorAtlas(grid, styleOf);
   const parking = level.style === 'parking';
   const ceilingStyle = (x, z) => {
     const ch = grid.char(x, z);
@@ -173,31 +189,106 @@ function addShell({ grid, group, level }, styleOf) {
     if (level.outdoor?.some((r) => x >= r.x[0] && x <= r.x[1] && z >= r.z[0] && z <= r.z[1])) return null;
     return parking ? 'concrete' : 'plaster';
   };
-  const ceilingMap = T.ceilingAtlas(grid, ceilingStyle);
-  const ground = cellQuads(grid, (x, z) => styleOf(x, z) !== null, 0, 1);
-  const ceiling = cellQuads(grid, (x, z) => ceilingStyle(x, z) !== null, WALL_HEIGHT, -1);
-  const groundMesh = new THREE.Mesh(ground, new THREE.MeshLambertMaterial({ map: floorMap }));
-  groundMesh.receiveShadow = true;
-  group.add(groundMesh, new THREE.Mesh(ceiling, new THREE.MeshLambertMaterial({ map: ceilingMap })));
+  const tint = cornerTints(grid);
+  for (const mesh of tiledSurface(grid, styleOf, 0, 1, T.floorTexture, tint)) {
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  group.add(...tiledSurface(grid, ceilingStyle, WALL_HEIGHT, -1, T.ceilingTexture, tint));
+  group.add(carpetBorders(grid, styleOf));
 }
 
-/** Un carré par case retenue, à la hauteur `y`, tourné vers le haut (+1) ou le bas (-1), UV de l'atlas. */
-function cellQuads(grid, keep, y, facing) {
-  const positions = [];
-  const uvs = [];
-  const width = grid.w * CELL;
-  const depth = grid.h * CELL;
+/**
+ * Teinte (0,82 à 1) tirée au hasard pour chaque coin de case, interpolée sur la case : de
+ * grandes marbrures douces qui passent d'une case à l'autre. `(x, z)` : un coin, en mètres.
+ */
+function cornerTints(grid) {
+  const tints = Array.from({ length: (grid.w + 1) * (grid.h + 1) }, () => rand(0.82, 1));
+  return (x, z) => tints[(z / CELL) * (grid.w + 1) + x / CELL];
+}
+
+/** Matériau de sol ou de plafond, un par texture, partagé par tous les étages. */
+const surfaceMaterials = new Map();
+function surfaceMaterial(map) {
+  if (!surfaceMaterials.has(map)) surfaceMaterials.set(map, new THREE.MeshLambertMaterial({ map, vertexColors: true }));
+  return surfaceMaterials.get(map);
+}
+
+/**
+ * Sol ou plafond (`y`, tourné vers le haut si `facing` > 0) : chaque case a le revêtement
+ * `styleOf(x, z)` et en tire une des T.SURFACE_VARIANTS textures (`textureOf(style, variant)`).
+ * Une maille par texture.
+ */
+function tiledSurface(grid, styleOf, y, facing, textureOf, tint) {
+  const cells = new Map();
   for (let z = 0; z < grid.h; z++) {
     for (let x = 0; x < grid.w; x++) {
-      if (!keep(x, z)) continue;
-      const x0 = x * CELL;
-      const x1 = x0 + CELL;
-      const z0 = z * CELL;
-      const z1 = z0 + CELL;
-      const corners = facing > 0 ? [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]] : [[x0, z0], [x1, z1], [x0, z1], [x0, z0], [x1, z0], [x1, z1]];
-      for (const [cx, cz] of corners) {
-        positions.push(cx, y, cz);
-        uvs.push(cx / width, 1 - cz / depth);
+      const style = styleOf(x, z);
+      if (!style) continue;
+      const map = textureOf(style, Math.floor(Math.random() * T.SURFACE_VARIANTS));
+      if (!cells.has(map)) cells.set(map, []);
+      cells.get(map).push([x, z]);
+    }
+  }
+  return [...cells].map(([map, list]) => new THREE.Mesh(cellQuads(list, y, facing, tint), surfaceMaterial(map)));
+}
+
+/** Un carré par case de `cells`, la texture entière sur chacun, teinté aux coins par `tint`. */
+function cellQuads(cells, y, facing, tint) {
+  const positions = [];
+  const uvs = [];
+  const colors = [];
+  for (const [x, z] of cells) {
+    const x0 = x * CELL;
+    const x1 = x0 + CELL;
+    const z0 = z * CELL;
+    const z1 = z0 + CELL;
+    const corners = facing > 0 ? [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]] : [[x0, z0], [x1, z1], [x0, z1], [x0, z0], [x1, z0], [x1, z1]];
+    for (const [cx, cz] of corners) {
+      positions.push(cx, y, cz);
+      uvs.push((cx - x0) / CELL, 1 - (cz - z0) / CELL);
+      const shade = tint(cx, cz);
+      colors.push(shade, shade, shade);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/**
+ * Frise de la moquette des couloirs, posée dessus le long de tout ce qui n'est pas couloir
+ * (murs, seuils), une texture par case de long. Les frises le long de x passent 2 mm plus haut
+ * que celles le long de z : elles se croisent aux coins sans scintiller.
+ */
+function carpetBorders(grid, styleOf) {
+  const positions = [];
+  const uvs = [];
+  for (let z = 0; z < grid.h; z++) {
+    for (let x = 0; x < grid.w; x++) {
+      if (styleOf(x, z) !== 'corridor') continue;
+      const [x0, z0] = [x * CELL, z * CELL];
+      for (const [dx, dz] of NEIGHBORS.slice(0, 4)) {
+        if (styleOf(x + dx, z + dz) === 'corridor') continue;
+        // Point de la frise : `along` (0 à 1) le long du mur, `across` (0 à 1) du couloir vers le mur.
+        const point = (along, across) => {
+          const inset = (1 - across) * CARPET_BORDER;
+          if (dz !== 0) return [x0 + along * CELL, dz < 0 ? z0 + inset : z0 + CELL - inset];
+          return [dx < 0 ? x0 + inset : x0 + CELL - inset, z0 + along * CELL];
+        };
+        const y = dz !== 0 ? 0.012 : 0.01;
+        let quad = [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]];
+        // Les deux triangles doivent regarder vers le haut, quel que soit le côté de la case.
+        const [[ax, az], [bx, bz], [cx, cz]] = quad.slice(0, 3).map(([u, v]) => point(u, v));
+        if ((bz - az) * (cx - ax) - (bx - ax) * (cz - az) < 0) quad = [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]];
+        for (const [u, v] of quad) {
+          const [px, pz] = point(u, v);
+          positions.push(px, y, pz);
+          uvs.push(u * CARPET_BORDER_REPEAT, v);
+        }
       }
     }
   }
@@ -205,14 +296,16 @@ function cellQuads(grid, keep, y, facing) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
-  return geometry;
+  const borders = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: T.carpetBorderTexture() }));
+  borders.receiveShadow = true;
+  return borders;
 }
 
 function addWalls(floor, index) {
   const { grid, group, occluders, level } = floor;
   const make = level.style === 'parking'
     ? () => T.concreteWallTexture()
-    : () => T.wallpaperTexture(level.style === 'lobby' ? ['#3a2a18', '#5a4426'] : WALLPAPERS[index % WALLPAPERS.length]);
+    : () => T.wallpaperTexture(level.style === 'lobby' ? LOBBY_WALLPAPER : WALLPAPERS[index % WALLPAPERS.length]);
   floor.wallMaterials = Array.from({ length: WALL_VARIANTS }, () => new THREE.MeshLambertMaterial({ map: make() }));
   floor.wallMaterial = floor.wallMaterials[0];
   // Seuls les murs qui bordent un espace ouvert sont visibles.
@@ -238,6 +331,27 @@ function addWalls(floor, index) {
 
 /** Vrai si le mur de cette case court le long de l'axe x (voisins gauche et droite pleins). */
 const runsAlongX = (grid, x, z) => WALL_LIKE.has(grid.char(x - 1, z)) && WALL_LIKE.has(grid.char(x + 1, z));
+
+/**
+ * Pièce d'une porte qui n'en déclare pas (cage d'escalier, bureau, réserve) : jamais le
+ * couloir, qui se reconnaît à ce qu'il dessert plus de portes que la pièce. À égalité, le
+ * plus petit des deux espaces.
+ */
+function innerSide(grid, x, z, alongX) {
+  const [dx, dz] = alongX ? [0, 1] : [1, 0];
+  const sides = [region(grid, x - dx, z - dz), region(grid, x + dx, z + dz)].map((cells) => {
+    if (!cells) throw new Error(`Porte (${x}, ${z}) : un mur d'un côté`);
+    const doors = new Set();
+    for (const [cx, cz] of cells) {
+      for (const [ox, oz] of NEIGHBORS.slice(0, 4)) {
+        if (DOOR_CHARS.has(grid.char(cx + ox, cz + oz))) doors.add(grid.key(cx + ox, cz + oz));
+      }
+    }
+    return { cells, doors: doors.size };
+  });
+  sides.sort((a, b) => a.doors - b.doors || a.cells.length - b.cells.length);
+  return sides[0].cells;
+}
 
 /** Fenêtres sur la rue : allège, imposte, châssis, vitre ; dehors, la ville sous la pluie. */
 function addWindows(floor) {
@@ -269,6 +383,11 @@ function addWindows(floor) {
     occluders.push(glass);
     if (z === 0) sides.add('N');
     if (z === grid.h - 1) sides.add('S');
+  }
+  // Une zone à ciel ouvert qui touche le bord de la carte (la rampe du parking) donne sur la rue.
+  for (const area of floor.level.outdoor ?? []) {
+    if (area.z[0] === 0) sides.add('N');
+    if (area.z[1] === grid.h - 1) sides.add('S');
   }
   // La ville d'en face, hors du brouillard, et la pluie qui ruisselle devant.
   for (const side of sides) addBackdrop(floor, side);
@@ -302,7 +421,7 @@ function addDoors(floor) {
     const c = cellCenter(x, z);
     const room = roomOfDoor.get(grid.key(x, z));
     const nearStairs = NEIGHBORS.slice(0, 4).some(([dx, dz]) => grid.char(x + dx, z + dz) === 'L');
-    const kind = nearStairs ? 'fire' : room?.number ? 'room' : 'service';
+    const kind = nearStairs ? 'fire' : room && !room.layoutDef.service ? 'room' : 'service';
     const lintelHeight = WALL_HEIGHT - DOOR_HEIGHT;
     group.add(P.block(CELL, lintelHeight, CELL, floor.wallMaterial, c.x, DOOR_HEIGHT + lintelHeight / 2, c.z));
     const alongX = runsAlongX(grid, x, z);
@@ -325,10 +444,12 @@ function addDoors(floor) {
       pivot.add(P.block(0.05, 0.05, 0.05, TRIM, width - 0.12, 1.05, side * 0.05));
       pivot.add(P.block(0.15, 0.03, 0.03, P.lambert(0xc9a64a), width - 0.17, 1.05, side * 0.08));
     }
+    // Le couloir est du côté opposé à la pièce : dans le repère du battant, son +z (`outside`
+    // à +1) suit le +z du monde, ou son -x pour une porte dans un mur nord-sud.
+    const roomCells = room?.cells ?? innerSide(grid, x, z, alongX);
+    const roomSide = roomCells.some(([rx, rz]) => (alongX ? rz < z : rx < x)) ? -1 : 1;
+    const outside = alongX ? -roomSide : roomSide;
     if (room?.number) {
-      // Le couloir est du côté opposé à la pièce ; dans le repère du battant, +z suit +z (ou -x).
-      const roomSide = room.cells.some(([rx, rz]) => (alongX ? rz < z : rx < x)) ? -1 : 1;
-      const outside = alongX ? -roomSide : roomSide;
       const plate = P.plaque(T.brassNumberTexture(room.number), 0.22, 0.11);
       plate.position.set(width / 2, 1.62, outside * 0.032);
       plate.rotation.y = outside > 0 ? 0 : Math.PI;
@@ -337,9 +458,9 @@ function addDoors(floor) {
     const door = new THREE.Group().add(frame, pivot);
     group.add(door);
     occluders.push(panel);
-    const entry = new Door(grid, [x, z], door, pivot);
+    // Toute porte s'ouvre vers l'intérieur de sa pièce, comme dans un vrai hôtel.
+    const entry = new Door(grid, [x, z], door, pivot, -outside);
     entry.room = room ?? null;
-    entry.kind = kind;
     floor.doors.push(entry);
   }
 }
@@ -360,17 +481,28 @@ function addShutter(floor) {
 
 // --- Mobilier ----------------------------------------------------------------------------
 
-/** Meuble (entrée de FURNITURE ou modèle nommé) posé au point donné, tourné de `yaw` (rad). */
+/**
+ * Meuble (entrée de FURNITURE ou modèle nommé) posé au point donné, tourné de `yaw` (rad).
+ * Le centre de son empreinte tombe sur le point et sa base à la hauteur voulue, où que soit
+ * l'origine du fichier : beaucoup de modèles l'ont décalée (une télé, un lit, un sac).
+ */
 function placeModel(floor, def, { x, z, y = null, yaw = 0 }) {
   const preset = def.f ? FURNITURE[def.f] : { model: def.model, scale: 1, turn: 0 };
   if (!preset) throw new Error(`Meuble inconnu : ${def.f}`);
   const source = floor.models.get(preset.model);
-  if (!source) return null; // déjà signalé par models.js : l'étage s'en passe
+  if (!source) throw new Error(`Modèle 3D « ${preset.model} » non chargé (models.js ne l'a pas trouvé cité par les étages)`);
   const object = instantiate(source, def.tint ?? preset.tint);
   object.scale.setScalar((def.scale ?? 1) * preset.scale);
   object.rotation.y = yaw + deg(preset.turn);
   object.position.set(x, y ?? floor.grid.heightAt(x, z), z);
   floor.group.add(object);
+  object.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(object);
+  const center = box.getCenter(new THREE.Vector3());
+  object.position.x += x - center.x;
+  object.position.z += z - center.z;
+  // Posé sur sa base, où que soit l'origine du fichier (au milieu pour un sac, sous le sol pour une voiture).
+  object.position.y += object.position.y - box.min.y;
   if (preset.solid !== false && def.solid !== false) block(floor, object);
   return object;
 }
@@ -395,14 +527,17 @@ function furnishRoom(floor, room) {
     }
     const object = makeRoomItem(floor, room, item);
     if (!object) continue;
-    object.position.set(x, item.y ?? 0, z);
+    // La hauteur propre de l'objet (une décalcomanie décollée du sol) s'ajoute à celle de sa pose.
+    object.position.set(x, (item.y ?? 0) + object.position.y, z);
     object.rotation.y = yaw;
     floor.group.add(object);
     if (item.type === 'shelves' || item.type === 'cart') block(floor, object);
   }
 }
 
+/** Compteurs qui font varier tableaux et miroirs d'une chambre à l'autre. */
 let paintingIndex = 0;
+let mirrorIndex = 0;
 
 function makeRoomItem(floor, room, item) {
   switch (item.type) {
@@ -419,7 +554,7 @@ function makeRoomItem(floor, room, item) {
       return clock;
     }
     case 'painting': return P.buildPainting(paintingIndex++);
-    case 'mirrorFrame': return P.buildMirror();
+    case 'mirrorFrame': return P.buildMirror(mirrorIndex++);
     case 'stain': return P.decal(T.stainTexture(), item.size, item.size);
     case 'scratches': return P.plaque(T.scratchesTexture(), 0.7, 0.7, { transparent: true });
     case 'shelves': return P.buildShelves();
@@ -451,6 +586,8 @@ function makeWallProp(def) {
     case 'liftSign': return P.plaque(T.liftSignTexture(), 0.6, 0.3);
     case 'keyBoard': return P.buildKeyBoard(['307']);
     case 'painting': return P.buildPainting(paintingIndex++);
+    case 'hingedPainting': return P.buildHingedPainting(paintingIndex++);
+    case 'wallSafe': return P.buildWallSafe();
     case 'postit': return P.addHitbox(P.plaque(T.postitTexture(def.lines), 0.14, 0.14), 0.35, 0.35, 0.1);
     case 'shutterBox': return P.buildWallBox('shutter');
     case 'keypadBox': return P.buildWallBox('code');
@@ -475,19 +612,20 @@ function makePosedProp(def) {
     case 'stain': return P.decal(T.stainTexture(), def.size, def.size);
     case 'column': return P.buildColumn();
     case 'carpetRunner': return P.buildRunner(...def.size);
+    case 'roofGate': return P.buildRoofGate();
     default: return null;
   }
 }
 
 /** Objets posés qui bloquent le passage par leur empreinte. */
-const SOLID_PROPS = new Set(['luggageCart', 'pillar', 'column']);
+const SOLID_PROPS = new Set(['luggageCart', 'pillar', 'column', 'roofGate']);
 
 function addProp(floor, def) {
   const { group, props } = floor;
-  if (def.f || def.type === 'model' || def.type === 'safe') {
+  if (def.f || def.type === 'model') {
     const { x, z, y } = posed(floor, def);
-    const object = placeModel(floor, def.type === 'safe' ? { ...def, f: 'safe' } : def, { x, z, y: def.y ?? (def.f ? null : y), yaw: deg(def.angle ?? 0) });
-    if (object && def.id) props.set(def.id, P.addHitbox(object, 0.9, 0.9, 0.9, 0.4));
+    const object = placeModel(floor, def, { x, z, y: def.y ?? (def.f ? null : y), yaw: deg(def.angle ?? 0) });
+    if (def.id) props.set(def.id, object);
     return;
   }
   let object = null;
@@ -511,7 +649,8 @@ function addProp(floor, def) {
     object = makePosedProp(def);
     if (!object) throw new Error(`Accessoire inconnu : ${def.type}`);
     const { x, z, y } = posed(floor, def);
-    object.position.set(x, y, z);
+    // La hauteur propre de l'objet (tapis, décalcomanie décollés du sol) s'ajoute à celle de sa pose.
+    object.position.set(x, y + object.position.y, z);
     if (def.angle !== undefined) object.rotation.y = deg(def.angle);
     group.add(object);
     if (SOLID_PROPS.has(def.type)) block(floor, object);
@@ -581,13 +720,17 @@ function addParkingMarks(floor) {
   floor.group.add(marks);
 }
 
-/** Objet à lancer posé dans sa case (au sol ou sur un meuble, `y`). */
+/**
+ * Objet à lancer posé dans sa case : au sol, un peu n'importe où ; sur un meuble (`y`) ou à
+ * un endroit précis (`offset`), exactement là où levels.js le dit, qui le vérifie posé.
+ */
 function placeThrowable(floor, def) {
   const kind = P.THROWABLES[def.type];
   if (!kind) throw new Error(`Objet à lancer inconnu : ${def.type}`);
   const object = P.addHitbox(kind.build(), 0.35, 0.35, 0.35, 0.12);
   const { x, z, y } = posed(floor, def);
-  object.position.set(x + (def.offset ? 0 : rand(-0.35, 0.35)), y + 0.005, z + (def.offset ? 0 : rand(-0.35, 0.35)));
+  const scatter = def.offset || def.y !== undefined ? 0 : THROW.scatter;
+  object.position.set(x + rand(-scatter, scatter), y + 0.005, z + rand(-scatter, scatter));
   object.rotation.y = rand(0, Math.PI * 2);
   floor.group.add(object);
   return { object, kind: def.type };

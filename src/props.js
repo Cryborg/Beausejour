@@ -33,6 +33,8 @@ const MAT = {
   black: lambert(0x141414),
   red: lambert(0xb01810),
   yellow: lambert(0xe0c020),
+  sprayBlue: lambert(0x2f86c8),
+  plastic: lambert(0xeeebe2),
   linen: lambert(0xffffff, { map: T.linenTexture() }),
   shelf: lambert(0x8a8478),
   cartBody: lambert(0x3c4a56),
@@ -46,7 +48,6 @@ const MAT = {
   cabinet: lambert(0x7d8278),
   breakers: lambert(0xffffff, { map: T.breakerTexture() }),
   frame: lambert(0x6a4a1c),
-  mirror: lambert(0x9aa8b0),
   corrugated: lambert(0xffffff, { map: T.corrugatedTexture(), side: THREE.DoubleSide }),
   marble: lambert(0xffffff, { map: T.marbleTexture() }),
   marbleDark: lambert(0x3a3a3e),
@@ -119,7 +120,7 @@ export function plaque(texture, w, h, { unlit = false, transparent = false } = {
 export function decal(texture, w, d) {
   const mesh = plaque(texture, w, d, { transparent: true });
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 0.012;
+  mesh.position.y = 0.02;
   mesh.rotation.z = rand(0, Math.PI * 2);
   mesh.receiveShadow = true;
   return mesh;
@@ -181,11 +182,14 @@ export function buildSecurityDesk(screenMaterial) {
 
 // --- Objets à lancer ----------------------------------------------------------------------
 
-/** Objets qu'on ramasse pour les lancer : leur maillage et leur bruit de casse. */
+/**
+ * Objets qu'on ramasse pour les lancer : leur nom dans l'inventaire, leur complément (« Prendre
+ * la tasse »), leur maillage et leur bruit de casse.
+ */
 export const THROWABLES = {
-  mug: { label: 'la tasse', sound: 'ceramic', build: buildMug },
-  bottle: { label: 'la bouteille', sound: 'glass', build: buildBottle },
-  vase: { label: 'le vase', sound: 'ceramic', build: buildVase },
+  mug: { name: 'Tasse', label: 'la tasse', sound: 'ceramic', build: buildMug },
+  bottle: { name: 'Bouteille', label: 'la bouteille', sound: 'glass', build: buildBottle },
+  vase: { name: 'Vase', label: 'le vase', sound: 'ceramic', build: buildVase },
 };
 
 export function buildMug() {
@@ -349,14 +353,35 @@ export function buildHousekeepingCart() {
   const parts = new THREE.Group();
   parts.add(block(1.0, 0.04, 0.5, MAT.cartBody, 0, 0.18, 0));
   parts.add(block(1.0, 0.04, 0.5, MAT.cartBody, 0, 0.93, 0));
-  for (const x of [-0.48, 0.48]) for (const z of [-0.23, 0.23]) parts.add(block(0.03, 0.8, 0.03, MAT.chrome, x, 0.55, z));
+  // Les montants s'arrêtent sous la face du plateau : à fleur, leurs bouts y scintilleraient.
+  for (const x of [-0.48, 0.48]) for (const z of [-0.23, 0.23]) parts.add(block(0.03, 0.74, 0.03, MAT.chrome, x, 0.54, z));
   parts.add(block(0.8, 0.22, 0.4, MAT.linen, 0, 0.32, 0));
   parts.add(block(0.6, 0.18, 0.4, MAT.linen, -0.1, 1.04, 0));
-  for (let i = 0; i < 4; i++) parts.add(turned(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), i % 2 ? MAT.yellow : MAT.vase, 0.3 + (i % 2) * 0.07, 1.02, -0.12 + Math.floor(i / 2) * 0.1));
+  sprayBottle(parts, MAT.sprayBlue, 0.3, 0.95, -0.12, 0.3);
+  sprayBottle(parts, MAT.yellow, 0.38, 0.95, 0.02, -0.4);
+  sprayBottle(parts, MAT.sprayBlue, 0.29, 0.95, 0.14, 1.9);
   parts.add(block(0.04, 0.04, 0.5, MAT.chrome, -0.56, 1.0, 0));
   parts.add(turned(new THREE.CylinderGeometry(0.2, 0.17, 0.6, 7), MAT.bin, 0.62, 0.42, 0));
   for (const x of [-0.42, 0.42]) for (const z of [-0.2, 0.2]) parts.add(turned(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 8).rotateX(Math.PI / 2), MAT.black, x, 0.05, z));
   return mergeByMaterial(parts);
+}
+
+/**
+ * Pulvérisateur de produit ménager debout en (x, y, z), tourné de `yaw` : flacon à étiquette,
+ * goulot, tête à gâchette dont la buse pointe vers +x.
+ */
+function sprayBottle(parts, body, x, y, z, yaw) {
+  const spray = new THREE.Group();
+  spray.add(turned(new THREE.CylinderGeometry(0.03, 0.036, 0.16, 10), body, 0, 0.08, 0));
+  spray.add(turned(new THREE.CylinderGeometry(0.0365, 0.0365, 0.05, 10), MAT.label, 0, 0.07, 0));
+  spray.add(turned(new THREE.CylinderGeometry(0.014, 0.03, 0.035, 10), body, 0, 0.1775, 0));
+  spray.add(turned(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 8), MAT.plastic, 0, 0.205, 0));
+  spray.add(block(0.075, 0.032, 0.03, MAT.plastic, 0.02, 0.231, 0));
+  spray.add(block(0.012, 0.012, 0.012, MAT.black, 0.062, 0.235, 0));
+  spray.add(block(0.012, 0.05, 0.018, MAT.plastic, 0.036, 0.195, 0));
+  spray.position.set(x, y, z);
+  spray.rotation.y = yaw;
+  parts.add(spray);
 }
 
 /** Chariot à bagages de hall : plateau à moquette rouge, arceau de laiton, valises. */
@@ -426,7 +451,7 @@ export function buildBell() {
   parts.add(turned(new THREE.CylinderGeometry(0.05, 0.05, 0.015, 10), MAT.darkBrass, 0, 0.008, 0));
   parts.add(turned(new THREE.SphereGeometry(0.045, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), MAT.brass, 0, 0.015, 0));
   parts.add(turned(new THREE.CylinderGeometry(0.006, 0.006, 0.025, 6), MAT.chrome, 0, 0.07, 0));
-  return mergeByMaterial(parts);
+  return addHitbox(mergeByMaterial(parts), 0.3, 0.2, 0.3, 0.05);
 }
 
 /** Pilier du parking : béton, bandes jaunes et noires au pied, numéro de place. */
@@ -452,7 +477,7 @@ export function buildRunner(width, length) {
   const runner = plaque(T.runnerTexture(), width, length);
   runner.material.map.repeat.set(1, length / 3);
   runner.rotation.x = -Math.PI / 2;
-  runner.position.y = 0.013;
+  runner.position.y = 0.03;
   runner.receiveShadow = true;
   return runner;
 }
@@ -519,11 +544,13 @@ export function buildPainting(variant) {
   return painting;
 }
 
-/** Miroir mural au cadre de bois, terni. */
-export function buildMirror() {
+/** Miroir mural au cadre de bois, au tain terni (`variant` : voir mirrorTexture). */
+export function buildMirror(variant) {
   const mirror = new THREE.Group();
   mirror.add(block(0.6, 1.0, 0.04, MAT.frame, 0, 0, -0.02));
-  mirror.add(block(0.5, 0.9, 0.01, MAT.mirror, 0, 0, 0.005));
+  const glass = plaque(T.mirrorTexture(variant), 0.5, 0.9);
+  glass.position.z = 0.002;
+  mirror.add(glass);
   return mirror;
 }
 
@@ -535,6 +562,75 @@ export function buildExitSign() {
   face.position.z = 0.002;
   sign.add(face);
   return sign;
+}
+
+/**
+ * Grille cadenassée qui ferme une volée d'escalier sur toute sa largeur (le long de z), avec
+ * sa plaque « ACCÈS TOIT ».
+ */
+export function buildRoofGate() {
+  const parts = new THREE.Group();
+  for (const z of [-0.95, 0.95]) parts.add(block(0.08, 2.2, 0.08, MAT.metal, 0, 1.1, z));
+  for (const y of [0.15, 1.05, 2.1]) parts.add(block(0.05, 0.05, 1.9, MAT.metal, 0, y, 0));
+  for (let z = -0.8; z <= 0.81; z += 0.16) parts.add(block(0.025, 1.95, 0.025, MAT.metal, 0, 1.1, z));
+  parts.add(turned(new THREE.TorusGeometry(0.05, 0.012, 4, 8), MAT.chrome, 0.05, 1.05, 0.1));
+  parts.add(block(0.06, 0.08, 0.05, MAT.brass, 0.07, 0.98, 0.1));
+  const gate = mergeByMaterial(parts);
+  const sign = plaque(T.signTexture('ACCÈS TOIT'), 0.7, 0.17);
+  sign.position.set(0.05, 1.5, 0);
+  sign.rotation.y = Math.PI / 2;
+  gate.add(sign);
+  return gate;
+}
+
+/**
+ * Tableau monté sur charnières, accroché un peu de travers : il s'ouvre comme une porte
+ * (`pivot`, sur son bord gauche) et découvre ce qu'il cache. Face vers +z, contre le mur.
+ */
+export function buildHingedPainting(variant) {
+  const hinged = new THREE.Group();
+  const pivot = new THREE.Group();
+  // Décollé du mur de quoi couvrir le coffre mural qu'il cache, porte comprise.
+  pivot.position.set(-0.31, 0, WALL_SAFE_DEPTH + 0.06);
+  const painting = buildPainting(variant);
+  painting.position.set(0.31, 0, 0.02);
+  painting.rotation.z = -0.05;
+  pivot.add(painting);
+  for (const y of [-0.3, 0.3]) pivot.add(block(0.02, 0.06, 0.03, MAT.brass, 0, y, 0.02));
+  hinged.add(pivot);
+  hinged.userData.pivot = pivot;
+  return addHitbox(hinged, 0.7, 0.9, 0.15, 0);
+}
+
+/** Profondeur (m) dont le coffre mural dépasse du mur : sa cavité, où l'on pose ce qu'il garde. */
+export const WALL_SAFE_DEPTH = 0.09;
+
+/**
+ * Coffre-fort mural : caisson d'acier en légère saillie, fond noir, porte blindée à molette
+ * et clavier (`door`, sur charnière à gauche). Face vers +z, adossé au mur. Le fond de la
+ * cavité est à y = -0.2.
+ */
+export function buildWallSafe() {
+  const safe = new THREE.Group();
+  const d = WALL_SAFE_DEPTH;
+  const parts = new THREE.Group();
+  parts.add(block(0.4, 0.4, 0.01, MAT.black, 0, 0, 0.005));
+  for (const side of [-1, 1]) {
+    parts.add(block(0.5, 0.05, d, MAT.case, 0, side * 0.225, d / 2));
+    parts.add(block(0.05, 0.4, d, MAT.case, side * 0.225, 0, d / 2));
+  }
+  safe.add(mergeByMaterial(parts));
+  const door = new THREE.Group();
+  door.position.set(-0.2, 0, d);
+  const doorParts = new THREE.Group();
+  doorParts.add(block(0.4, 0.4, 0.03, MAT.metal, 0.2, 0, 0.015));
+  doorParts.add(turned(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 12).rotateX(Math.PI / 2), MAT.black, 0.2, 0.04, 0.035));
+  doorParts.add(block(0.12, 0.08, 0.01, MAT.phoneFace, 0.2, -0.11, 0.032));
+  doorParts.add(block(0.03, 0.1, 0.03, MAT.black, 0.34, 0.0, 0.035));
+  door.add(mergeByMaterial(doorParts));
+  safe.add(door);
+  safe.userData.door = door;
+  return addHitbox(safe, 0.5, 0.5, 0.25, 0);
 }
 
 /** Ruban de chantier tendu entre deux points de la largeur `width`, à hauteur de taille. */

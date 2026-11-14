@@ -3,7 +3,8 @@
 // même temps (leurs monstres rôdent et entendent les téléphones) ; seul celui du joueur
 // est dessiné et s'entend.
 import * as THREE from 'three';
-import { GAIT, LIGHTS_PER_FLOOR, MONSTER, NOISE, PHONE, PLAYER, RENDER_SCALE, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
+import { GAIT, INVENTORY, LIGHTS_PER_FLOOR, MAX_PIXEL_RATIO, MONSTER, NOISE, PHONE, PLAYER, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
+import { ITEMS, Inventory } from './inventory.js';
 import { LEVELS, START_FLOOR } from './levels.js';
 import { buildFloor, updateClocks, updateRain } from './world.js';
 import { Grid, cellCenter, toCell } from './grid.js';
@@ -13,11 +14,13 @@ import { Voice } from './voice.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
-import { Monster } from './monster.js';
+import { Monster, keepApart } from './monster.js';
 import { Elevator } from './elevator.js';
 import { SecurityCamera, FEED_ASPECT } from './security-camera.js';
 import { installStory } from './story.js';
-import { applyZones, buildZoneMap, useZones } from './lighting.js';
+import { ALARM_TIME, TECH_CODE } from './puzzle.js';
+import { clearSave, readSave, writeSave } from './save.js';
+import { applyZones, buildZoneMap, setNightVision, useZones } from './lighting.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -37,8 +40,8 @@ const MONITOR_RANGE = 7; // distance (m) sous laquelle l'écran de surveillance 
 export class Game {
   /** `models` : modèles 3D déjà chargés (models.js), posés dans les étages. */
   constructor(canvas, models) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(RENDER_SCALE);
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.shadowMap.enabled = true;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(BACKGROUND);
@@ -46,7 +49,9 @@ export class Game {
     this.ambient = new THREE.HemisphereLight(0x34405a, 0x0b0a08, 0.55);
     this.scene.add(this.ambient);
     this.securityFeed = new THREE.WebGLRenderTarget(160, 120);
-    this.camera = new THREE.PerspectiveCamera(72, 1, 0.05, 60);
+    // Plan proche à 10 cm (le joueur ne s'approche pas plus d'un mur) : la profondeur gagne en
+    // précision, tapis et décalcomanies ne scintillent pas avec le sol.
+    this.camera = new THREE.PerspectiveCamera(72, 1, 0.1, 60);
     this.scene.add(this.camera);
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = PLAYER.reach;
@@ -68,9 +73,11 @@ export class Game {
     this.state = 'title';
     this.resumeState = 'play';
     this.overlay = null;
-    /** Objets à lancer portés, par sorte (`mug`, `bottle`, `vase`), dans l'ordre du ramassage. */
-    this.carried = [];
+    /** Ce que le joueur a sur lui, case par case (voir inventory.js). */
+    this.inventory = new Inventory(INVENTORY.slots);
     this.projectiles = [];
+    /** Animations en cours (`tween`). */
+    this.tweens = [];
     this.noiseLevel = 0;
     this.powered = false;
     this.stats = { deaths: 0, thrown: 0, startedAt: 0 };
@@ -128,8 +135,13 @@ export class Game {
    * écran affiche en direct la caméra choisie (`current`).
    */
   #installSecurity() {
-    const cameras = this.floors.flatMap((floor) =>
-      (floor.level.securityCameras ?? []).map((def) => Object.assign(new SecurityCamera(def, floor.group), { floor })));
+    // Le libellé à l'écran dit l'étage filmé : « CAM 3 · 2E ÉTAGE · COULOIR ».
+    const cameras = this.floors
+      .flatMap((floor) => (floor.level.securityCameras ?? []).map((def) => ({ def, floor })))
+      .map(({ def, floor }, i) => {
+        const label = `CAM ${i + 1} · ${floor.level.name.toUpperCase()} · ${def.place}`;
+        return Object.assign(new SecurityCamera({ ...def, label }, floor.group), { floor });
+      });
     const home = this.floors.find((floor) => floor.props.has('monitor'));
     const screen = home.props.get('monitor').userData.screen;
     screen.material.map = this.securityFeed.texture;
@@ -228,6 +240,9 @@ export class Game {
     this.hud.showKeypad({ label, code: '', length });
   }
 
+  /** Anime pendant `seconds` secondes de jeu : `step(t)` reçoit l'avancement, de 0 à 1. */
+  tween(seconds, step) { this.tweens.push({ seconds, elapsed: 0, step }); }
+
   /** Fait sonner un téléphone (`rings` sonneries) ; `onAnswer` s'il est décroché, `onGiveUp` sinon. */
   ringPhone(phone, { rings = PHONE.rings, onAnswer = null, onGiveUp = null, answerAfter = null } = {}) {
     phone.ringing = { left: rings, next: 0, onAnswer, onGiveUp, answerAfter, rung: 0 };
@@ -246,14 +261,19 @@ export class Game {
 
   /** Rend le courant à l'hôtel : lumières franches, ascenseur en service. Ça s'entend. */
   restorePower() {
-    this.powered = true;
+    this.#power();
     this.audio.powerUp();
+    this.emitNoise(this.player.position, NOISE.power, { alarming: true });
+  }
+
+  /** L'hôtel sous courant, sans bruit (aussi à la reprise d'une partie). */
+  #power() {
+    this.powered = true;
     for (const floor of this.floors) {
       floor.lights.forEach((light) => light.setPower(true));
       floor.outOfOrder.forEach((paper) => { paper.visible = false; });
       floor.elevator.setLed('ok');
     }
-    this.emitNoise(this.player.position, NOISE.power, { alarming: true });
   }
 
   /** Ouvre le rideau du parking : il monte lentement, dans un vacarme qui fait accourir tout l'étage. */
@@ -286,6 +306,7 @@ export class Game {
     this.emitNoise(lift.doorPosition, NOISE.ding);
     lift.open();
     this.#saveCheckpoint();
+    this.#autosave();
     await wait(800);
     this.#resumePlay();
   }
@@ -300,6 +321,71 @@ export class Game {
     this.hud.showHud(false);
     const seconds = Math.round((performance.now() - this.stats.startedAt) / 1000);
     this.hud.showWon(`Temps : ${Math.floor(seconds / 60)} min ${seconds % 60} s   ·   Morts : ${this.stats.deaths}   ·   Objets lancés : ${this.stats.thrown}`);
+    // La partie est finie : plus rien à reprendre.
+    clearSave();
+  }
+
+  // --- Sauvegarde ---------------------------------------------------------------
+
+  /**
+   * Enregistre la partie là où se tient le joueur : étage, position, inventaire, portes,
+   * courant, rideau, avancement du scénario et codes tirés pour cette partie. Les monstres
+   * n'y sont pas : à la reprise, ils retournent à leur poste. Renvoie un message d'erreur, ou null.
+   */
+  saveGame() {
+    const { x, z } = this.player.position;
+    try {
+      writeSave({
+        puzzle: { techCode: TECH_CODE, alarmTime: ALARM_TIME },
+        floor: this.floor.index,
+        player: { x, z, yaw: this.player.yaw },
+        inventory: this.inventory.save(),
+        doors: this.floors.map((floor) => floor.doors.map((door) => ({ closed: !door.isOpen, locked: door.locked }))),
+        powered: this.powered,
+        shutters: this.floors.map((floor) => Boolean(floor.shutter?.opening)),
+        story: this.story.save(),
+        stats: { deaths: this.stats.deaths, thrown: this.stats.thrown, seconds: this.#playedSeconds },
+      });
+      return null;
+    } catch (error) {
+      return `Sauvegarde impossible : ${error.message}`;
+    }
+  }
+
+  /** Sauvegarde automatique à chaque arrivée sur un étage ; un échec s'affiche, il n'arrête pas le jeu. */
+  #autosave() {
+    const error = this.saveGame();
+    if (error) this.hud.toast(error, 5);
+  }
+
+  get #playedSeconds() { return (performance.now() - this.stats.startedAt) / 1000; }
+
+  /** Reprend une partie sauvegardée (voir saveGame). */
+  #restore(data) {
+    const floor = this.floors[data.floor];
+    this.#setFloor(floor);
+    const { x, z, yaw } = data.player;
+    this.player.teleport(x, z, yaw, floor.grid.heightAt(x, z));
+    this.#saveCheckpoint();
+    this.inventory.restore(data.inventory);
+    this.player.setFlashlight(this.inventory.has(ITEMS.flashlight.id));
+    data.doors.forEach((doors, i) => {
+      if (doors.length !== this.floors[i].doors.length) throw new Error(`sauvegarde faite sur un autre plan du ${LEVELS[i].name}`);
+      doors.forEach((state, j) => this.floors[i].doors[j].restore(state));
+    });
+    if (data.powered) this.#power();
+    data.shutters.forEach((open, i) => {
+      if (!open) return;
+      const { shutter, grid } = this.floors[i];
+      shutter.opening = true;
+      shutter.openness = 1;
+      shutter.curtain.position.y = shutter.height * 1.5;
+      grid.shutterOpen = true;
+    });
+    this.story.restore(data.story);
+    this.stats.deaths = data.stats.deaths;
+    this.stats.thrown = data.stats.thrown;
+    this.stats.startedAt = performance.now() - data.stats.seconds * 1000;
   }
 
   /**
@@ -352,9 +438,11 @@ export class Game {
     ambient.groundColor.copy(NIGHT_VISION.ground);
     ambient.intensity = NIGHT_VISION.intensity;
     scene.fog.far = NIGHT_VISION.fogFar;
+    setNightVision(true);
     renderer.setRenderTarget(target);
     renderer.render(scene, view.camera);
     renderer.setRenderTarget(null);
+    setNightVision(false);
     ambient.color.copy(saved.sky);
     ambient.groundColor.copy(saved.ground);
     ambient.intensity = saved.intensity;
@@ -374,6 +462,11 @@ export class Game {
     }
     this.security.cameras.forEach((camera) => camera.update(dt, time));
     this.#updateShutters(dt);
+    this.tweens = this.tweens.filter((tween) => {
+      tween.elapsed = Math.min(tween.seconds, tween.elapsed + dt);
+      tween.step(tween.elapsed / tween.seconds);
+      return tween.elapsed < tween.seconds;
+    });
 
     const mouse = this.input.consumeMouse();
     if (this.state === 'play') this.#updatePlayer(dt, mouse);
@@ -382,6 +475,7 @@ export class Game {
 
     if (active) {
       for (const f of this.floors) {
+        keepApart(f.monsters, f.grid);
         for (const monster of f.monsters) {
           monster.audible = f === floor;
           monster.update(dt, time);
@@ -402,7 +496,7 @@ export class Game {
     this.noiseLevel = Math.max(0, this.noiseLevel - dt * 0.8);
     this.hud.setNoise(this.noiseLevel);
     this.hud.setObjective(this.story.objective());
-    this.hud.setInventory(this.story.inventory(), this.carried.length);
+    this.hud.setInventory(this.inventory);
   }
 
   #updatePlayer(dt, { dx, dy }) {
@@ -411,11 +505,12 @@ export class Game {
     this.player.look(dx, dy);
     this.player.update(dt, this.input, grid, elevator.blockers(), (gait) => this.#footstep(gait));
     this.#takeStairs(before);
-    if (this.input.consumePressed('KeyF') && this.story.flags.flashlight) {
+    if (this.input.consumePressed('KeyF') && this.inventory.has(ITEMS.flashlight.id)) {
       this.player.setFlashlight(!this.player.flashlightOn);
       this.audio.click();
       this.emitNoise(this.player.position, NOISE.flashlight, { fromPlayer: true });
     }
+    this.#browseInventory();
     if (this.input.consumePressed('Mouse2', 'KeyG')) this.#throw();
     if (this.input.consumePressed('KeyH')) this.hud.toggleHelp();
     const target = this.#findInteractable();
@@ -438,11 +533,15 @@ export class Game {
     this.player.syncCamera();
     this.#saveCheckpoint();
     this.story.onFloorEnter(next, 'stairs');
+    this.#autosave();
   }
 
-  /** Un monstre qui va franchir une porte fermée la défonce, avec fracas. */
+  /**
+   * Un monstre qui accourt vers un bruit et va franchir une porte fermée la défonce, avec
+   * fracas. En ronde, il ne touche pas aux portes (Monster.roamable).
+   */
   #bashDoors(floor) {
-    const walkers = floor.monsters.map((m) => m.walker);
+    const walkers = floor.monsters.filter((m) => m.hunting).map((m) => m.walker);
     for (const door of floor.doors) {
       if (door.isOpen || door.locked) continue;
       const [cx, cz] = door.cell;
@@ -591,19 +690,29 @@ export class Game {
     if (this.state === 'overlay') this.state = 'play';
   }
 
-  /** Ramasse un objet à lancer, s'il reste de la place dans les poches. Renvoie vrai si c'est fait. */
-  carry(kind) {
-    if (this.carried.length >= THROW.carry) {
-      this.hud.toast(`Tu as déjà les mains pleines (${THROW.carry} objets).`);
+  /**
+   * Ramasse un objet (voir inventory.js), s'il reste une case libre. Renvoie vrai si c'est
+   * fait ; sinon l'objet reste où il est.
+   */
+  carry(item) {
+    if (!this.inventory.add(item)) {
+      this.hud.toast(`Tes poches sont pleines (${this.inventory.slots} objets). Lance un objet, ou utilise une clé, pour faire de la place.`, 4);
       return false;
     }
-    this.carried.push(kind);
     this.audio.pickup();
     return true;
   }
 
+  /** Molette ou touches 1 à 0 : choisir la case de l'inventaire. */
+  #browseInventory() {
+    const wheel = this.input.consumeWheel();
+    if (wheel !== 0) this.inventory.scroll(Math.sign(wheel));
+    const digit = this.input.consumeDigits().replaceAll('-', '').at(-1);
+    if (digit !== undefined) this.inventory.select((Number(digit) + 9) % 10);
+  }
+
   #throw() {
-    const kind = this.carried.pop();
+    const kind = this.inventory.takeThrowable();
     if (!kind) {
       this.hud.toast('Tu n\'as rien à lancer.');
       return;
@@ -746,6 +855,7 @@ export class Game {
   #pause() {
     this.resumeState = this.state;
     this.state = 'paused';
+    document.getElementById('save-status').textContent = '';
     this.hud.show('pause');
     this.audio.suspend();
     this.voice.pause();
@@ -758,21 +868,57 @@ export class Game {
     this.voice.resume();
   }
 
-  async #begin() {
+  /** Entre dans l'hôtel : une nouvelle partie, ou la reprise de `saved` (voir saveGame). */
+  async #begin(saved = null) {
     this.hud.hide('title');
     this.hud.showHud(true);
     this.input.lock();
     await this.audio.start();
     // Pas d'attente : une réplique jouée avant la fin du chargement passe par la synthèse du navigateur.
     this.voice.preload().catch((error) => console.warn('Voix enregistrées non chargées :', error));
-    this.state = 'play';
     this.stats.startedAt = performance.now();
-    this.story.onStart();
+    if (saved) this.#restore(saved);
+    else this.story.onStart();
+    this.state = 'play';
     this.hud.fade(0, 1500);
   }
 
+  /**
+   * Écran titre : « Continuer » reprend la partie sauvegardée ; une nouvelle partie l'efface.
+   * Ses codes ayant été tirés au chargement de la page (puzzle.js), on recharge pour en tirer d'autres.
+   */
+  #bindTitle() {
+    const start = document.getElementById('btn-start');
+    const resume = document.getElementById('btn-continue');
+    const info = document.getElementById('save-info');
+    const save = readSave();
+    if (save?.data) {
+      resume.hidden = false;
+      resume.addEventListener('click', () => this.#begin(save.data));
+      start.textContent = 'Nouvelle partie';
+      start.classList.add('secondary');
+      const when = new Date(save.data.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+      info.textContent = `Partie sauvegardée : ${LEVELS[save.data.floor].name}, le ${when}.`;
+      start.addEventListener('click', () => {
+        clearSave();
+        window.location.reload();
+      });
+      return;
+    }
+    if (save?.error) info.textContent = `Sauvegarde illisible (${save.error}) : une nouvelle partie la remplacera.`;
+    start.addEventListener('click', () => {
+      if (save?.error) clearSave();
+      this.#begin();
+    });
+  }
+
   #bindUi() {
-    document.getElementById('btn-start').addEventListener('click', () => this.#begin());
+    this.#bindTitle();
+    document.getElementById('btn-save').addEventListener('click', (event) => {
+      // Le clic ne doit pas reprendre la partie (l'écran de pause entier le fait).
+      event.stopPropagation();
+      document.getElementById('save-status').textContent = this.saveGame() ?? 'Partie sauvegardée.';
+    });
     document.getElementById('btn-retry').addEventListener('click', () => this.respawn());
     document.getElementById('btn-restart').addEventListener('click', () => window.location.reload());
     document.getElementById('btn-replay').addEventListener('click', () => window.location.reload());

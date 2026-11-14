@@ -5,7 +5,7 @@
 import { CELL, STAIRS, WALKER_RADIUS } from './config.js';
 
 /** Cases qui occupent toute la hauteur : elles bloquent le passage, la vue et le son. */
-const FULL_HEIGHT = new Set(['#', 'W']);
+export const FULL_HEIGHT = new Set(['#', 'W']);
 
 /** Cage d'escalier : palier, volée montante, volée descendante, palier intermédiaire. */
 export const STAIR_CHARS = new Set(['L', 'A', 'B', 'M']);

@@ -18,7 +18,12 @@ const uniforms = {
   zoneMap: { value: null },
   zoneMapSize: { value: new THREE.Vector2(1, 1) },
   pointLightZones: { value: new Array(LIGHTS_PER_FLOOR).fill(0) },
+  /** 1 pendant le rendu des caméras : la vision nocturne voit aussi dans les pièces noires. */
+  nightVision: { value: 0 },
 };
+
+/** La vision nocturne des caméras éclaire aussi les pièces noires. */
+export function setNightVision(on) { uniforms.nightVision.value = on ? 1 : 0; }
 
 /**
  * Découpe la carte en zones. Renvoie `zoneOf(cx, cz)` (0 pour un mur) et la texture lue par
@@ -134,6 +139,7 @@ varying vec3 vZoneWorld;
 varying vec3 vZoneNormal;
 uniform sampler2D zoneMap;
 uniform vec2 zoneMapSize;
+uniform float nightVision;
 #if NUM_POINT_LIGHTS > 0
 	uniform float pointLightZones[ NUM_POINT_LIGHTS ];
 #endif`), '#include <lights_fragment_begin>', `vec2 zoneFlat = vZoneNormal.xz;
@@ -141,7 +147,7 @@ uniform vec2 zoneMapSize;
 	vec2 zonePoint = vZoneWorld.xz + ( zoneLean > 0.3 ? zoneFlat / zoneLean * 0.15 : vec2( 0.0 ) );
 	vec4 zoneTexel = texture2D( zoneMap, zonePoint / zoneMapSize );
 	float zoneHere = floor( zoneTexel.r * 255.0 + 0.5 );
-	float zoneAmbient = zoneTexel.g;
+	float zoneAmbient = max( zoneTexel.g, nightVision );
 ${LIGHTS_BEGIN}`);
 }
 

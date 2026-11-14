@@ -1,10 +1,11 @@
 // Scénario : répliques, énigmes, objets interactifs et déclencheurs de l'hôtel.
 // Le jeu (game.js) fournit la mécanique ; ce module décide de ce qui se raconte.
 // Les étages sont désignés par leur nom court (`label` de levels.js), jamais par un objet gardé.
-import { PHONE } from './config.js';
+import { INVENTORY, NOISE, PHONE } from './config.js';
+import { ITEMS, roomKey, throwableItem } from './inventory.js';
 import { LEVELS } from './levels.js';
 import { SAFE_CODE, TECH_CODE, ALARM_TIME } from './puzzle.js';
-import { THROWABLES, buildKey } from './props.js';
+import { THROWABLES, WALL_SAFE_DEPTH, buildKey } from './props.js';
 import { applyZones } from './lighting.js';
 import LINES from './lines.json' with { type: 'json' };
 
@@ -61,12 +62,10 @@ const NOTES = {
  * déclencheurs. Le jeu garde les étages pour toute la partie (une mort ne les reconstruit pas).
  */
 export function installStory(game) {
+  // Ce que le joueur porte vit dans l'inventaire du jeu ; ici, seulement l'avancement.
   const flags = {
-    flashlight: false,
-    keys: [],
-    fuse: false,
-    liftKey: false,
-    remote: false,
+    paintingOpen: false,
+    safeOpen: false,
     fuseInstalled: false,
     techOpen: false,
     ninaCalled: false,
@@ -90,7 +89,6 @@ export function installStory(game) {
     lastSaid.set(key, now);
     say(key);
   };
-  const floorOf = (label) => game.floors[floorIndex(label)];
   const prop = (floor, id) => floor.props.get(id);
   const readable = (floor, object, label, note, onRead) => game.addInteractable(floor, object, {
     label: () => label,
@@ -99,17 +97,34 @@ export function installStory(game) {
       onRead?.();
     },
   });
-  /** Objet qu'on ramasse : il disparaît, `take` met à jour l'avancement. */
-  const pickup = (floor, object, label, take) => {
-    const entry = game.addInteractable(floor, object, {
+  const holds = (id) => game.inventory.has(id);
+  /**
+   * Objets ramassables, par un nom stable (`<étage>:<libellé>`), et ceux déjà pris : une partie
+   * reprise retire du décor ce que le joueur avait emporté.
+   */
+  const pickables = new Map();
+  const taken = new Set();
+  /** Ce qu'il faut rétablir à la reprise d'une partie, une fois l'avancement rechargé. */
+  const onRestore = [];
+  /** Retire l'objet du décor et note qu'il est pris. */
+  const take = (name) => {
+    game.removeInteractable(pickables.get(name));
+    taken.add(name);
+  };
+  /**
+   * Objet qu'on ramasse : s'il reste une case, il passe dans l'inventaire (`item`) et disparaît
+   * du décor, puis `then` raconte la suite. Sinon il reste là.
+   */
+  const pickup = (floor, object, label, item, then) => {
+    const name = `${floor.index}:${label}`;
+    pickables.set(name, game.addInteractable(floor, object, {
       label: () => label,
       use: () => {
-        game.removeInteractable(entry);
-        game.audio.pickup();
-        take();
+        if (!game.carry(item)) return;
+        take(name);
+        then?.();
       },
-    });
-    return entry;
+    }));
   };
   const rattle = (message) => {
     game.audio.buzz();
@@ -137,7 +152,7 @@ export function installStory(game) {
     const number = door.room?.number;
     if (number === '508') return 'Chambre 508 : barricadée';
     if (!number) return door.room?.name ? `${door.room.name} : verrouillé` : 'Porte verrouillée';
-    return flags.keys.includes(number) ? `Ouvrir la chambre ${number} avec sa clé` : `Chambre ${number} : fermée à clé`;
+    return holds(roomKey(number).id) ? `Ouvrir la chambre ${number} avec sa clé` : `Chambre ${number} : fermée à clé`;
   };
 
   function useLockedDoor(door) {
@@ -150,7 +165,9 @@ export function installStory(game) {
       flags.ninaNote = true;
       return;
     }
-    if (number && flags.keys.includes(number)) {
+    if (number && holds(roomKey(number).id)) {
+      // La clé reste dans la serrure : sa case se libère.
+      game.inventory.remove(roomKey(number).id);
       door.unlock();
       game.audio.clunk(door.position);
       game.toggleDoor(door);
@@ -165,19 +182,20 @@ export function installStory(game) {
 
   /** Objets à lancer : on les ramasse (dans la limite de ce qu'on peut porter). */
   function installThrowables(floor) {
-    for (const { object, kind } of floor.throwables) {
-      const entry = game.addInteractable(floor, object, {
+    floor.throwables.forEach(({ object, kind }, i) => {
+      const name = `${floor.index}:objet ${i}`;
+      pickables.set(name, game.addInteractable(floor, object, {
         label: () => `Prendre ${THROWABLES[kind].label}`,
         use: () => {
-          if (!game.carry(kind)) return;
-          game.removeInteractable(entry);
+          if (!game.carry(throwableItem(kind, THROWABLES[kind].name))) return;
+          take(name);
           if (!spoken.has('throwTip')) {
             spoken.add('throwTip');
             game.hud.toast('Clic droit ou G : lancer l\'objet pour faire diversion. Ça casse, et ça s\'entend.', 5);
           }
         },
-      });
-    }
+      }));
+    });
   }
 
   /** Téléphones : décrocher quand ça sonne, sinon composer un numéro. */
@@ -239,14 +257,17 @@ export function installStory(game) {
     game.hud.toast(`Ça sonne ${place}. Personne ne décroche… mais tout ce qui rôde autour l'entend.`, 5);
   }
 
-  /** Nina décroche : elle dicte le code du local technique chiffre par chiffre, puis ses conseils. */
+  /**
+   * Nina décroche : elle dicte le code du local technique en deux nombres (« 22. 30. » : une
+   * réplique `code<paire>` par paire de chiffres), puis ses conseils.
+   */
   function ninaCall() {
     const again = flags.ninaCalled;
     flags.ninaCalled = true;
     const essential = { essential: true };
     say(again ? 'ninaAgain' : 'nina', essential);
     if (!again) say('ninaCode', essential);
-    for (const digit of TECH_CODE) say(`digit${digit}`, essential);
+    TECH_CODE.match(/\d\d/g).forEach((pair) => say(`code${pair}`, essential));
     say(again ? 'ninaAgainEnd' : 'ninaCodeEnd', essential);
     if (!again) {
       say('ninaKey', essential);
@@ -272,7 +293,7 @@ export function installStory(game) {
         setTimeout(() => {
           if (lift.isOpen) return;
           game.audio.ding(lift.doorPosition);
-          game.emitNoise(lift.doorPosition, 16, { floor });
+          game.emitNoise(lift.doorPosition, NOISE.ding, { floor });
           lift.open();
         }, 3000);
       },
@@ -300,7 +321,7 @@ export function installStory(game) {
       game.audio.buzz();
       return false;
     }
-    if (code === '-1' && !flags.liftKey) {
+    if (code === '-1' && !holds(ITEMS.liftKey.id)) {
       game.audio.buzz();
       game.hud.toast('Le -1 ne répond pas : la nuit, il faut la clé de manœuvre.', 4);
       return true;
@@ -322,15 +343,33 @@ export function installStory(game) {
       label: () => 'Tableau des clés',
       use: () => game.hud.toast('Presque tous les crochets sont vides.', 3),
     });
-    pickup(lobby, board.userData.keys.get('307'), 'Prendre la clé 307', () => {
-      flags.keys.push('307');
-      game.hud.toast('Clé de la chambre 307 récupérée.');
-      once('key307');
-    });
+    pickup(lobby, board.userData.keys.get('307'), 'Prendre la clé 307', roomKey('307'), () => once('key307'));
+    // Le sac à dos oublié dans la bagagerie : de quoi porter plus.
+    const bagName = `${lobby.index}:sac à dos`;
+    pickables.set(bagName, game.addInteractable(lobby, prop(lobby, 'backpack'), {
+      label: () => 'Prendre le sac à dos',
+      use: () => {
+        take(bagName);
+        game.audio.pickup();
+        game.inventory.enlarge(INVENTORY.bagSlots);
+        game.hud.toast(`Un sac à dos : tu peux maintenant porter ${INVENTORY.bagSlots} objets.`, 4);
+      },
+    }));
     readable(lobby, prop(lobby, 'ninaNote'), 'Lire le mot', NOTES.nina, () => { flags.ninaNote = true; });
     readable(lobby, prop(lobby, 'ledger'), 'Lire le registre', NOTES.ledger, () => {
       flags.ledgerRead = true;
       once('ledger');
+    });
+    // La sonnette du comptoir : un tintement clair qui porte loin. Une diversion, ou une bêtise.
+    const bell = prop(lobby, 'bell');
+    game.addInteractable(lobby, bell, {
+      label: () => 'Sonner',
+      use: () => {
+        // Le groupe d'un étage reste à l'origine : la position de la sonnette est sa place dans le monde.
+        game.audio.ding(bell.position);
+        game.emitNoise(bell.position, NOISE.ding, { fromPlayer: true });
+        once('bell');
+      },
     });
     game.addInteractable(lobby, prop(lobby, 'monitor'), {
       label: () => 'Consulter les caméras de l\'hôtel',
@@ -349,29 +388,36 @@ export function installStory(game) {
   }
 
   function installStartFloor(floor) {
-    pickup(floor, prop(floor, 'flashlight'), 'Prendre la lampe de poche', () => {
-      flags.flashlight = true;
+    pickup(floor, prop(floor, 'flashlight'), 'Prendre la lampe de poche', ITEMS.flashlight, () => {
       game.player.setFlashlight(true);
-      game.hud.toast('Lampe de poche récupérée. F : l\'allumer ou l\'éteindre (un léger clic).', 4.5);
+      game.hud.toast('F : allumer ou éteindre la lampe (un léger clic). Molette ou 1 à 0 : parcourir ce que tu portes.', 5);
     });
-    pickup(floor, prop(floor, 'fuse'), 'Prendre le fusible de l\'ascenseur', () => {
-      flags.fuse = true;
-      game.hud.toast('Fusible de l\'ascenseur récupéré.');
-      once('fuse');
-    });
+    pickup(floor, prop(floor, 'fuse'), 'Prendre le fusible de l\'ascenseur', ITEMS.fuse, () => once('fuse'));
   }
 
   function installSafeFloor(floor) {
     readable(floor, prop(floor, 'safePostit'), 'Lire le post-it', { title: 'Post-it', body: LEVELS[floor.index].props.find((p) => p.id === 'safePostit').lines.join('\n') });
-    const clock = prop(floor, 'alarmClock');
-    if (clock) {
-      game.addInteractable(floor, clock, {
-        label: () => 'Regarder le radio-réveil',
-        use: () => game.hud.toast(`Le radio-réveil marche sur piles. Il affiche ${ALARM_TIME}.`, 4),
-      });
-    }
+    game.addInteractable(floor, prop(floor, 'alarmClock'), {
+      label: () => 'Regarder le radio-réveil',
+      use: () => game.hud.toast(`Le radio-réveil marche sur piles. Il affiche ${ALARM_TIME}.`, 4),
+    });
+    // Un tableau de travers, monté sur charnières, cache un coffre mural.
+    const painting = prop(floor, 'safePainting');
+    const openPainting = () => {
+      flags.paintingOpen = true;
+      game.removeInteractable(paintingEntry, { keepObject: true });
+      swing(painting.userData.pivot, -1.9, 0.9);
+    };
+    const paintingEntry = game.addInteractable(floor, painting, {
+      label: () => 'Redresser le tableau de travers',
+      use: () => {
+        openPainting();
+        game.audio.door(true);
+        game.hud.toast('Le tableau pivote sur des charnières : il cachait un coffre-fort.', 4);
+      },
+    });
     const safe = prop(floor, 'safe');
-    const entry = game.addInteractable(floor, safe, {
+    const safeEntry = game.addInteractable(floor, safe, {
       label: () => 'Coffre-fort (code à 4 chiffres)',
       use: () => game.openKeypad({
         label: 'COFFRE-FORT · code à 4 chiffres',
@@ -382,45 +428,46 @@ export function installStory(game) {
             return false;
           }
           game.audio.clunk(safe.position);
-          game.removeInteractable(entry, { keepObject: true });
-          revealKey(floor, safe);
+          openSafe();
+          game.hud.toast('Le coffre s\'ouvre. Il y a une clé dedans.');
           once('safe');
           return true;
         },
       }),
     });
+    const openSafe = () => {
+      flags.safeOpen = true;
+      game.removeInteractable(safeEntry, { keepObject: true });
+      swing(safe.userData.door, -1.7, 1.2);
+      revealKey(floor, safe);
+    };
+    onRestore.push(() => {
+      if (flags.paintingOpen) openPainting();
+      if (flags.safeOpen) openSafe();
+    });
   }
 
-  /** Le coffre s'ouvre sur le double de la clé de la 105. */
+  /** Fait pivoter une charnière jusqu'à `angle` (rad) en `seconds`, en ralentissant à la fin. */
+  const swing = (hinge, angle, seconds) => game.tween(seconds, (t) => { hinge.rotation.y = angle * (1 - (1 - t) ** 3); });
+
+  /** Le coffre s'ouvre sur le double de la clé de la 105, posé au fond. */
   function revealKey(floor, safe) {
     const key = buildKey('105');
-    key.position.copy(safe.position);
-    key.position.y += 0.6;
+    key.position.set(0, -0.2, WALL_SAFE_DEPTH / 2);
     applyZones(key);
-    floor.group.add(key);
-    pickup(floor, key, 'Prendre la clé 105', () => {
-      flags.keys.push('105');
-      game.hud.toast('Double de la clé de la chambre 105 récupéré.');
-    });
+    safe.add(key);
+    pickup(floor, key, 'Prendre la clé 105', roomKey('105'));
     game.hud.toast('Le coffre s\'ouvre. Il y a une clé dedans.');
   }
 
   function installRemoteFloor(floor) {
-    pickup(floor, prop(floor, 'remote'), 'Prendre le bip du parking', () => {
-      flags.remote = true;
-      game.hud.toast('Bip du rideau du parking récupéré.');
-      once('remote');
-    });
+    pickup(floor, prop(floor, 'remote'), 'Prendre le bip du parking', ITEMS.remote, () => once('remote'));
   }
 
   function installLiftKeyFloor(floor) {
-    pickup(floor, prop(floor, 'key410'), 'Prendre la clé 410', () => {
-      flags.keys.push('410');
-      game.hud.toast('Clé de la chambre 410 récupérée (l\'appartement du gérant).');
-    });
-    pickup(floor, prop(floor, 'liftKey'), 'Prendre la clé de manœuvre de l\'ascenseur', () => {
-      flags.liftKey = true;
-      game.hud.toast('Clé de manœuvre récupérée : l\'ascenseur pourra descendre au -1.', 4);
+    pickup(floor, prop(floor, 'key410'), 'Prendre la clé 410', roomKey('410'));
+    pickup(floor, prop(floor, 'liftKey'), 'Prendre la clé de manœuvre de l\'ascenseur', ITEMS.liftKey, () => {
+      game.hud.toast('Avec la clé de manœuvre, l\'ascenseur pourra descendre au -1.', 4);
       once('liftKey');
     });
   }
@@ -450,36 +497,44 @@ export function installStory(game) {
     game.addInteractable(floor, panel, {
       label: () => {
         if (game.powered) return null;
-        if (!flags.fuseInstalled) return flags.fuse ? 'Remettre le fusible de l\'ascenseur' : 'Armoire électrique de l\'ascenseur';
+        if (!flags.fuseInstalled) return holds(ITEMS.fuse.id) ? 'Remettre le fusible de l\'ascenseur' : 'Armoire électrique de l\'ascenseur';
         return 'Relever le levier général';
       },
       use: () => {
         if (!flags.fuseInstalled) {
-          if (!flags.fuse) {
+          if (!holds(ITEMS.fuse.id)) {
             rattle('Le logement du fusible de l\'ascenseur est vide.');
             return;
           }
+          game.inventory.remove(ITEMS.fuse.id);
           flags.fuseInstalled = true;
           fuseSlot.visible = true;
           game.audio.clunk(panel.position);
           return;
         }
-        lever.rotation.x = -0.9;
-        led.material = led.material.clone();
-        led.material.color.set(0x40ff70);
+        leverUp();
         game.restorePower();
         game.hud.toast('Le courant revient dans tout l\'hôtel. L\'ascenseur est en service.', 5);
         say('power');
       },
+    });
+    const leverUp = () => {
+      lever.rotation.x = -0.9;
+      led.material = led.material.clone();
+      led.material.color.set(0x40ff70);
+    };
+    onRestore.push(() => {
+      fuseSlot.visible = flags.fuseInstalled;
+      if (game.powered) leverUp();
     });
     game.addTrigger(floor, { x: [1, 24], z: [0, 10] }, () => once('floor5'));
   }
 
   function installParking(parking) {
     game.addInteractable(parking, prop(parking, 'shutterBox'), {
-      label: () => (flags.shutterOpen ? null : flags.remote ? 'Ouvrir le rideau avec le bip' : 'Boîtier du rideau métallique'),
+      label: () => (flags.shutterOpen ? null : holds(ITEMS.remote.id) ? 'Ouvrir le rideau avec le bip' : 'Boîtier du rideau métallique'),
       use: () => {
-        if (!flags.remote) {
+        if (!holds(ITEMS.remote.id)) {
           rattle('Le rideau s\'ouvre avec le bip des clients, ou une clé que tu n\'as pas.');
           return;
         }
@@ -545,11 +600,14 @@ export function installStory(game) {
     flags,
 
     objective() {
-      if (!flags.flashlight) return 'Le téléphone t\'a réveillé. Prends la lampe de poche, sur le bureau de ta chambre.';
+      const liftKey = holds(ITEMS.liftKey.id);
+      const remote = holds(ITEMS.remote.id);
+      const fuse = holds(ITEMS.fuse.id) || flags.fuseInstalled;
+      if (!holds(ITEMS.flashlight.id)) return 'Le téléphone t\'a réveillé. Prends la lampe de poche, sur le bureau de ta chambre.';
       if (game.floor === game.floors[floorIndex('-1')]) {
         return flags.shutterOpen
           ? 'Le rideau se lève. Passe dessous et sors !'
-          : 'Ouvre le rideau métallique du parking : son boîtier est à droite de la sortie.';
+          : 'Ouvre le rideau métallique du parking : son boîtier est à gauche de la sortie.';
       }
       if (!flags.lobbySeen && !game.powered) {
         return 'Descends au rez-de-chaussée par l\'escalier, au bout du couloir (porte SORTIE).';
@@ -557,30 +615,32 @@ export function installStory(game) {
       if (game.powered) {
         return [
           'Le courant est revenu. Prends l\'ascenseur jusqu\'au parking (-1).',
-          has(flags.liftKey, flags.liftKey ? 'Clé de manœuvre (pour le -1)' : 'Clé de manœuvre : chez le gérant, chambre 410'),
-          has(flags.remote, flags.remote ? 'Bip du rideau du parking' : 'Bip du parking : chambre 105'),
+          has(liftKey, liftKey ? 'Clé de manœuvre (pour le -1)' : 'Clé de manœuvre : chez le gérant, chambre 410'),
+          has(remote, remote ? 'Bip du rideau du parking' : 'Bip du parking : chambre 105'),
         ].join('\n');
       }
       const code = flags.ninaCalled ? `code ${TECH_CODE}` : flags.ninaNote ? 'code : appelle Nina, 508' : 'code inconnu';
       return [
         'L\'escalier du parking est bouché. Il te faut l\'ascenseur :',
-        has(flags.fuse, flags.fuse ? 'Fusible de l\'ascenseur' : flags.ledgerRead || flags.ninaCalled ? 'Fusible : le technicien de la 307' : 'Fusible de l\'ascenseur (registre de la réception ?)'),
+        has(fuse, fuse ? 'Fusible de l\'ascenseur' : flags.ledgerRead || flags.ninaCalled ? 'Fusible : le technicien de la 307' : 'Fusible de l\'ascenseur (registre de la réception ?)'),
         has(flags.techOpen, `Local technique du 5e (${code})`),
-        has(flags.liftKey, flags.liftKey ? 'Clé de manœuvre, pour le -1' : flags.ninaCalled ? 'Clé de manœuvre : chez le gérant, 410 (sa clé : lingerie du 4e)' : 'Clé de manœuvre, pour descendre au -1'),
-        has(flags.remote, flags.remote ? 'Bip du rideau du parking' : flags.ledgerRead ? 'Bip du parking : chambre 105 (double de la clé : coffre de la 208)' : 'Bip du rideau du parking'),
+        has(liftKey, liftKey ? 'Clé de manœuvre, pour le -1' : flags.ninaCalled ? 'Clé de manœuvre : chez le gérant, 410 (sa clé : lingerie du 4e)' : 'Clé de manœuvre, pour descendre au -1'),
+        has(remote, remote ? 'Bip du rideau du parking' : flags.ledgerRead ? 'Bip du parking : chambre 105 (double de la clé : coffre de la 208)' : 'Bip du rideau du parking'),
       ].join('\n');
     },
 
-    /** Ce que le joueur porte, pour l'inventaire du HUD. */
-    inventory() {
-      const items = [];
-      if (flags.flashlight) items.push('Lampe');
-      if (flags.keys.length) items.push(`Clés : ${flags.keys.join(', ')}`);
-      if (flags.fuse && !flags.fuseInstalled) items.push('Fusible');
-      if (flags.liftKey) items.push('Clé de manœuvre');
-      if (flags.remote) items.push('Bip');
-      if (flags.ninaCalled && !flags.techOpen) items.push(`Code : ${TECH_CODE}`);
-      return items;
+    /** L'avancement, pour la sauvegarde : drapeaux, répliques déjà dites, objets emportés. */
+    save: () => ({ flags: { ...flags }, spoken: [...spoken], taken: [...taken] }),
+
+    /** Reprend une partie : avancement, puis tableau, coffre, armoire, et objets déjà emportés. */
+    restore(saved) {
+      Object.assign(flags, saved.flags);
+      saved.spoken.forEach((key) => spoken.add(key));
+      onRestore.forEach((restore) => restore());
+      for (const name of saved.taken) {
+        if (!pickables.has(name)) throw new Error(`Sauvegarde : objet inconnu « ${name} »`);
+        take(name);
+      }
     },
 
     onStart() {

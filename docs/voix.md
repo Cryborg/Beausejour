@@ -57,6 +57,15 @@ pré-enregistrées. Le code est dans `tools/generer_voix.py`, les règles dans `
 - `pkill -f motif` tue aussi le shell qui contient ce motif dans sa ligne de commande.
 - La mesure ne remplace pas l'oreille : elle écarte les ratés, puis on écoute les prises
   signalées et les extraits de style du cache.
+- Un texte d'une syllabe (« Un. ») fait planter l'analyseur d'alignement de Chatterbox
+  (`IndexError` dans `alignment_stream_analyzer`), à toutes les graines : il faut une réplique
+  plus longue. Un nombre court seul passe, lui (« Trente. », « Dix. », « Vingt, » : essai de
+  novembre 2026) : Nina dicte le code en deux paires de chiffres (« Vingt-deux. Trente. »).
+  Whisper écrit les nombres en chiffres : le générateur les remet en lettres (`spell_digits`)
+  avant de comparer, sinon toute prise passe pour ratée et le contrôle laisse filer une prise
+  qui s'emballe (10 s de bredouillis pour « Vingt-deux »). Le générateur compte un plantage comme une prise ratée, s'arrête avec
+  un message clair si toutes plantent, et réécrit le manifeste après chaque réplique : un arrêt
+  ne fait pas refaire des heures de génération.
 
 ## État : pas encore satisfaisant à l'oreille
 

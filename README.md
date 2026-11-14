@@ -1,6 +1,6 @@
 # Hôtel Beauséjour
 
-Horreur low poly en 3D, jouable dans le navigateur (three.js, aucun serveur de jeu).
+Horreur en 3D, jouable dans le navigateur (three.js, aucun serveur de jeu).
 3 h 12 du matin : le téléphone de ta chambre, la 304, te réveille. Courant coupé, ascenseur en
 panne, et les autres clients ne sont plus vraiment des clients. Aveugles, ils chassent au bruit.
 M. Sorel, le gérant, te nargue par les téléphones et les haut-parleurs. Ta voiture t'attend au
@@ -20,11 +20,35 @@ script sert le dossier en local (`python3 -m http.server`) et ouvre `http://loca
 N'importe quel hébergement statique convient aussi. Ajouter `?debug` à l'URL expose le jeu dans
 la console (`window.hotel`).
 
+## Publication
+
+Le jeu est en ligne sur https://wobblebotstudio.com/beausejour/ (lien direct : la page n'est
+pas indexée). À chaque mise à jour, deux temps :
+
+```bash
+./tools/publier-site.sh
+```
+
+copie dans `beausejour/` du dépôt du site (`~/projets/Mes sites/wobblebotstudio.com`, ou
+`SITE_DIR`) ce que sert le navigateur : `index.html`, `style.css`, `src/`, `vendor/` et
+`assets/` (sans les prompts des textures). C'est la copie de travail qui part : le script
+signale ce qui n'est pas commité. Puis, dans le dépôt du site, relire, commiter `beausejour/`
+et mettre en ligne :
+
+```bash
+python3 tools/deploy.py --dry-run
+```
+
+puis sans `--dry-run`. `beausejour/.htaccess`, qui vit dans le dépôt du site, fait revalider le
+cache à chaque visite (sans étape de build, les noms de fichiers ne changent pas d'une version
+à l'autre) et donne leur type aux `.glb` et `.wasm`.
+
 ## L'hôtel
 
 Sept niveaux : le parking (-1), le rez-de-chaussée (hall, réception, PC sécurité, bagagerie,
 restaurant) et cinq étages de chambres numérotées autour d'un couloir central (cinq de chaque
-côté ; des suites au 5e). Chaque étage a sa lingerie, le 5e son local technique.
+côté). Le 5e a trois suites (501, 503, 506) : un salon sur le couloir, et une chambre derrière
+une porte intérieure. Chaque étage a sa lingerie, le 5e son local technique.
 
 - **L'escalier** est une vraie cage à deux volées, empilée sur tout l'hôtel : on monte et on
   descend sans écran de chargement ni fondu. Celui du sous-sol est bouché par un amas de meubles.
@@ -44,19 +68,35 @@ côté ; des suites au 5e). Chaque étage a sa lingerie, le 5e son local techniq
 2. Le code, Nina le dicte au téléphone : la gouvernante s'est barricadée à la 508 (son mot est
    sur le comptoir de la réception). Il est tiré au hasard à chaque partie. Elle dit aussi où
    trouver la clé de la 410, l'appartement du gérant, qui renferme la clé de manœuvre.
-3. Le bip du rideau du parking est à la 105. Son double de clé est dans le coffre de la 208,
-   qui s'ouvre à l'heure affichée par le radio-réveil (tirée au hasard elle aussi).
+3. Le bip du rideau du parking est à la 105. Son double de clé est dans le coffre mural de la
+   208, caché derrière un tableau de travers monté sur charnières ; il s'ouvre à l'heure
+   affichée par le radio-réveil (tirée au hasard elle aussi).
 4. Ascenseur jusqu'au -1, bip, et courir sous le rideau qui se lève dans un vacarme qui fait
    accourir tout le parking.
 
-Le registre de la réception met sur la piste ; le PC sécurité montre les couloirs de tous les
-étages. Mourir fait reprendre à l'arrivée sur l'étage (escalier ou ascenseur), avec ce qu'on
+Le registre de la réception met sur la piste. Le PC sécurité, à côté de l'escalier au
+rez-de-chaussée, montre en vision nocturne neuf caméras de tout l'hôtel (couloirs de chaque étage,
+hall, lingerie du 4e, parking et sa sortie), chacune avec son étage à l'écran, qu'on oriente et zoome comme dans Crunch : de quoi
+repérer les rondes avant de monter. Mourir fait reprendre à l'arrivée sur l'étage (escalier ou ascenseur), avec ce qu'on
 porte : les monstres de l'étage retournent à leur poste.
 
 Bruit : marcher s'entend à ~5 m, courir à ~13 m, accroupi (C) presque rien. Chaque mur divise le
 bruit par 3, sans l'arrêter (sauf une sonnerie de téléphone). Une porte s'ouvre et se ferme (E),
-ça s'entend à 4 m ; fermée, elle étouffe comme un mur. Un objet lancé (clic droit ou G) se brise
-et attire les monstres ailleurs ; on en porte quatre au plus.
+ça s'entend à 4 m ; fermée, elle étouffe comme un mur et arrête les rondes : un monstre ne la
+défonce que s'il accourt vers un bruit qu'elle lui cache. Un objet lancé (clic droit ou G) se brise
+et attire les monstres ailleurs.
+
+Tous les monstres ne marchent pas pareil : le boiteux traîne une jambe raide (lent, et on entend
+son pied racler), le rampant se hisse sur ses longs bras au ras du sol (à peine audible, vif en
+chasse), le saccadé se fige net puis bondit. Leur démarche est déclarée par monstre (`gait`).
+
+Inventaire : une barre en bas de l'écran, six cases (dix avec le sac à dos oublié à la
+bagagerie). La molette ou les touches 1 à 0 choisissent l'objet ; G lance celui qui est choisi.
+Une clé reste dans sa serrure et le fusible dans l'armoire : leur case se libère.
+
+Sauvegarde : automatique à chaque arrivée sur un étage, ou depuis l'écran de pause (Échap).
+L'écran titre propose alors de continuer la partie ou d'en commencer une nouvelle ; les codes
+tirés au hasard sont gardés avec la partie.
 
 ## Organisation
 
@@ -64,18 +104,22 @@ et attire les monstres ailleurs ; on en porte quatre au plus.
   aménagement (`ROOM_LAYOUTS`, décrit une fois dans le repère de la pièce), meubles
   (`FURNITURE` : modèle et échelle), accessoires, lumières, monstres, caméras.
   `node tools/verifier-niveaux.mjs` vérifie que tout reste accessible à pied, que la cage
-  d'escalier et la gaine sont bien empilées et que les meubles ne bouchent rien.
+  d'escalier et la gaine sont bien empilées, que les meubles ne bouchent rien ni ne mordent sur
+  les murs, et que ce qui est posé en hauteur a un meuble dessous.
 - `src/grid.js` : collisions, A*, propagation du son, hauteur du sol dans l'escalier.
   `src/rooms.js` : les pièces déduites de la carte. `src/stairs.js` : la cage d'escalier.
-- `src/world.js`, `props.js`, `characters.js`, `textures.js`, `lights.js` : rendu low poly,
-  textures dessinées sur canvas. `src/lighting.js` : chaque lumière n'éclaire que sa pièce.
+- `src/world.js`, `props.js`, `characters.js`, `textures.js`, `lights.js` : rendu. Les
+  textures se dessinent sur canvas à partir d'images générées par l'API image d'OpenAI
+  (`assets/textures/`, prompts dans `assets/textures/prompts/`, rangées par
+  `tools/convertir-texture.py`). `src/lighting.js` : chaque lumière n'éclaire que sa pièce.
+  `node tools/capturer.mjs` prend des captures du jeu dans Chrome sans interface.
 - `src/models.js` : chargement des modèles 3D de `assets/modeles/` (Poly Pizza en CC0, et
   3DGarden ; voir `assets/modeles/LICENCE.txt`). `node tools/mesurer-modeles.mjs` donne leurs
   dimensions.
 - `src/audio.js` : tout le son est procédural (Web Audio, spatialisé, étouffé par les murs).
-- `src/monster.js`, `walker.js` : IA des monstres aveugles (errance, ronde ou garde).
+- `src/monster.js`, `walker.js` : IA des monstres aveugles (errance, ronde ou garde, démarche).
 - `src/story.js` : interactions, énigmes, appels. `src/puzzle.js` : les codes tirés à chaque
-  partie. `src/lines.json` : les répliques. `src/game.js` : boucle, états, étages.
+  partie. `src/inventory.js` : objets portés. `src/save.js` : sauvegarde (`localStorage`). `src/lines.json` : les répliques. `src/game.js` : boucle, états, étages.
 - `src/voice.js` : lecture des voix enregistrées et sous-titres. `tools/` : génération des voix
   (`./tools/generer-voix.sh`, Chatterbox Multilingual sur GPU NVIDIA ; voir `docs/voix.md`).
 - `vendor/` : three.js r170 (licence MIT), et dans `vendor/addons/` les modules d'exemple de la

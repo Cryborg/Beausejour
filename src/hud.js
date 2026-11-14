@@ -1,6 +1,18 @@
 // Interface en surimpression (DOM). Le texte n'est réécrit que s'il change.
 const $ = (id) => document.getElementById(id);
 
+/** Icônes des objets de l'inventaire (`icon` des objets d'inventory.js), en SVG 16 × 16. */
+const ICONS = {
+  flashlight: '<rect x="2" y="6" width="9" height="4" fill="#1e2024"/><polygon points="11,5 15,3 15,13 11,11" fill="#e0c020"/><rect x="4" y="7" width="2" height="2" fill="#7d838c"/>',
+  key: '<circle cx="4" cy="8" r="2.6" fill="none" stroke="#c9a64a" stroke-width="1.6"/><rect x="6" y="7.2" width="8" height="1.6" fill="#c9a64a"/><rect x="11" y="8.8" width="1.4" height="2.4" fill="#c9a64a"/><rect x="13" y="8.8" width="1.4" height="1.8" fill="#c9a64a"/>',
+  fuse: '<rect x="2" y="5" width="12" height="6" rx="1" fill="#e8e2d0"/><rect x="1" y="5" width="2.5" height="6" fill="#c9a64a"/><rect x="12.5" y="5" width="2.5" height="6" fill="#c9a64a"/><rect x="6" y="7" width="4" height="2" fill="#b01810"/>',
+  liftKey: '<rect x="7" y="2" width="2" height="10" fill="#b8bec6"/><rect x="3" y="2" width="10" height="2" fill="#b8bec6"/><polygon points="6,12 10,12 8,15" fill="#b8bec6"/><rect x="10" y="5" width="4" height="3" fill="#e0c020"/>',
+  remote: '<rect x="5" y="2" width="6" height="12" rx="1.5" fill="#141414"/><circle cx="8" cy="6" r="1.8" fill="#b01810"/><rect x="6.5" y="9" width="3" height="1" fill="#555"/><rect x="6.5" y="11" width="3" height="1" fill="#555"/>',
+  bottle: '<rect x="6" y="1" width="4" height="2" fill="#c9a64a"/><rect x="6.5" y="3" width="3" height="3" fill="#2f5a32"/><rect x="5" y="6" width="6" height="9" rx="1" fill="#2f5a32"/><rect x="5" y="9" width="6" height="3" fill="#d8cfae"/>',
+  mug: '<rect x="3" y="4" width="8" height="10" rx="1" fill="#e2dccd"/><rect x="11" y="6" width="3" height="5" rx="1" fill="none" stroke="#e2dccd" stroke-width="1.4"/><rect x="4" y="4" width="6" height="1.5" fill="#1e120a"/>',
+  vase: '<path d="M6 2 h4 v2 q3 2 3 6 q0 4 -3 5 h-4 q-3 -1 -3 -5 q0 -4 3 -6 z" fill="#2c4a7a"/><rect x="3.5" y="8" width="9" height="1.2" fill="#b89a4a"/>',
+};
+
 export class Hud {
   constructor() {
     this.el = {
@@ -9,7 +21,9 @@ export class Hud {
       prompt: $('prompt'),
       subtitle: $('subtitle'),
       toast: $('toast'),
-      inventory: $('inventory'),
+      hotbar: $('hotbar'),
+      hotbarSlots: $('hotbar-slots'),
+      hotbarName: $('hotbar-name'),
       noiseFill: $('noise-fill'),
       note: $('note'),
       noteTitle: $('note-title'),
@@ -56,9 +70,29 @@ export class Hud {
 
   setPrompt(text) { this.#setText('prompt', text); }
 
-  /** `items` : ce que le joueur porte ; `throwables` : le nombre d'objets à lancer. */
-  setInventory(items, throwables) {
-    this.#setText('inventory', [...items, `Objets à lancer : ${throwables}`].join('   ·   '));
+  /**
+   * Barre d'inventaire : une case par emplacement, l'icône de l'objet qui l'occupe (avec le
+   * numéro d'une clé), la case choisie en relief et son nom au-dessus. Redessinée seulement
+   * quand l'inventaire change.
+   */
+  setInventory({ slots, items, selected }) {
+    const signature = `${slots}|${selected}|${items.map((item) => item.id).join(',')}`;
+    if (this.cache.get('hotbar') === signature) return;
+    this.cache.set('hotbar', signature);
+    this.el.hotbarSlots.replaceChildren(...Array.from({ length: slots }, (_, i) => {
+      const item = items[i];
+      const slot = document.createElement('div');
+      slot.className = i === selected ? 'slot selected' : 'slot';
+      slot.dataset.key = String((i + 1) % 10);
+      if (item) {
+        if (!ICONS[item.icon]) throw new Error(`Icône d'inventaire inconnue : ${item.icon}`);
+        slot.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[item.icon]}</svg>`;
+        if (item.tag) slot.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: item.tag }));
+        slot.title = item.name;
+      }
+      return slot;
+    }));
+    this.el.hotbarName.textContent = items[selected]?.name ?? '';
   }
 
   /** Affiche une réplique jusqu'à `hideSubtitle` : sa durée est celle de la voix. */

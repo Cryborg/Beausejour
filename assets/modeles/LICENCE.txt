@@ -4,9 +4,8 @@ Modèles 3D de ce dossier : deux sources.
    Usage gratuit, y compris commercial, et intégration dans un jeu autorisés.
    Les fichiers peuvent être partagés gratuitement à condition de joindre ce lien vers la licence.
    La vente des fichiers eux-mêmes est interdite.
-   Fichiers : candle-02, city-plant-01, ladder-2, plant-01, plant-02, plant-03, portable-lamp,
-   skull-01, tool-box, trash-bags, trash-can, wire-spool (<identifiant>.glb vient de
-   https://www.3dgarden.app/model/<identifiant>).
+   Fichiers : candle-02, ladder-2, portable-lamp, tool-box, trash-bags, trash-can, wire-spool
+   (<identifiant>.glb vient de https://www.3dgarden.app/model/<identifiant>).
 
 2. Poly Pizza (https://poly.pizza), modèles sous licence CC0 1.0 (domaine public,
    https://creativecommons.org/publicdomain/zero/1.0/). Aucune attribution n'est exigée ;
@@ -29,7 +28,7 @@ Modèles 3D de ce dossier : deux sources.
    houseplant-tall.glb : "Houseplant" by Quaternius, https://poly.pizza/m/VtJh4Irl4w. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    suitcase.glb : "Suit Case" by smallbigsquare, https://poly.pizza/m/7DsKpns9FM. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    duffel-bag.glb : "Duffel Bag" by accidentallyc, https://poly.pizza/m/rysPhwuIP4. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   safe.glb : "Safe" by CreativeTrio, https://poly.pizza/m/N4egHD2Vms. Licence at https://creativecommons.org/publicdomain/zero/1.0/
+   backpack.glb : "Backpack" by Quaternius, https://poly.pizza/m/2g9Jm7kvIU. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    mirror.glb : "Mirror" by Isa Lousberg, https://poly.pizza/m/2WQIUVj5qr. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    curtains.glb : "Curtains Double" by Quaternius, https://poly.pizza/m/kkeII96j9N. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    sofa-leather.glb : "Sofa" by Quaternius, https://poly.pizza/m/vuo7KBehok. Licence at https://creativecommons.org/publicdomain/zero/1.0/
@@ -41,9 +40,7 @@ Modèles 3D de ce dossier : deux sources.
    table-round.glb : "Table Round Small" by Quaternius, https://poly.pizza/m/oEArSZykyi. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    bar-stool.glb : "Bar Stool" by Kenney, https://poly.pizza/m/2do92chR2k. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    table-long.glb : "Table" by Quaternius, https://poly.pizza/m/yYEEJzKxb4. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   column.glb : "Column Round" by Quaternius, https://poly.pizza/m/n8ZvVFcJhl. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    fridge.glb : "Kitchen Fridge" by Quaternius, https://poly.pizza/m/8sjRm8fnHh. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   stove.glb : "Stove" by CreativeTrio, https://poly.pizza/m/EwEDIUf1hQ. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    trashcan.glb : "Trashcan Small" by Quaternius, https://poly.pizza/m/i7HDuYDLkx. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    washing-machine.glb : "Washing Machine" by Quaternius, https://poly.pizza/m/UFxsKNSl8W. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    car-sedan.glb : "Car" by Quaternius, https://poly.pizza/m/unqqkULtRU. Licence at https://creativecommons.org/publicdomain/zero/1.0/

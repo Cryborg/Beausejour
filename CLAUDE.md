@@ -1,6 +1,6 @@
 # Hôtel Beauséjour
 
-Jeu d'horreur low poly en 3D, jouable dans le navigateur avec three.js, né du moteur de Crunch.
+Jeu d'horreur en 3D, jouable dans le navigateur avec three.js, né du moteur de Crunch.
 Le pitch, la boucle de jeu, le lancement et le rôle de chaque fichier sont dans `README.md` :
 le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter en le modifiant.
 
@@ -10,6 +10,8 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   sarcastique et tutoie le joueur ; Nina, la gouvernante, a peur.
 - Jamais de tiret cadratin dans le texte affiché (interface, répliques, notes, sous-titres) :
   reformuler avec deux points, une virgule, un point ou des parenthèses.
+- Pas de nappe sonore continue (pluie, souffle, bruit blanc) : Franck la trouve désagréable,
+  pas angoissante. La tension vient des sons ponctuels (pas, portes, sonneries, monstres).
 - Identifiants du code en anglais, commentaires et documentation en français.
 - Commits en français, à l'indicatif (« Ajoute la suite du 5e… »).
 
@@ -26,8 +28,16 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   - les réglages d'équilibrage : `src/config.js` ;
   - les répliques : `src/lines.json` (lues par le jeu ET par le générateur de voix) ;
   - les énigmes tirées à chaque partie : `src/puzzle.js` (code du local technique, que Nina
-    dicte chiffre par chiffre ; heure du radio-réveil de la 208, qui ouvre son coffre) ;
-  - les pièces se déduisent de la carte (`src/rooms.js`), partagé par le jeu et le vérificateur ;
+    dicte en deux nombres, « 22, 30 » ; heure du radio-réveil de la 208, qui ouvre son coffre). Une
+    partie sauvegardée garde ses codes : `puzzle.js` les relit avant d'en tirer de nouveaux ;
+  - les objets portables : `ITEMS` et `roomKey` de `src/inventory.js` (nom, icône) ; leurs
+    icônes SVG dans `ICONS` de `hud.js`, qui refuse une icône inconnue ;
+  - les pièces se déduisent de la carte (`src/rooms.js`), partagé par le jeu et le vérificateur :
+    une pièce est ce qui se trouve derrière sa porte. Une porte entre deux pièces (celle de la
+    chambre d'une suite, côté salon) dit de quel côté est sa pièce (`side`) ; elle s'ouvre vers
+    elle. Un gabarit d'aménagement déclare sa `size`, que le vérificateur compare à la pièce ;
+  - les caméras de surveillance déclarent ce qu'elles filment (`place`) ; le libellé à l'écran
+    (« CAM 4 · 1ER ÉTAGE · COULOIR ») se compose dans `#installSecurity` avec le nom de l'étage ;
   - les modèles 3D : fichiers dans `assets/modeles/` (licences dans `LICENCE.txt`), leur échelle
     et leur orientation dans `FURNITURE`. `models.js` charge ceux que les étages citent.
 - **Étages** : un par entrée de `LEVELS`, du parking (rang 0) au 5e. Tous sont construits au
@@ -36,11 +46,18 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   son nom court (`label` : « -1 », « 0 »… « 5 »), jamais par un objet gardé.
 - **`game.js` fait la mécanique, `story.js` raconte.** Interactions, répliques, énigmes et
   objectifs se branchent dans `story.js` via l'API de `Game` (`addInteractable`, `addTrigger`,
-  `emitNoise`, `openNote`, `openKeypad`, `ringPhone`, `answerPhone`, `carry`, `enterCamera`,
+  `emitNoise`, `openNote`, `openKeypad`, `tween`, `ringPhone`, `answerPhone`, `carry`, `enterCamera`,
   `ride`, `restorePower`, `openShutter`, `escape`).
 - **Mort et reprise** : le joueur reprend là où il est arrivé sur l'étage (escalier ou
   ascenseur, `#saveCheckpoint`), avec ce qu'il porte ; les monstres de l'étage retournent à leur
   poste. Les étages ne sont pas reconstruits : portes ouvertes et objets pris le restent.
+- **Sauvegarde** (`save.js`, `Game.saveGame`) : automatique à l'arrivée sur un étage, ou depuis
+  la pause. Elle tient en données simples : étage et position, inventaire, état des portes,
+  courant, rideaux, et ce que `story.js` déclare (`save` / `restore` : drapeaux, objets pris,
+  par nom stable `rang:libellé`). Tout nouvel état du scénario passe par là, sinon il se perd
+  au rechargement. Une sauvegarde illisible est signalée à l'écran titre, jamais ignorée.
+- **Inventaire** (`Inventory`) : `INVENTORY.slots` cases, `bagSlots` avec le sac à dos. Un
+  objet qu'on utilise pour de bon (clé dans sa serrure, fusible) sort de l'inventaire.
 - **Machine à états de `Game`** : `title`, `play`, `overlay` (note, clavier), `camera`,
   `cutscene`, `paused`, `dead`, `won`. Le monde vit dans `ACTIVE_STATES` uniquement.
   Perdre la capture de la souris dans un de ces états met en pause.
@@ -55,25 +72,42 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 - Changer d'étage ne doit jamais recompiler de shader : chaque étage a exactement
   `LIGHTS_PER_FLOOR` lumières ponctuelles (complétées par des lumières éteintes), et les
   programmes sont compilés étage par étage au chargement.
-- Une volée qui ne mène nulle part est murée dans la carte (pas de A au 5e, pas de B au parking) ;
-  celle du rez-de-chaussée vers le parking est bouchée par des meubles (accessoires solides).
+- On redescend en passant du palier intermédiaire (M) à la volée montante (A) de la carte : tout
+  étage qui a des M garde donc les mêmes cases A que l'étage du dessous, même le dernier, dont la
+  volée vers le toit est fermée côté palier par une grille (`roofGate`). Seule la volée
+  descendante du parking est murée (#) ; celle du rez-de-chaussée vers le parking est bouchée
+  par des meubles (accessoires solides). Le vérificateur contrôle ces règles.
 
 ## Invariants de gameplay
 
 1. Les monstres sont aveugles : ils ne connaissent **jamais** la position du joueur, seulement
    celle du dernier bruit entendu (`Monster.hear`). Pas de détection par la vue ni par la
-   distance, sauf le contact (`MONSTER.catchDistance`), qui tue.
+   distance, sauf le contact (`MONSTER.catchDistance`), qui tue. Ils ont un corps de rayon
+   `WALKER_RADIUS` : deux monstres ne se chevauchent pas (`keepApart`), et celui qui ne peut
+   atteindre sa dernière case, occupée par un autre, s'arrête à côté. Leurs chemins suivent
+   l'axe des cases : deux qui se font face serrent chacun leur droite (`PASSING`, `lane` de
+   `PathWalker`), hors des portes et de l'escalier, pour se croiser dans un couloir d'une case.
+   Si le passage est vraiment trop étroit, celui qui piétine le premier (`MONSTER.stuck`) fait
+   demi-tour : sa ronde à rebours, ou une case atteignable derrière lui ; il abandonne alors
+   le bruit qu'il suivait. Ses voisins repartent de zéro pour juger s'ils avancent, pour ne
+   pas céder à leur tour (`yielded`, traité par `keepApart`).
 2. Chaque mur traversé divise un bruit par 3 (`WALL_DAMPING`) sans jamais l'arrêter : sa portée
    pour les monstres, son volume pour le joueur. Seule exception voulue : la sonnerie d'un
    téléphone porte à `PHONE.radius` mètres à travers les murs (`throughWalls`), sur l'étage du
    téléphone. Le mobilier ne bloque ni le son ni la vue. Une porte fermée compte comme un mur ;
-   son état vit dans la grille (`Grid.setDoorClosed`, `unlock`). Un monstre défonce une porte
-   fermée sur son chemin, jamais une porte verrouillée.
+   son état vit dans la grille (`Grid.setDoorClosed`, `unlock`). Un monstre ne défonce une porte
+   fermée que s'il accourt vers un bruit et qu'elle est sur son chemin (`Monster.hunting`) ;
+   jamais une porte verrouillée. En ronde, il ne passe que par les portes ouvertes
+   (`Monster.roamable`) : une porte fermée devant lui le fait repartir ailleurs.
 3. Tout ce que le joueur doit atteindre reste accessible à pied, et un monstre qui accourt vers
    un téléphone trouve un chemin. Après toute modification d'une carte, d'un aménagement ou d'un
    meuble : `node tools/verifier-niveaux.mjs` (Node 22 ou plus). Il lit les empreintes des
    modèles dans leurs fichiers GLB, comme le jeu. La 508 (Nina) ne s'ouvre jamais : seul le
-   téléphone la joint.
+   téléphone la joint. Chaque étage doit être d'un seul tenant depuis l'escalier : un meuble qui
+   mord sur l'axe d'un couloir (à moins de `WALKER_RADIUS`) le coupe pour les monstres, même si
+   le joueur, lui, passe. Même règle dans une pièce meublée : les axes des cases restent libres
+   jusqu'au téléphone. Enfin, aucune empreinte de meuble ne mord sur un mur (le vérificateur
+   compare toute l'empreinte aux cases pleines, à 5 cm près).
 4. Une modale ne se ferme que par ses touches (note : E ou Espace ; clavier : E, ou Entrée sur un
    code accepté), jamais par un clic ailleurs.
 5. Une seule réplique parle à la fois : `voice.js` attend la fin réelle de la lecture. Une
@@ -87,14 +121,41 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   `darkRooms`. Tout objet ajouté en cours de partie passe par `applyZones` (objets lancés, débris,
   clé du coffre). Seule la lampe torche (un projecteur) échappe au masque.
 - Allumer ou éteindre une lumière se fait par son intensité, jamais par `visible`.
-- Rendu en demi-résolution agrandi en pixels nets (`RENDER_SCALE`), pour le look low poly.
+- Pas de look low poly ni rétro pixelisé (c'était celui de Crunch) : rendu en pleine
+  résolution, anticrénelé (`MAX_PIXEL_RATIO`), et des textures aussi riches que possible.
 - La caméra de surveillance peut filmer un autre étage : on affiche cet étage (et ses zones)
-  le temps du rendu, en « vision nocturne », puis on rend l'étage du joueur.
-- Les textures sont dessinées sur canvas (`textures.js`) : aucun fichier image hormis celles
-  des modèles 3D. Sol et plafond de chaque étage sont un atlas, case par case ; une texture
-  partagée par des dizaines de murs ne doit rien porter de reconnaissable (on le verrait se
-  répéter).
+  le temps du rendu, en « vision nocturne » (`setNightVision` : elle voit aussi dans les pièces
+  noires), puis on rend l'étage du joueur.
+- Les textures se dessinent sur canvas (`textures.js`) à partir d'images générées par l'API
+  image d'OpenAI (outil `~/projets/ImageGen`, `--quality high`) qui donnent la matière : laine,
+  marbre, bois, plâtre, béton, damas, portes, tableaux, vue de la ville. Chaque image est un WebP
+  de `assets/textures/` (rangé par `tools/convertir-texture.py`), son prompt dans
+  `assets/textures/prompts/<nom>.md`, son nom dans `IMAGE_NAMES`. Elles se chargent
+  (`loadImages`) avant l'import de `game.js`, dont les modules dessinent leurs matériaux dès
+  leur chargement ; une image qui ne charge pas fait échouer le démarrage.
+  Le canvas garde ce qui doit varier ou se raccorder : joints, lames, damier, cimaise, taches,
+  usure, et tout le texte (contenu tiré à chaque partie compris). `matchColor` ramène chaque
+  matière à la couleur réglée de sa surface : les images sortent plus claires que l'éclairage
+  du jeu ne le veut. Une image qui se répète (sol, mur, plafond) doit se raccorder sur ses bords
+  (« seamless tileable » dans le prompt, vérifié en 2 × 2) et ne rien porter de reconnaissable.
+  Sol et plafond : une texture de 2 m par case, `SURFACE_VARIANTS` variantes par revêtement
+  (mêmes matières, taches différentes), partagées par tous les étages, la case en tire une au
+  hasard ; des marbrures douces passent d'une case à l'autre par la teinte des coins
+  (`cornerTints`). La moquette des couloirs a sa frise le long des murs (`carpetBorders`).
+  Textures filtrées en douceur (mipmaps, anisotropie), à `detail` pixels de canvas par unité,
+  jamais de `NearestFilter`. Les textures de texte gardent `detail: 1` (le post-it du coffre,
+  la feuille « HORS SERVICE ») ; le cadran du radio-réveil a son propre canvas.
 - Un objet posé à plat (tapis) se surélève d'un centimètre, sinon il scintille avec le sol.
+  Même piège entre deux pièces d'un meuble fait maison : deux faces au même niveau (le bout
+  d'un montant à fleur d'un plateau) scintillent ; décaler l'une d'un ou deux centimètres.
+- Les portes de l'ascenseur (`elevator.js`) : une baie de `OPENING` m entre deux piédroits
+  fixes, qui bloquent tout le monde (obstacles de la grille) ; ouverts, les vantaux s'enfoncent
+  dans les murs pleins de part et d'autre de la cabine (le vérificateur les exige).
+- Une porte ouverte pivote d'un peu moins d'un angle droit (`DOOR_SWING`) : au-delà, son
+  battant s'enfonce dans le mur de l'embrasure. Toute porte s'ouvre vers l'intérieur de sa
+  pièce : la chambre déclarée, sinon le plus petit des deux espaces qu'elle sépare (cage
+  d'escalier, bureau ; `innerSide` de `world.js`). Un meuble posé contre le mur de la porte
+  doit laisser la place au battant (1,8 m de long).
 
 ## Modèles 3D
 
@@ -106,6 +167,18 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   `FURNITURE` (`node tools/mesurer-modeles.mjs <identifiant>` pour l'échelle ; `turn` pour que sa
   face avant regarde +z), puis `node tools/verifier-niveaux.mjs` et un coup d'œil en jeu.
 - `models.js` passe tous les matériaux en Lambert et leur donne ombres portées et reçues.
+- Posé, un modèle est centré sur son empreinte au sol et debout sur le bas de sa boîte
+  englobante (`placeModel` de `world.js`), quelle que soit l'origine de son fichier. Le `y`
+  d'une déclaration s'y ajoute (un tapis, une télé sur un bureau).
+- Un objet posé en hauteur (`y` entre 0,3 et 1,3 m, sans `face`) doit avoir un meuble dessous,
+  et un objet à lancer posé au sol ne touche aucun meuble : le vérificateur contrôle les deux.
+  Pour poser un objet sur un meuble, viser son plateau (`node tools/mesurer-modeles.mjs` donne
+  la hauteur ; `y` = hauteur × échelle) ; un objet posé (`y` ou `offset`) n'est pas éparpillé
+  au hasard (`THROW.scatter`).
+- Un modèle qui ne charge pas fait échouer le démarrage, son nom dans le message. Jamais de
+  modèle de remplacement fait maison ni d'objet qu'on saute en silence : ça cacherait l'erreur.
+  Plus largement, un objet que le scénario attend (accessoire avec `id`) et qui manque doit
+  planter, pas être ignoré.
 
 ## Voix
 
@@ -119,6 +192,10 @@ La méthode et ses mesures : `docs/voix.md` (retour d'expérience de Crunch).
   plus grave) et `nina` (`fr_FR-siwis-medium`). Tons dans `TONES`. Tout passe par un filtre
   téléphonique ; une réplique `via: 'pa'` vient des haut-parleurs, annoncée par un carillon.
 - Sans enregistrement à jour, une réplique retombe sur la synthèse vocale du navigateur.
+- Un mot que la synthèse prononce mal s'écrit en graphie phonétique dans `say` (le texte lu, par
+  le générateur comme par la synthèse du navigateur), le sous-titre restant `text`, et un
+  `pronounce` impose le son : « Beauséjour » se lit « Beausséjour » (`b o s [eɛ] ʒ`), jamais
+  « Beauzéjour ».
 
 ## Vérifier une modification
 
@@ -128,14 +205,18 @@ La méthode et ses mesures : `docs/voix.md` (retour d'expérience de Crunch).
 - Une case vaut 2 m : la case (cx, cz) a son centre en `(cx * 2 + 1, cz * 2 + 1)`.
 - En pilotant un navigateur : un onglet en arrière-plan ne reçoit plus `requestAnimationFrame`,
   la capture de la souris n'y tient pas. Le navigateur intégré de l'app Claude n'a pas WebGL :
-  passer par Chrome. Après une modification, redemander les modules par
+  passer par Chrome, ou, si l'extension ne répond pas, par `node tools/capturer.mjs` (Chrome
+  sans interface, WebGL logiciel : captures de vues choisies, courant rétabli, jeu immobile). Après une modification, redemander les modules par
   `fetch('/src/<module>.js', { cache: 'reload' })`, puis recharger la page.
 - `window.top` est réservé par le navigateur : ne pas nommer ainsi une aide de débogage.
+- Pour afficher un autre étage depuis la console, changer `hotel.floor` et la visibilité des
+  groupes ne suffit pas : appeler aussi `useZones(étage)` (`import('/src/lighting.js')`), sinon
+  l'éclairage reste celui de l'étage précédent et les lumières semblent éteintes.
 - Vérifier la syntaxe sans navigateur : `node --input-type=module --check < src/fichier.js`.
 
 ## État et pistes
 
 Jouable de bout en bout (réveil, réception, appel de Nina, clés, coffre, courant, ascenseur,
-parking), non équilibré au-delà de parties de test. Pistes : équilibrage des rondes, sauvegarde
-de progression, compatibilité mobile, d'autres appels du gérant, une fin alternative (sauver
+parking), non équilibré au-delà de parties de test. Pistes : équilibrage des rondes,
+compatibilité mobile, d'autres appels du gérant, une fin alternative (sauver
 Nina).

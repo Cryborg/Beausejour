@@ -185,26 +185,6 @@ export class AudioEngine {
     envelope(amp.gain, t, 0.004, volume * 0.35, 0.1);
   }
 
-  /** Pied posé sur une tôle : choc sourd, partiels métalliques qui sonnent, puis la tôle qui vibre. */
-  metalClang(volume) {
-    const t = this.now;
-    const level = 0.5 + volume * 0.5;
-    envelope(this.#noise(t, 0.25, this.sfx, 'bandpass', 1800, 0.6).gain, t, 0.002, level * 0.6, 0.18);
-    const { osc, amp } = this.#tone(t, 'sine', 90, 0.2, this.sfx);
-    osc.frequency.exponentialRampToValueAtTime(50, t + 0.15);
-    envelope(amp.gain, t, 0.003, level * 0.5, 0.15);
-    // Partiels inharmoniques d'une plaque, légèrement désaccordés à chaque pas.
-    [[310, 0.22, 1.1], [737, 0.16, 0.9], [1290, 0.1, 0.7], [2110, 0.06, 0.5]].forEach(([frequency, gain, decay]) => {
-      const f = frequency * rand(0.97, 1.03);
-      envelope(this.#tone(t, 'triangle', f, decay, this.sfx).amp.gain, t, 0.002, level * gain, decay);
-    });
-    // Rebonds de la tôle mal posée.
-    [0.07, 0.13].forEach((delay, i) => {
-      const at = t + delay + rand(0, 0.02);
-      envelope(this.#noise(at, 0.12, this.sfx, 'bandpass', 2400, 1.2).gain, at, 0.002, level * 0.25 / (i + 1), 0.08);
-    });
-  }
-
   click() {
     const t = this.now;
     envelope(this.#tone(t, 'square', 2000, 0.03, this.sfx).amp.gain, t, 0.001, 0.05, 0.02);
@@ -261,13 +241,33 @@ export class AudioEngine {
 
   // --- Monstres -----------------------------------------------------------
 
-  monsterStep(pos) {
+  /**
+   * Un appui de monstre (`steps` de MONSTER_GAITS) : `step`, pas lourd ; `drag`, jambe raide
+   * qui racle le sol ; `slap`, paume qui claque et corps qui frotte, plus discret.
+   */
+  monsterStep(pos, kind) {
     const t = this.now;
     const out = this.#output(pos);
-    envelope(this.#noise(t, 0.25, out, 'lowpass', 220).gain, t, 0.005, 0.9, 0.18);
+    if (kind === 'step') {
+      envelope(this.#noise(t, 0.25, out, 'lowpass', 220).gain, t, 0.005, 0.9, 0.18);
+      this.#thud(t, out, 0.8);
+    } else if (kind === 'drag') {
+      envelope(this.#noise(t, 0.5, out, 'bandpass', rand(500, 750), 1.2).gain, t, 0.12, 0.45, 0.32);
+      this.#thud(t, out, 0.35);
+    } else if (kind === 'slap') {
+      envelope(this.#noise(t, 0.08, out, 'bandpass', rand(900, 1300), 1.5).gain, t, 0.002, 0.5, 0.05);
+      envelope(this.#noise(t, 0.45, out, 'lowpass', 500).gain, t + 0.05, 0.1, 0.18, 0.3);
+      this.#thud(t, out, 0.25);
+    } else {
+      throw new Error(`Bruit de pas inconnu : ${kind}`);
+    }
+  }
+
+  /** Coup sourd d'un poids qui retombe sur le sol. */
+  #thud(t, out, level) {
     const { osc, amp } = this.#tone(t, 'sine', 62, 0.3, out);
     osc.frequency.exponentialRampToValueAtTime(36, t + 0.25);
-    envelope(amp.gain, t, 0.004, 0.8, 0.25);
+    envelope(amp.gain, t, 0.004, level, 0.25);
   }
 
   /** Cliquetis d'écholocation : le monstre aveugle « sonde » la pièce. */
@@ -384,24 +384,6 @@ export class AudioEngine {
     const out = this.#output(pos);
     envelope(this.#tone(t, 'sine', 1318.5, 1.7, out).amp.gain, t, 0.005, 0.35, 1.6);
     envelope(this.#tone(t + 0.4, 'sine', 1046.5, 2.1, out).amp.gain, t + 0.4, 0.005, 0.35, 2);
-  }
-
-  alarm(pos, seconds) {
-    const t = this.now;
-    const out = this.#output(pos);
-    const filter = makeFilter(this.ctx, 'bandpass', 1200, 1);
-    const amp = makeGain(this.ctx, 0, out);
-    filter.connect(amp);
-    const osc = this.ctx.createOscillator();
-    osc.type = 'square';
-    for (let k = 0; k * 0.22 < seconds; k++) osc.frequency.setValueAtTime(k % 2 ? 660 : 880, t + k * 0.22);
-    osc.connect(filter);
-    amp.gain.setValueAtTime(0, t);
-    amp.gain.linearRampToValueAtTime(0.4, t + 0.05);
-    amp.gain.setValueAtTime(0.4, t + seconds);
-    amp.gain.linearRampToValueAtTime(0, t + seconds + 0.2);
-    osc.start(t);
-    osc.stop(t + seconds + 0.3);
   }
 
   clunk(pos) {
@@ -653,19 +635,7 @@ export class AudioEngine {
     lfo.connect(makeGain(ctx, 50, droneFilter.frequency));
     lfo.start();
 
-    // La pluie contre les vitres, partout dans l'hôtel.
-    const rain = ctx.createBufferSource();
-    rain.buffer = this.noiseBuffer;
-    rain.loop = true;
-    rain.connect(makeFilter(ctx, 'bandpass', 2600, 0.6)).connect(makeGain(ctx, 0.035, bus));
-    rain.start();
-
-    const roomTone = ctx.createBufferSource();
-    roomTone.buffer = this.noiseBuffer;
-    roomTone.loop = true;
-    roomTone.connect(makeFilter(ctx, 'lowpass', 260)).connect(makeGain(ctx, 0.05, bus));
-    roomTone.start();
-
+    // Pas de souffle continu (pluie, fond d'air) : un bruit blanc permanent n'angoisse pas, il agace.
     this.hum = makeGain(ctx, 0.012, bus);
     const humFilter = makeFilter(ctx, 'bandpass', 200, 4);
     humFilter.connect(this.hum);

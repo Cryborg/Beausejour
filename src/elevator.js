@@ -1,13 +1,23 @@
 // Cabine d'ascenseur (cases « E » de la carte), portes coulissantes côté nord.
 import * as THREE from 'three';
-import { CELL, WALL_HEIGHT } from './config.js';
+import { CELL, DOOR_HEIGHT, WALL_HEIGHT } from './config.js';
 import { wallFace } from './grid.js';
 import * as P from './props.js';
 import * as T from './textures.js';
 
 const DOOR_SECONDS = 1.1;
-const DOOR_HEIGHT = 2.6;
-const LED = { locked: 0xff2020, ok: 0x20ff60 };
+/**
+ * Baie des portes (m), centrée sur la cabine. Assez large pour qu'un personnage passe de
+ * centre de case à centre de case sans frôler les piédroits (grid.canStep, WALKER_RADIUS).
+ */
+const OPENING = 2.8;
+/** Recouvrement d'un vantail fermé derrière son piédroit. */
+const OVERLAP = 0.05;
+/** Faces des portes : la façade côté palier, les vantaux juste derrière, côté cabine. */
+const FACADE = { back: -0.04, front: 0.02 };
+const LEAF = { at: 0.05, thickness: 0.05 };
+/** Voyant du bouton d'appel, rouge tant que le courant n'est pas revenu (buildElevatorPanel). */
+const LED = { ok: 0x20ff60 };
 
 export class Elevator {
   constructor(grid, group) {
@@ -22,7 +32,8 @@ export class Elevator {
     this.bounds = { minX, maxX, minZ, maxZ: minZ + CELL };
     this.center = { x: (minX + maxX) / 2, z: minZ + CELL / 2 };
     this.doorPosition = { x: this.center.x, y: 2, z: minZ };
-    this.doorBox = { minX, maxX, minZ: minZ - 0.06, maxZ: minZ + 0.12 };
+    const half = OPENING / 2;
+    this.doorBox = { minX: this.center.x - half, maxX: this.center.x + half, minZ: minZ - 0.06, maxZ: minZ + 0.12 };
     this.openness = 0;
     this.target = 0;
 
@@ -35,21 +46,50 @@ export class Elevator {
     lamp.position.set(this.center.x, WALL_HEIGHT - 0.4, this.center.z);
     group.add(lamp, P.block(0.6, 0.04, 0.6, new THREE.MeshBasicMaterial({ color: 0xfff4dd }), this.center.x, WALL_HEIGHT - 0.03, this.center.z));
 
-    // Portes logées dans l'épaisseur du mur, pour disparaître une fois ouvertes.
-    this.halfWidth = (maxX - minX) / 2;
-    const doorMaterial = P.lambert(0xffffff, { map: T.brushedTexture() });
-    this.leftDoor = P.block(this.halfWidth, DOOR_HEIGHT, 0.08, doorMaterial, 0, DOOR_HEIGHT / 2, minZ + 0.06);
-    this.rightDoor = P.block(this.halfWidth, DOOR_HEIGHT, 0.08, doorMaterial, 0, DOOR_HEIGHT / 2, minZ + 0.06);
-    group.add(this.leftDoor, this.rightDoor);
-    // Encadrement en inox côté palier : montants et linteau.
-    const frame = P.lambert(0x6c727a);
-    for (const x of [minX + 0.05, maxX - 0.05]) group.add(P.block(0.1, DOOR_HEIGHT + 0.1, 0.06, frame, x, (DOOR_HEIGHT + 0.1) / 2, minZ - 0.02));
-    group.add(P.block(maxX - minX, 0.12, 0.06, frame, this.center.x, DOOR_HEIGHT + 0.06, minZ - 0.02));
-    this.occluders = [this.leftDoor, this.rightDoor];
+    // Façade inox côté palier : deux piédroits pleins et un bandeau au-dessus de la baie.
+    const facade = P.lambert(0x5d636b);
+    const depth = FACADE.front - FACADE.back;
+    const facadeZ = minZ + (FACADE.back + FACADE.front) / 2;
+    const jambWidth = (maxX - minX - OPENING) / 2;
+    const jambs = [minX + jambWidth / 2, maxX - jambWidth / 2].map((x) => P.block(jambWidth, WALL_HEIGHT, depth, facade, x, WALL_HEIGHT / 2, facadeZ));
+    const header = P.block(OPENING, WALL_HEIGHT - DOOR_HEIGHT, depth, facade, this.center.x, (WALL_HEIGHT + DOOR_HEIGHT) / 2, facadeZ);
+    group.add(...jambs, header);
+    // Les piédroits arrêtent tout le monde, portes ouvertes ou non.
+    for (const x of [minX, maxX - jambWidth]) {
+      grid.addObstacle({ minX: x, maxX: x + jambWidth, minZ: minZ + FACADE.back, maxZ: minZ + FACADE.front, top: Infinity });
+    }
+    // Encadrement de la baie et seuil d'aluminium.
+    const trim = P.lambert(0x9aa1aa);
+    for (const side of [-1, 1]) group.add(P.block(0.06, DOOR_HEIGHT, 0.03, trim, this.center.x + side * (half + 0.03), DOOR_HEIGHT / 2, minZ + FACADE.back - 0.01));
+    group.add(P.block(OPENING + 0.12, 0.06, 0.03, trim, this.center.x, DOOR_HEIGHT + 0.03, minZ + FACADE.back - 0.01));
+    group.add(P.block(OPENING, 0.012, 0.16, trim, this.center.x, 0.006, minZ + 0.03));
 
+    // Deux vantaux qui se rejoignent au milieu et s'effacent derrière les piédroits (et dans
+    // le mur au-delà, la baie étant plus large que les piédroits).
+    this.leafWidth = half + OVERLAP;
+    const leafMaterials = { steel: P.lambert(0xffffff, { map: T.brushedTexture() }), rubber: P.lambert(0x151515), kick: P.lambert(0x6f757d) };
+    this.leftDoor = this.#leaf(1, leafMaterials);
+    this.rightDoor = this.#leaf(-1, leafMaterials);
+    group.add(this.leftDoor, this.rightDoor);
+    this.occluders = [this.leftDoor, this.rightDoor, ...jambs, header];
+
+    // Les deux panneaux sur le mur à l'ouest de la cabine : face est dedans, face nord sur le palier.
     this.insidePanel = this.#mountPanel(group, true, wallFace(this.cellMinX - 1, this.cellZ, 'E'));
-    this.outsidePanel = this.#mountPanel(group, false, wallFace(this.cellMaxX + 1, this.cellZ, 'N'));
+    this.outsidePanel = this.#mountPanel(group, false, wallFace(this.cellMinX - 1, this.cellZ, 'N'));
     this.#placeDoors();
+  }
+
+  /**
+   * Vantail inox : joint de caoutchouc sur son chant de fermeture (côté `seam` : +1 à droite),
+   * plinthe côté palier.
+   */
+  #leaf(seam, { steel, rubber, kick }) {
+    const leaf = new THREE.Group();
+    leaf.add(P.block(this.leafWidth, DOOR_HEIGHT, LEAF.thickness, steel, 0, DOOR_HEIGHT / 2, 0));
+    leaf.add(P.block(0.02, DOOR_HEIGHT, LEAF.thickness + 0.006, rubber, seam * (this.leafWidth / 2 - 0.01), DOOR_HEIGHT / 2, 0));
+    leaf.add(P.block(this.leafWidth - 0.04, 0.22, 0.004, kick, 0, 0.14, -LEAF.thickness / 2 - 0.002));
+    leaf.position.z = this.bounds.minZ + LEAF.at + LEAF.thickness / 2;
+    return leaf;
   }
 
   #mountPanel(group, inside, { x, z, rotY }) {
@@ -93,8 +133,8 @@ export class Elevator {
   }
 
   #placeDoors() {
-    const slide = this.openness * this.halfWidth * 0.98;
-    this.leftDoor.position.x = this.bounds.minX + this.halfWidth / 2 - slide;
-    this.rightDoor.position.x = this.bounds.maxX - this.halfWidth / 2 + slide;
+    const slide = this.openness * (OPENING / 2);
+    this.leftDoor.position.x = this.center.x - this.leafWidth / 2 - slide;
+    this.rightDoor.position.x = this.center.x + this.leafWidth / 2 + slide;
   }
 }

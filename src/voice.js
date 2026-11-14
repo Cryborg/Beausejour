@@ -63,22 +63,24 @@ export class Voice {
   }
 
   /**
-   * `line` : { id, who, text, via }. `interrupt` coupe la réplique en cours et vide la file.
-   * `essential` : la réplique porte une information (un code) et ne sera jamais abandonnée.
+   * `line` : { id, who, text, say, via }. `essential` : la réplique porte une information (un
+   * chiffre du code) et ne sera jamais abandonnée. `interrupt` passe devant : il coupe la
+   * réplique en cours et vide la file, sauf les répliques essentielles, qui reprennent après.
    */
   say(line, { interrupt = false, essential = false } = {}) {
+    const entry = { ...line, essential };
     if (interrupt) {
-      this.queue.length = 0;
+      this.queue = this.queue.filter((queued) => queued.essential);
+      if (this.current?.line.essential) this.queue.unshift(this.current.line);
       this.#stopCurrent();
+      this.queue.unshift(entry);
+      return;
     }
     // File courte : une réplique secondaire qui arrive trop tard n'a plus de sens.
     const secondary = this.queue.filter((queued) => !queued.essential);
     if (!essential && secondary.length >= MAX_QUEUE) this.queue.splice(this.queue.indexOf(secondary[0]), 1);
-    this.queue.push({ ...line, essential });
+    this.queue.push(entry);
   }
-
-  /** Vrai tant qu'une réplique se joue ou attend son tour. */
-  get busy() { return Boolean(this.current) || this.queue.length > 0; }
 
   /** Secondes écoulées depuis la fin de la dernière réplique (0 pendant qu'elle se joue). */
   get silentFor() {
@@ -104,7 +106,8 @@ export class Voice {
         current.source = this.audio.playVoice(recording, { intercom: true });
         current.source.onended = done;
       } else {
-        this.#speak(line.text, speaker, done);
+        // Le texte lu (`say`) corrige la prononciation, pour la synthèse comme pour les enregistrements.
+        this.#speak(line.say ?? line.text, speaker, done);
       }
     }, announced ? INTERCOM_LEAD : 0);
   }

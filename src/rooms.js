@@ -6,13 +6,19 @@ import { DOOR_CHARS, NEIGHBORS } from './grid.js';
 /** Cases qui ferment une pièce : murs, fenêtres, rideau, portes. */
 export const WALL_LIKE = new Set(['#', 'W', 'R', ...DOOR_CHARS]);
 
+/** Côté de la porte où se trouve la pièce, quand elle en a une de chaque côté (`side`). */
+const SIDES = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] };
+
 /**
  * Chambres déclarées : leurs cases (la pièce, de l'autre côté de la porte, qui ne mène pas à
- * l'ascenseur) et leur repère (u le long du mur du couloir, v du mur extérieur vers la porte).
+ * l'ascenseur ; ou du côté `side` pour une porte entre deux pièces, comme celle de la chambre
+ * d'une suite) et leur repère (u le long du mur de la porte, v du mur d'en face vers la porte).
  */
 export function findRooms(grid, defs) {
   return defs.map((def) => {
-    const [dx, dz] = [[0, -1], [0, 1], [-1, 0], [1, 0]].find(([ox, oz]) => {
+    const candidates = def.side ? [SIDES[def.side]] : Object.values(SIDES);
+    if (!candidates[0]) throw new Error(`Chambre ${def.number ?? def.name} : côté inconnu ${def.side}`);
+    const [dx, dz] = candidates.find(([ox, oz]) => {
       const cells = region(grid, def.door[0] + ox, def.door[1] + oz);
       return cells && !cells.some(([x, z]) => grid.char(x, z) === 'E');
     }) ?? [];

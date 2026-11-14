@@ -4,7 +4,8 @@ import { lambert, block, mergeMeshes } from './props.js';
 import * as T from './textures.js';
 
 /**
- * Silhouettes. `arm` est la longueur du bras rapportée à la taille ; les monstres ont des
+ * Silhouettes. `height` : la taille (m) d'une vraie personne, debout ; le dos voûté la tasse.
+ * `arm` est la longueur du bras rapportée à la taille ; les monstres ont des
  * bras qui pendent jusqu'aux genoux. `hunch` voûte le dos, `tilt` penche la tête sur le
  * côté (rad), `limp` (0 à 1) raidit la jambe droite, qui traîne. `eyeless` : un monstre,
  * aux yeux cousus, à la peau morte, aux longs doigts griffus. `outfit` : la tenue (voir
@@ -12,27 +13,27 @@ import * as T from './textures.js';
  */
 export const LOOKS = {
   groom: {
-    height: 2.1, skin: 0xa3ad9c, shirt: 0x7a1414, pants: 0x1a1a20, sleeves: 'long',
+    height: 1.76, skin: 0xa3ad9c, shirt: 0x7a1414, pants: 0x1a1a20, sleeves: 'long',
     arm: 0.5, hunch: 0.32, spread: 0.15, tilt: 0.25, limp: 0.4, eyeless: true, accessory: 'pillbox', outfit: 'buttons', staff: true,
   },
   bather: {
-    height: 2.2, skin: 0xb0a89e, shirt: 0xd8d2c4, pants: 0xb0a89e, sleeves: 'long',
+    height: 1.84, skin: 0xb0a89e, shirt: 0xd8d2c4, pants: 0xb0a89e, sleeves: 'long',
     arm: 0.52, hunch: 0.36, spread: 0.16, tilt: -0.3, limp: 0.2, eyeless: true, outfit: 'robe',
   },
   chef: {
-    height: 2.25, skin: 0x9aa39a, shirt: 0xe4e0d6, pants: 0x2a2a2e, sleeves: 'long',
+    height: 1.88, skin: 0x9aa39a, shirt: 0xe4e0d6, pants: 0x2a2a2e, sleeves: 'long',
     arm: 0.5, hunch: 0.22, spread: 0.13, tilt: 0.12, limp: 0.3, eyeless: true, accessory: 'toque', outfit: 'apron', staff: true,
   },
   maid: {
-    height: 2.05, skin: 0xb0a89e, shirt: 0x1d1d24, pants: 0x1d1d24, hair: 0x2a2320, sleeves: 'long',
+    height: 1.68, skin: 0xb0a89e, shirt: 0x1d1d24, pants: 0x1d1d24, hair: 0x2a2320, sleeves: 'long',
     arm: 0.48, hunch: 0.28, spread: 0.14, tilt: -0.32, limp: 0, eyeless: true, outfit: 'apron', staff: true,
   },
   valet: {
-    height: 2.3, skin: 0x9aa39a, shirt: 0x23272f, pants: 0x161a24, sleeves: 'long',
+    height: 1.92, skin: 0x9aa39a, shirt: 0x23272f, pants: 0x161a24, sleeves: 'long',
     arm: 0.52, hunch: 0.2, spread: 0.12, tilt: 0.1, limp: 0.25, eyeless: true, accessory: 'cap', outfit: 'buttons', staff: true,
   },
   tourist: {
-    height: 2.15, skin: 0xa8a294, shirt: 0x2a7a7a, pants: 0x8a7a5a, sleeves: 'short',
+    height: 1.8, skin: 0xa8a294, shirt: 0x2a7a7a, pants: 0x8a7a5a, sleeves: 'short',
     arm: 0.5, hunch: 0.38, spread: 0.16, tilt: 0.22, limp: 0.45, eyeless: true, outfit: 'camera',
   },
 };
@@ -80,8 +81,11 @@ function trunk(rTop, rBottom, height, depth, material, parent, y) {
   return m;
 }
 
-export function buildCharacter(lookName) {
+/** `gait` : sa démarche, une entrée de MONSTER_GAITS (config.js). */
+export function buildCharacter(lookName, gait) {
   const look = LOOKS[lookName];
+  if (!look) throw new Error(`Silhouette inconnue : ${lookName}`);
+  if (!POSES[gait.pose]) throw new Error(`Pose de démarche inconnue : ${gait.pose}`);
   const H = look.height;
   const monster = look.eyeless;
   const build = monster ? 0.82 : 1; // les monstres sont décharnés
@@ -94,16 +98,21 @@ export function buildCharacter(lookName) {
   const torsoLength = H * 0.3;
   const headRadius = H * 0.075;
   const armLength = H * look.arm;
+  const upperArm = armLength * 0.44;
+  const foreArm = armLength * 0.4;
+  const palm = H * 0.045;
   const shoulder = H * 0.12;
+  const waist = H * 0.035; // du bassin à la base du torse
+  const shoulderHeight = torsoLength * 0.9; // des épaules à la base du torse
 
   const root = new THREE.Group();
   const hips = joint(root, 0, legLength, 0);
   trunk(shoulder * 0.8, shoulder * 0.74, H * 0.08, 0.62, mat.pants, hips, 0);
-  trunk(shoulder * 0.82, shoulder * 0.82, H * 0.016, 0.64, DARK, hips, H * 0.035);
+  trunk(shoulder * 0.82, shoulder * 0.82, H * 0.016, 0.64, DARK, hips, waist);
 
   const legs = [-1, 1].map((side) => buildLeg(hips, side, H, legLength, build, mat.pants));
 
-  const torso = joint(hips, 0, H * 0.035, 0);
+  const torso = joint(hips, 0, waist, 0);
   // Thorax sur sa propre articulation : la respiration le gonfle sans déformer le reste.
   const chest = joint(torso, 0, torsoLength / 2, 0);
   trunk(shoulder * 1.05, shoulder * 0.8, torsoLength, 0.58, mat.shirt, chest, 0);
@@ -128,9 +137,8 @@ export function buildCharacter(lookName) {
   const jaw = buildHead(head, look, headRadius, mat.skin);
 
   const arms = [-1, 1].map((side) => buildArm(torso, side, {
-    H, build, monster, mat,
-    length: armLength,
-    at: [side * (shoulder + H * 0.02), torsoLength * 0.9],
+    H, build, monster, mat, upperArm, foreArm, palm,
+    at: [side * (shoulder + H * 0.02), shoulderHeight],
     sleeve: look.sleeves === 'short' ? mat.skin : mat.shirt,
   }));
 
@@ -138,7 +146,10 @@ export function buildCharacter(lookName) {
   return {
     root,
     look,
-    legLength,
+    gait,
+    // Cotes dont l'animation a besoin. `spine` : du bassin aux épaules ; `lowerArm` : du
+    // coude au bout des doigts recourbés.
+    size: { H, legLength, spine: waist + shoulderHeight, upperArm, lowerArm: foreArm + palm + H * 0.05 },
     seed: Math.random() * 100, // désynchronise les tics d'un monstre à l'autre
     parts: {
       hips, torso, chest, jaw,
@@ -183,23 +194,20 @@ function buildLeg(hips, side, H, legLength, build, pants) {
   return { leg, knee, ankle };
 }
 
-function buildArm(torso, side, { H, build, monster, mat, length, at, sleeve }) {
-  const upper = length * 0.44;
-  const fore = length * 0.4;
+function buildArm(torso, side, { H, build, monster, mat, upperArm, foreArm, palm, at, sleeve }) {
   const arm = joint(torso, at[0], at[1], 0);
-  segment(arm, upper, H * 0.03 * build, H * 0.023 * build, mat.shirt);
-  const elbow = joint(arm, 0, -upper, 0);
-  segment(elbow, fore, H * 0.022 * build, H * 0.016 * build, sleeve);
-  const hand = joint(elbow, 0, -fore, 0);
-  return { arm, elbow, fingers: buildHand(hand, side, H, monster, mat.skin) };
+  segment(arm, upperArm, H * 0.03 * build, H * 0.023 * build, mat.shirt);
+  const elbow = joint(arm, 0, -upperArm, 0);
+  segment(elbow, foreArm, H * 0.022 * build, H * 0.016 * build, sleeve);
+  const hand = joint(elbow, 0, -foreArm, 0);
+  return { arm, elbow, fingers: buildHand(hand, side, H, palm, monster, mat.skin) };
 }
 
 /**
  * Main, paume tournée vers le corps. Celles des monstres ont quatre longs doigts
  * articulés, aux ongles noirs, qui se crispent (renvoyés pour l'animation).
  */
-function buildHand(hand, side, H, clawed, skin) {
-  const palm = H * 0.045;
+function buildHand(hand, side, H, palm, clawed, skin) {
   hand.add(block(H * 0.016, palm, H * 0.04, skin, 0, -palm / 2, 0));
   hand.add(block(H * 0.012, H * 0.03, H * 0.012, skin, side * -H * 0.006, -palm * 0.4, H * 0.026));
   if (!clawed) {
@@ -335,44 +343,16 @@ const OUTFITS = {
 };
 
 /**
- * Pose de marche. `stride` (0 à 1) dose l'amplitude, `lean` penche le buste,
- * `twitch` fait tressaillir la tête (monstre qui écoute), `mouth` (0 à 1) ouvre la mâchoire.
+ * Anime un personnage. `phase` avance de π à chaque appui (`stride` de sa démarche) : un pied,
+ * ou une main, se pose quand elle passe un multiple de π, au moment où monster.js joue le
+ * bruit de pas. `stride` (0 à 1) dose l'amplitude, `lean` penche le buste en avant, `twitch`
+ * fait tressaillir la tête (monstre qui écoute), `mouth` (0 à 1) ouvre la mâchoire.
  */
 export function animateCharacter(character, { phase, stride, time, lean = 0, twitch = 0, mouth = 0 }) {
-  const { parts: p, look, legLength, seed } = character;
+  const { parts: p, look, seed } = character;
   const t = time + seed;
-  const s = Math.sin(phase);
-  const c = Math.cos(phase);
-  const limp = look.limp;
-
-  // Jambes : la cuisse avance pendant que le genou plie, puis se tend à l'appui.
-  // Les monstres gardent les genoux fléchis ; le pied reste à plat.
-  const crouch = look.hunch * 0.35;
-  const thighL = -s * 0.55 * stride - crouch;
-  const thighR = s * 0.55 * stride * (1 - limp * 0.5) - crouch;
-  const kneeL = crouch * 2 + stride * 0.9 * Math.max(0, c);
-  const kneeR = crouch * 2 + stride * 0.9 * Math.max(0, -c) * (1 - limp);
-  p.legL.rotation.x = thighL;
-  p.legR.rotation.x = thighR;
-  p.kneeL.rotation.x = kneeL;
-  p.kneeR.rotation.x = kneeR;
-  p.ankleL.rotation.x = -(thighL + kneeL) * 0.8;
-  p.ankleR.rotation.x = -(thighR + kneeR) * 0.8;
-  p.hips.position.y = legLength * Math.cos(crouch) + (Math.abs(c) * 0.035 - limp * 0.06 * Math.max(0, s)) * stride;
-  p.hips.rotation.z = limp * 0.12 * stride * s;
-  p.hips.rotation.y = s * 0.08 * stride;
-
-  // Buste voûté qui respire ; les épaules tournent à contretemps des hanches.
-  const bend = look.hunch + lean;
-  p.torso.rotation.set(bend, -s * 0.14 * stride, 0);
+  const headPitch = POSES[character.gait.pose](character, { phase, stride, lean, t });
   p.chest.scale.x = 1 + Math.sin(t * 2.2) * 0.025;
-
-  // Bras : ils pendent à la verticale malgré la voûte, ballants, et traînent derrière le pas.
-  const sway = Math.sin(t * 1.3) * 0.05;
-  p.armL.rotation.set(-bend + s * 0.45 * stride + sway, 0, -look.spread);
-  p.armR.rotation.set(-bend - s * 0.45 * stride - sway, 0, look.spread);
-  p.elbowL.rotation.x = -(0.15 + 0.3 * stride * (0.5 + 0.5 * Math.sin(phase - 1)));
-  p.elbowR.rotation.x = -(0.15 + 0.3 * stride * (0.5 - 0.5 * Math.sin(phase - 1)));
 
   // Tics des monstres : spasmes brusques de la tête, doigts qui se crispent.
   const spasm = look.eyeless ? Math.sin(t * 13.7) * Math.max(0, Math.sin(t * 0.9) - 0.75) * 2 : 0;
@@ -382,10 +362,156 @@ export function animateCharacter(character, { phase, stride, time, lean = 0, twi
     tip.rotation.z = -side * curl * 1.3;
   }
   p.head.rotation.set(
-    -bend * 0.75 + spasm * 0.3,
+    headPitch + spasm * 0.3,
     Math.sin(t * 0.7) * 0.15 * (1 - stride),
     look.tilt + twitch + spasm * 0.5,
   );
   // Bouche entrouverte au repos ; grande ouverte et tremblante quand il hurle.
   p.jaw.rotation.x = (look.eyeless ? 0.08 : 0) + mouth * (0.6 + Math.sin(t * 31) * 0.06);
+}
+
+/**
+ * Hauteur (m) de la base du cou au-dessus des pieds, dans la pose courante : d'où viennent
+ * le souffle et les cris d'un monstre, debout ou au ras du sol.
+ */
+export function headHeight({ parts: p }) {
+  for (const joint of [p.hips, p.torso, p.head]) joint.updateMatrix();
+  return NECK.copy(p.head.position).applyMatrix4(p.torso.matrix).applyMatrix4(p.hips.matrix).y;
+}
+const NECK = new THREE.Vector3();
+
+/**
+ * Poses des démarches (`pose` de MONSTER_GAITS) : chacune place jambes, bassin, buste et bras,
+ * `motion` : { phase, stride, lean, t }. Renvoie l'inclinaison de la tête qui garde le visage tourné vers l'avant.
+ */
+const POSES = {
+  walk(character, motion) {
+    return walkPose(character, motion, character.gait.limp ?? character.look.limp);
+  },
+  crawl: crawlPose,
+};
+
+/**
+ * Marche voûtée. `limp` (0 à 1) raidit la jambe droite : elle ne plie plus, fauche en dehors
+ * en avançant, pied tourné en dedans, et le buste bascule dessus quand elle porte le poids.
+ */
+function walkPose({ parts: p, look, size }, { phase, stride, lean, t }, limp) {
+  // Décalée d'un quart de tour : le pied gauche se pose à 0, le droit à π.
+  const a = phase + Math.PI / 2;
+  const s = Math.sin(a);
+  const c = Math.cos(a);
+
+  // Jambes : la cuisse avance pendant que le genou plie, puis se tend à l'appui.
+  // Les monstres gardent les genoux fléchis ; le pied reste à plat.
+  const crouch = look.hunch * 0.35;
+  const thighL = -s * 0.55 * stride - crouch;
+  const thighR = s * 0.55 * stride * (1 - limp * 0.5) - crouch;
+  const kneeL = crouch * 2 + stride * 0.9 * Math.max(0, c);
+  const kneeR = crouch * 2 + stride * 0.9 * Math.max(0, -c) * (1 - limp);
+  p.legL.rotation.x = thighL;
+  p.legR.rotation.set(thighR, -limp * 0.35, limp * 0.22 * stride * Math.max(0, -c));
+  p.kneeL.rotation.x = kneeL;
+  p.kneeR.rotation.x = kneeR;
+  p.ankleL.rotation.x = -(thighL + kneeL) * 0.8;
+  p.ankleR.rotation.x = -(thighR + kneeR) * 0.8;
+  p.hips.position.y = size.legLength * Math.cos(crouch) + (Math.abs(c) * 0.035 - limp * 0.06 * Math.max(0, s)) * stride;
+  p.hips.rotation.z = limp * 0.12 * stride * s;
+  p.hips.rotation.y = s * 0.08 * stride;
+
+  // Buste voûté ; les épaules tournent à contretemps des hanches.
+  const bend = look.hunch + lean;
+  p.torso.rotation.set(bend, -s * 0.14 * stride, -limp * (0.04 + 0.12 * stride * Math.max(0, c)));
+
+  // Bras : ils pendent à la verticale malgré la voûte, ballants, et traînent derrière le pas.
+  const sway = Math.sin(t * 1.3) * 0.05;
+  p.armL.rotation.set(-bend + s * 0.45 * stride + sway, 0, -look.spread);
+  p.armR.rotation.set(-bend - s * 0.45 * stride - sway, 0, look.spread);
+  p.elbowL.rotation.x = -(0.15 + 0.3 * stride * (0.5 + 0.5 * Math.sin(a - 1)));
+  p.elbowR.rotation.x = -(0.15 + 0.3 * stride * (0.5 - 0.5 * Math.sin(a - 1)));
+  return -bend * 0.75;
+}
+
+/** Part du cycle d'un bras où sa main est posée au sol (le reste, elle revient devant). */
+const STANCE = 0.6;
+/** Direction (repère du personnage) où pointe le coude gauche d'un rampant : dehors, en l'air. */
+const ELBOW_OUT = new THREE.Vector3(-1, 0.8, -0.3);
+// Calculs de crawlPose et de aim, réutilisés d'une image à l'autre.
+const TORSO = new THREE.Matrix4();
+const TO_TORSO = new THREE.Matrix4();
+const BASIS = new THREE.Matrix4();
+const [SHOULDER, HAND, POLE, TO_HAND, OUT, ALONG, BEND, AXIS] = Array.from({ length: 8 }, () => new THREE.Vector3());
+
+/**
+ * Rampe sur le ventre, jambes mortes traînées derrière, le buste dressé sur ses longs bras
+ * qui se hissent l'un après l'autre, coudes écartés. Une main posée ne glisse pas : elle
+ * recule sous l'épaule d'autant que le corps avance. Le corps est centré, des pieds aux mains,
+ * sur sa position.
+ */
+function crawlPose({ parts: p, size, gait }, { phase, stride, lean }) {
+  const { H, legLength, spine, upperArm, lowerArm } = size;
+  const pull = Math.sin(phase);
+  // Buste dressé de `lift` rad au-dessus de l'horizontale ; il s'aplatit pour foncer.
+  const lift = 0.42 - lean * 0.6 + 0.03 * Math.abs(pull) * stride;
+  const pitch = Math.PI / 2 - lift;
+  // Le bassin reste presque à plat (le bas d'un peignoir traîne au sol sans s'y enfoncer).
+  const hipsPitch = Math.PI / 2 - 0.08;
+  const hipsY = H * 0.07 + 0.015 * Math.abs(Math.cos(phase)) * stride;
+  p.hips.position.set(0, hipsY, -spine * 0.4);
+  // Après la bascule, y du bassin suit la colonne (roulis) et z la verticale (lacet).
+  p.hips.rotation.set(hipsPitch, pull * 0.06 * stride, pull * 0.07 * stride);
+  p.torso.rotation.set(pitch - hipsPitch, pull * 0.12 * stride, -pull * 0.08 * stride);
+
+  // Bras : la main va de `front` à `back` (m devant l'épaule) pendant l'appui. Mains et coudes
+  // se visent dans le repère du personnage (le sol y est à 0), puis passent dans celui du torse.
+  p.hips.updateMatrix();
+  p.torso.updateMatrix();
+  TORSO.multiplyMatrices(p.hips.matrix, p.torso.matrix);
+  TO_TORSO.copy(TORSO).invert();
+  const front = (upperArm + lowerArm) * 0.8;
+  const back = front - 2 * STANCE * gait.stride;
+  const arms = [[p.armL, p.elbowL, -1, 0], [p.armR, p.elbowR, 1, Math.PI]];
+  for (const [arm, elbow, side, offset] of arms) {
+    const u = (((phase + offset) / (2 * Math.PI)) % 1 + 1) % 1;
+    const swing = Math.max(0, (u - STANCE) / (1 - STANCE));
+    // 1 : main tout devant, 0 : sous l'épaule. À l'arrêt, les deux mains à mi-course.
+    const reach = u < STANCE ? 1 - u / STANCE : swing;
+    const ahead = back + (front - back) * (0.5 + (reach - 0.5) * stride);
+    const rise = 0.045 + Math.sin(Math.PI * swing) * 0.15 * stride; // griffes plantées au sol
+    SHOULDER.copy(arm.position).applyMatrix4(TORSO);
+    HAND.set(SHOULDER.x + side * H * 0.06, rise, SHOULDER.z + ahead).applyMatrix4(TO_TORSO);
+    POLE.set(-side * ELBOW_OUT.x, ELBOW_OUT.y, ELBOW_OUT.z).transformDirection(TO_TORSO);
+    elbow.rotation.x = -aim(arm, HAND, POLE, upperArm, lowerArm);
+  }
+
+  // Jambes mortes, à plat derrière lui, que le bassin entraîne en tortillant.
+  const drop = Math.asin(Math.min(1, Math.max(0, hipsY - H * 0.03) / legLength));
+  const legs = [[p.legL, p.kneeL, p.ankleL, -1], [p.legR, p.kneeR, p.ankleR, 1]];
+  for (const [leg, knee, ankle, side] of legs) {
+    leg.rotation.set(Math.PI / 2 - drop - hipsPitch, 0, side * (0.12 + 0.05 * pull * stride));
+    knee.rotation.x = 0.04;
+    ankle.rotation.x = 1.2;
+  }
+  // La tête se redresse au bout de son long cou, le visage vers l'avant.
+  return -pitch + 0.3;
+}
+
+/**
+ * Oriente un bras à deux segments (`upper`, `lower`) pour que le bout de ses doigts touche
+ * `hand`, le coude poussé vers `pole` (deux vecteurs dans le repère du parent du bras).
+ * Renvoie la pliure du coude, que l'avant-bras fait vers la main.
+ */
+function aim(arm, hand, pole, upper, lower) {
+  TO_HAND.subVectors(hand, arm.position);
+  const r = THREE.MathUtils.clamp(TO_HAND.length(), Math.abs(upper - lower) + 1e-3, upper + lower - 1e-3);
+  TO_HAND.normalize();
+  const a = Math.acos(THREE.MathUtils.clamp((upper * upper + r * r - lower * lower) / (2 * upper * r), -1, 1));
+  // Dans le plan épaule-main-coude : OUT, perpendiculaire à l'axe épaule-main, côté coude.
+  OUT.copy(pole).addScaledVector(TO_HAND, -pole.dot(TO_HAND)).normalize();
+  ALONG.copy(TO_HAND).multiplyScalar(Math.cos(a)).addScaledVector(OUT, Math.sin(a));
+  // Le bras pend selon son -y et son coude plie vers son +z, du côté de la main.
+  BEND.copy(TO_HAND).multiplyScalar(Math.sin(a)).addScaledVector(OUT, -Math.cos(a));
+  ALONG.negate();
+  AXIS.crossVectors(ALONG, BEND);
+  arm.quaternion.setFromRotationMatrix(BASIS.makeBasis(AXIS, ALONG, BEND));
+  return Math.PI - Math.acos(THREE.MathUtils.clamp((upper * upper + lower * lower - r * r) / (2 * upper * lower), -1, 1));
 }

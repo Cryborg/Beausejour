@@ -15,30 +15,31 @@ const GLOW = {};
 /** Fichier du meuble qu'une déclaration de levels.js pose (null si ce n'en est pas un). */
 function modelOf(def) {
   if (def.f) return FURNITURE[def.f].model;
-  if (def.type === 'safe') return FURNITURE.safe.model;
   return def.type === 'model' ? def.model : null;
 }
 
 /**
  * Charge chaque modèle cité par les étages. Renvoie une Map identifiant → scène prête à
- * cloner ; un modèle qui ne charge pas est signalé en console et absent de la Map.
+ * cloner. Un modèle qui ne charge pas fait échouer le chargement, son nom dans le message :
+ * aucun décor de remplacement ne doit cacher un fichier manquant ou abîmé.
  */
 export async function loadModels(levels) {
   const placed = levels.flatMap((level) => [...level.props, ...level.rooms.flatMap((room) => ROOM_LAYOUTS[room.layout].items)]);
   const slugs = new Set(placed.map(modelOf).filter(Boolean));
   const draco = new DRACOLoader().setDecoderPath(DRACO_DIR);
   const loader = new GLTFLoader().setDRACOLoader(draco);
-  const loaded = await Promise.all([...slugs].map(async (slug) => {
-    try {
-      const gltf = await loader.loadAsync(new URL(`${slug}.glb`, MODEL_DIR).href);
-      return [slug, prepare(gltf.scene, GLOW[slug] ?? {})];
-    } catch (error) {
-      console.warn(`Modèle 3D « ${slug} » non chargé, l'étage s'en passera :`, error);
-      return null;
-    }
-  }));
-  draco.dispose();
-  return new Map(loaded.filter(Boolean));
+  try {
+    return new Map(await Promise.all([...slugs].map(async (slug) => {
+      try {
+        const gltf = await loader.loadAsync(new URL(`${slug}.glb`, MODEL_DIR).href);
+        return [slug, prepare(gltf.scene, GLOW[slug] ?? {})];
+      } catch (error) {
+        throw new Error(`modèle 3D « ${slug} » illisible (assets/modeles/${slug}.glb)`, { cause: error });
+      }
+    })));
+  } finally {
+    draco.dispose();
+  }
 }
 
 /**
