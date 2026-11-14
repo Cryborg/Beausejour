@@ -29,7 +29,9 @@ export const LIGHTS_PER_FLOOR = 9;
  * - `dust` (atmosphere.js) : poussière en suspension autour de l'œil, `count` grains dans un cube
  *   de `range` m de côté qui le suit ; elle ne se voit que dans le faisceau de la torche
  *   (jusqu'à `beamRange` m) et près d'un plafonnier allumé de la même pièce (`lampRadius` m).
- *   `size` : diamètre d'un grain, en pixels à 1 m ; `drift` : chute lente, en m/s.
+ *   `size` : diamètre d'un grain, en pixels à 1 m (image de 720 px de haut) ; `opacity` : éclat
+ *   d'un grain en pleine lumière ; `nearFade` : il s'efface en approchant de l'œil, de la
+ *   seconde distance (m) à la première, sinon il paraît énorme ; `drift` : chute lente, en m/s.
  * - `halo` (lights.js) : halo autour des ampoules allumées, opacité sous courant ou sur le
  *   secours électrique ; `size` : diamètre en mètres.
  * - `monsterFlicker` (game.js) : un monstre à moins de `distance` m (à plat) d'une lampe la
@@ -38,7 +40,7 @@ export const LIGHTS_PER_FLOOR = 9;
  *   la peur rend le souffle jusqu'à `fearFactor` fois plus ample et plus rapide.
  */
 export const ATMOSPHERE = {
-  dust: { count: 2600, range: 9, size: 13, drift: 0.02, beamRange: 9, lampRadius: 4.5 },
+  dust: { count: 2600, range: 9, size: 6, opacity: 0.35, nearFade: [0.7, 1.6], drift: 0.02, beamRange: 9, lampRadius: 4.5 },
   halo: { size: 0.9, opacity: 0.55, emergencyOpacity: 0.35 },
   monsterFlicker: { distance: 4, cooldown: 2.5 },
   breath: { height: 0.012, period: 4.2, fearFactor: 2.2 },

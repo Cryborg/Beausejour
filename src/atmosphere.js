@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { ATMOSPHERE, LIGHTS_PER_FLOOR } from './config.js';
 import { zoneMapUniforms } from './lighting.js';
 
-const { count, range, size, drift, beamRange, lampRadius } = ATMOSPHERE.dust;
+const { count, range, size, opacity, nearFade, drift, beamRange, lampRadius } = ATMOSPHERE.dust;
 
 const VERTEX = `
 uniform vec3 origin;
@@ -45,7 +45,7 @@ void main() {
   }
   // Pas de grain qui surgisse au bord du cube, ni de grain énorme collé à l'œil.
   float edge = 1.0 - smoothstep( ${(range * 0.3).toFixed(2)}, ${(range * 0.5).toFixed(2)}, length( local ) );
-  float near = smoothstep( 0.25, 0.8, length( local ) );
+  float near = smoothstep( ${nearFade[0].toFixed(2)}, ${nearFade[1].toFixed(2)}, length( local ) );
   vLight = light * edge * near * ( 0.5 + seed * 0.5 );
 
   vec4 view = modelViewMatrix * vec4( world, 1.0 );
@@ -59,7 +59,7 @@ varying float vLight;
 
 void main() {
   float d = length( gl_PointCoord - 0.5 );
-  float alpha = vLight * ( 1.0 - smoothstep( 0.1, 0.5, d ) ) * 0.6;
+  float alpha = vLight * ( 1.0 - smoothstep( 0.1, 0.5, d ) ) * ${opacity.toFixed(2)};
   if ( alpha < 0.003 ) discard;
   gl_FragColor = vec4( vec3( 1.0, 0.92, 0.8 ) * alpha, 1.0 );
 }
