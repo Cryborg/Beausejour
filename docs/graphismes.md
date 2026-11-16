@@ -56,11 +56,28 @@ défauts.
   (`lampShadows.fade`) : elle est presque partie quand une lampe plus proche prend sa place.
   Une lampe garde sa lumière à ombre même éteinte, pour qu'un grésillement ne fasse pas
   sauter les ombres des voisines. La torche projette toujours la sienne.
-- Les ombres ne se recalculent qu'une fois par image : `shadowMap.autoUpdate` est coupé, et
+- **Ombres à la demande** : une ombre de plafonnier ne se refait (six rendus de l'étage) que
+  s'il le faut. `shadow.autoUpdate` est coupé sur ces lumières ; `illuminate(étage, œil,
+  mouvement)` pose `shadow.needsUpdate` quand la lumière vient de prendre une autre lampe (autre
+  étage, autre œil, premier rendu), quand un objet mobile est à portée de la lampe
+  (`lamp.distance`, à plat) ou l'était au rendu précédent (son ombre est à effacer), ou quand
+  quelque chose a changé sans qu'on sache où. `Game.#motionOf` dresse la liste des objets
+  mobiles de l'étage à chaque rendu : monstres qui se sont déplacés depuis le rendu précédent
+  de l'étage, portes qui pivotent, vantaux de l'ascenseur qui coulissent, rideau du parking
+  qui monte, objets lancés en vol. Un monstre sur place (aux aguets, endormi) n'y compte pas :
+  s'il remue les bras, son ombre reste figée, c'est accepté. « Tout refaire » : une
+  animation du scénario en cours (`Game.tweens`), une interaction du joueur (objet pris,
+  levier, code accepté), un étage affiché, une pièce qui apparaît ou disparaît. Un nouvel objet
+  qui bouge tout seul s'ajoute à `#motionOf` ; une animation du scénario passe par
+  `game.tween`. La torche, elle, refait son ombre à chaque image.
+- Le moteur ne calcule les ombres qu'une fois par rendu : `shadowMap.autoUpdate` est coupé, et
   chaque rendu de la scène qui en a besoin les demande (`shadowMap.needsUpdate`).
 - **Zones** : une lampe n'éclaire que sa pièce, la lumière d'ambiance ne porte pas dans les
   pièces noires. Le masque s'applique à tout matériau de `materials.js` (`applyZones`), y
-  compris aux objets ajoutés en cours de partie.
+  compris aux objets ajoutés en cours de partie. Dans le shader, une lumière d'une autre zone,
+  ou hors de portée, est sautée : ni lecture d'ombre ni modèle physique pour elle (le correctif
+  de la boucle des lumières ponctuelles, `LIGHTS_BEGIN`). Le démarrage échoue si three.js
+  change ce code.
 - **Reflets d'ambiance** (`buildReflections`, `RENDER.reflections`) : ce que renvoient le
   marbre, le vernis et le métal quand aucune lampe ne s'y reflète. C'est le pendant brillant
   de la lumière d'ambiance : le masque l'éteint avec elle. Sans eux, un métal resterait noir.
@@ -72,8 +89,24 @@ défauts.
   rend en haute dynamique dans une image hors écran, anticrénelée, puis applique l'occlusion
   ambiante, le bloom et la sortie. Les shaders se compilent pour cette image
   (`post.sceneTarget`), pas pour l'écran.
+- La chaîne est tenue à la main, sans `EffectComposer` : la scène se dessine une seule fois,
+  dans `sceneTarget` (avec une texture de profondeur, que three.js résout de l'image
+  multi-échantillonnée). **Rien d'autre ne s'y dessine** : chaque rendu qui finit dans une
+  cible multi-échantillonnée en fait résoudre de nouveau tous les échantillons, couleur et
+  profondeur. Les effets travaillent dans `workTarget`, sans anticrénelage ni profondeur :
+  l'occlusion y copie la scène et s'y mêle (sortie par défaut de `GTAOPass`), le bloom s'y
+  ajoute, la sortie la lit. Occlusion coupée mais bloom actif : la scène y est d'abord copiée.
+  Sans effets (caméras de surveillance), la sortie lit `sceneTarget` directement. Un effet
+  réglé à zéro saute sa passe.
 - **Occlusion ambiante** : l'ombre de contact qui pose les meubles au sol et creuse les
-  coins. Les objets transparents et la poussière n'y comptent pas.
+  coins. Elle lit la profondeur de la scène (normales reconstruites depuis elle), sans
+  redessiner la scène, à demi-résolution (`occlusion.scale`), sur 8 échantillons
+  (`occlusion.samples`) débruités sur 8 (`occlusion.denoise`, 16 par défaut dans three.js :
+  pas de grain visible à 8). Ce qui n'écrit pas la profondeur n'y compte pas : vitres, pluie,
+  décalcomanies et plaques transparentes, halos, poussière, verres des modèles
+  (`depthWrite: false`). Un objet transparent qui ne doit pas y compter coupe donc
+  `depthWrite`. Exception voulue : les bouteilles à lancer (opacité 0,85), presque pleines,
+  écrivent la profondeur et posent leur ombre de contact.
 - **Bloom** : seul ce qui dépasse le blanc rayonne (seuil à 1). On ne baisse pas le seuil
   pour « faire briller » : on rend la source plus lumineuse.
 - **Sortie** : compression neutre des hautes lumières (`NeutralToneMapping`). Elle ne touche
@@ -144,15 +177,83 @@ défauts.
 ## 7. Régler et vérifier
 
 - Tous les réglages sont dans `RENDER` de `src/config.js` (post-traitement, reflets, ombres
-  des lampes) et `ATMOSPHERE` (poussière, halos, souffle). Les finitions sont dans `FINISH`.
+  des lampes, résolution) et `ATMOSPHERE` (poussière, halos, souffle). Les finitions sont
+  dans `FINISH`.
 - `node tools/capturer.mjs <dossier> <vue>...` prend des captures de vues choisies, à
   comparer avant et après un changement. Il tourne en WebGL logiciel : les images sont
-  fidèles, les performances ne s'y mesurent pas.
-- **Coût** : ce rendu pèse plus que l'ancien (matériaux physiques, deux rendus de la scène
-  par image, douze rendus d'ombre pour deux lampes). Il vise un ordinateur avec carte
-  graphique. Pour un appareil modeste, les leviers sont, dans l'ordre : `lampShadows.count`
-  à 0, `occlusion.intensity` à 0, `samples` à 0, puis `MAX_PIXEL_RATIO` à 1. Il n'y a pas
-  encore de réglage de qualité en jeu.
+  fidèles, les performances ne s'y mesurent pas. Le sol tire ses dalles au hasard à chaque
+  chargement : pour comparer deux versions pixel à pixel, fixer `Math.random` dans la page
+  avant le chargement (une graine), en laissant à three.js un flux à part (il en tire pour
+  chaque objet créé).
+
+## 8. Performance
+
+**Mesures** (novembre 2026, Chrome sur une puce graphique Intel intégrée, canvas de 2722 ×
+1491, avant le chantier ci-dessous) : une image coûtait 52 à 65 ms (15 à 19 images par
+seconde).
+
+- L'occlusion ambiante à elle seule : environ 36 ms. La passe `GTAOPass` tournait en pleine
+  résolution et redessinait toute la scène pour ses normales.
+- La passe de scène (anticrénelage ×4, haute dynamique, 9 lumières ponctuelles et la
+  torche) : 17 à 23 ms ; à moitié moins de pixels, 12 ms.
+- Côté processeur, 14 ms de JavaScript par image : 3,6 ms pour les 13 rendus d'ombre, 5,8 ms
+  pour l'occlusion (un second parcours de la scène, et deux parcours des 8 600 objets des sept
+  étages pour cacher puis remontrer les transparents), 4,5 ms pour la scène.
+- Un étage de chambres envoyait 860 appels de rendu et 250 000 triangles par passe : toutes
+  les chambres étaient dessinées, même derrière leurs portes fermées.
+
+**Ce qui a été fait** en réponse :
+
+- **Une seule passe de scène** : l'occlusion lit la profondeur de la scène au lieu de la
+  redessiner, à demi-résolution et sur 8 échantillons (section 4).
+- **Lumières sautées** : une lumière d'une autre zone ou hors de portée ne coûte plus le
+  modèle physique en chaque pixel (section 3).
+- **Ombres à la demande** : une ombre de plafonnier n'est refaite que si quelque chose bouge
+  à sa portée, monstre immobile exclu (section 3).
+- **Pièces cachées** : le mobilier d'une chambre déclarée (`floor.rooms`) vit dans un groupe
+  à elle (`room.group`, enfant de celui de l'étage, sans transformation), dessiné seulement
+  si l'œil est dans la pièce (ou sur le seuil d'une de ses portes) ou si l'une des portes qui
+  touchent ses cases est entrouverte (`cullRooms` de `world.js`, pour l'œil de chaque vue :
+  joueur, caméra de surveillance). Les accessoires de l'étage (`level.props`), les monstres et
+  les objets lancés restent dans le groupe de l'étage, toujours dessinés. Un objet qui doit se
+  voir porte fermée n'a pas sa place dans un gabarit d'aménagement.
+- **Résolution adaptée** (`src/resolution.js`) : le rendu compte au plus
+  `RENDER.resolution.pixels` pixels (1080p), sans dépasser `MAX_PIXEL_RATIO` ni la densité
+  de l'écran. Un régulateur suit le temps d'image lissé pendant que le monde vit et descend
+  d'un cran (`steps` : 1 ; 0,85 ; 0,7 ; 0,6 ; 0,5 du rapport permis) sous 48 images par
+  seconde tenues 1 s ; il remonte à 57 tenues 4 s, sauf si ce cran a échoué il y a moins de
+  60 s de jeu. Une image de plus de `ignoreAbove` (0,25 s) n'est pas comptée (onglet en
+  arrière-plan, compilation) : à 0,1 s, une machine sous 10 images par seconde voyait toutes
+  ses images ignorées et ne baissait jamais. Une taille en pixels (les grains de poussière)
+  se rapporte à la hauteur du canvas, qui suit le cran.
+
+**Mesures après ces changements** (novembre 2026, même machine, canvas de 1907 × 1153, soit
+2,2 millions de pixels) : une image coûte 21 à 24 ms au lieu de 52 à 65, le JavaScript 3 à
+5 ms au lieu de 14. Dans le couloir du 2e : scène 11,6 ms, calcul de l'occlusion 6,5 ms,
+mélange de l'occlusion 1,9 ms, bloom 3,1 ms, sortie 0,4 ms. D'où un second passage :
+
+- **Plus rien dans la cible anticrénelée après la scène** : mélanger l'occlusion y coûtait
+  1,9 ms contre 0,2 ms dans une cible sans anticrénelage, le bloom 3,1 ms contre 1,1 ms ; une
+  copie plein écran coûte 0,3 ms. D'où `workTarget` (section 4).
+- **Débruitage de l'occlusion sur 8 échantillons** au lieu de 16 : le calcul passe de 6,5 à
+  3,9 ms.
+
+**Mesures finales** (novembre 2026, même machine, même canvas) : une image coûte 15 à 18 ms
+(hall 15,9 ; couloir du 2e 17,8 ; chambre à la torche 14,8 ; parking 15,5), le JavaScript 3 à
+4 ms. Refaire toutes les ombres des lampes n'ajoute pas 1 ms. Un cran plus bas (0,85), le
+couloir tombe à 12,7 ms ; deux crans (0,7), à 9 ms. La vraie boucle du jeu, monde vivant,
+coûte autant : 15 à 18 ms.
+
+**Comment mesurer** : pas avec `requestAnimationFrame`, que le navigateur bride dès que la
+fenêtre n'est pas au premier plan. Arrêter la boucle (`renderer.setAnimationLoop(null)`),
+exécuter trente rendus à la suite, puis forcer la carte graphique à finir par une lecture
+d'un pixel (`gl.readPixels`) : le temps écoulé divisé par trente est le coût d'une image.
+`gl.finish()` seul ne suffit pas dans Chrome. Vérifier d'abord quelle carte sert
+(`WEBGL_debug_renderer_info`) : sur un portable à deux cartes, Chrome prend l'intégrée.
+
+**Leviers restants**, pour un appareil plus modeste encore, dans l'ordre : `lampShadows.count`
+à 0, `occlusion.intensity` à 0, `samples` à 0, un dernier cran de résolution plus bas. Il n'y
+a pas encore de réglage de qualité en jeu.
 
 ## Pistes
 

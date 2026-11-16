@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CELL, DOOR_HEIGHT, PLAYER, THROW, WALL_HEIGHT, WINDOW } from './config.js';
 import { ALARM_TIME } from './puzzle.js';
 import { FURNITURE, ROOM_LAYOUTS } from './levels.js';
-import { DOOR_CHARS, NEIGHBORS, STAIR_CHARS, WALL_LIKE, cellCenter, wallFace } from './grid.js';
+import { DOOR_CHARS, NEIGHBORS, STAIR_CHARS, WALL_LIKE, cellCenter, toCell, wallFace } from './grid.js';
 import { FlickerLight } from './lights.js';
 import { flat, material } from './materials.js';
 import { instantiate } from './models.js';
@@ -177,6 +177,7 @@ export function buildFloor(level, models, { grids, labels, index }) {
   addWindows(floor);
   addDoors(floor);
   addShutter(floor);
+  floor.rooms.forEach((room) => enclose(floor, room));
   floor.rooms.forEach((room) => furnishRoom(floor, room));
   level.props.forEach((def) => addProp(floor, def));
   floor.throwables = level.throwables.map((def) => placeThrowable(floor, def));
@@ -188,6 +189,45 @@ export function buildFloor(level, models, { grids, labels, index }) {
 }
 
 // --- Pièces ------------------------------------------------------------------------------
+
+/**
+ * Groupe de la pièce `room`, enfant de celui de l'étage, où se range son mobilier : on ne le
+ * dessine que si l'œil peut voir dans la pièce (`cullRooms`). Sa transformation reste
+ * l'identité : le mobilier s'y pose en coordonnées du monde (placeModel, bedOf).
+ * `room.doors` : les portes qui touchent ses cases (celle d'une suite, entre salon et
+ * chambre, compte pour les deux) ; `room.sight` : les cases d'où l'œil la voit portes
+ * fermées, les siennes et les seuils de ces portes.
+ */
+function enclose(floor, room) {
+  const { grid } = floor;
+  room.group = new THREE.Group();
+  room.group.name = `pièce ${room.number ?? room.name ?? room.layout}`;
+  floor.group.add(room.group);
+  const touches = (door) => room.cells.some(([x, z]) => Math.abs(x - door.cell[0]) + Math.abs(z - door.cell[1]) === 1);
+  room.doors = floor.doors.filter(touches);
+  room.sight = new Set([...room.cells, ...room.doors.map((door) => door.cell)].map(([x, z]) => grid.key(x, z)));
+}
+
+/** Une porte entrebâillée laisse voir la pièce. */
+const isAjar = (door) => door.openness > 0;
+
+/**
+ * Ne laisse dessiner que les pièces où l'œil (`eye`, en mètres) peut voir : celle où il se
+ * trouve (ou sur le seuil d'une de ses portes), et celles dont une porte n'est pas tout à fait
+ * fermée. À rappeler pour l'œil de chaque vue (joueur, caméra de surveillance). Renvoie vrai
+ * si une pièce vient d'apparaître ou de disparaître (ses ombres sont à refaire).
+ */
+export function cullRooms(floor, eye) {
+  const here = floor.grid.key(toCell(eye.x), toCell(eye.z));
+  let changed = false;
+  for (const room of floor.rooms) {
+    const visible = room.sight.has(here) || room.doors.some(isAjar);
+    if (room.group.visible === visible) continue;
+    room.group.visible = visible;
+    changed = true;
+  }
+  return changed;
+}
 
 /** Revêtement de sol de chaque case (null : pas de sol, mur ou trémie de l'escalier). */
 function floorStyles(grid, level, rooms) {
@@ -517,11 +557,12 @@ function addShutter(floor) {
 // --- Mobilier ----------------------------------------------------------------------------
 
 /**
- * Meuble (entrée de FURNITURE ou modèle nommé) posé au point donné, tourné de `yaw` (rad).
+ * Meuble (entrée de FURNITURE ou modèle nommé) posé au point donné, tourné de `yaw` (rad),
+ * dans `parent` : le groupe de l'étage, ou celui d'une pièce, tous deux sans transformation.
  * Le centre de son empreinte tombe sur le point et sa base à la hauteur voulue, où que soit
  * l'origine du fichier : beaucoup de modèles l'ont décalée (une télé, un lit, un sac).
  */
-function placeModel(floor, def, { x, z, y = null, yaw = 0 }) {
+function placeModel(floor, def, { x, z, y = null, yaw = 0 }, parent = floor.group) {
   const preset = def.f ? FURNITURE[def.f] : { model: def.model, scale: 1, turn: 0 };
   if (!preset) throw new Error(`Meuble inconnu : ${def.f}`);
   const source = floor.models.get(preset.model);
@@ -530,7 +571,7 @@ function placeModel(floor, def, { x, z, y = null, yaw = 0 }) {
   object.scale.setScalar((def.scale ?? 1) * preset.scale);
   object.rotation.y = yaw + deg(preset.turn);
   object.position.set(x, y ?? floor.grid.heightAt(x, z), z);
-  floor.group.add(object);
+  parent.add(object);
   object.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(object);
   const center = box.getCenter(new THREE.Vector3());
@@ -567,7 +608,7 @@ function block(floor, object) {
   floor.grid.addObstacle({ minX: min.x, maxX: max.x, minZ: min.z, maxZ: max.z, top: max.y });
 }
 
-/** Aménage une chambre selon son gabarit, dans son repère (voir ROOM_LAYOUTS). */
+/** Aménage une chambre selon son gabarit, dans son repère (voir ROOM_LAYOUTS) et dans son groupe. */
 function furnishRoom(floor, room) {
   const layout = room.layoutDef;
   if (!layout) throw new Error(`Aménagement inconnu : ${room.layout}`);
@@ -575,7 +616,7 @@ function furnishRoom(floor, room) {
     const { x, z } = room.toWorld(item.u, item.v);
     const yaw = room.yaw + deg(item.angle ?? 0);
     if (item.f) {
-      placeModel(floor, item, { x, z, y: item.y ?? null, yaw });
+      placeModel(floor, item, { x, z, y: item.y ?? null, yaw }, room.group);
       continue;
     }
     const object = makeRoomItem(floor, room, item);
@@ -583,7 +624,7 @@ function furnishRoom(floor, room) {
     // La hauteur propre de l'objet (une décalcomanie décollée du sol) s'ajoute à celle de sa pose.
     object.position.set(x, (item.y ?? 0) + object.position.y, z);
     object.rotation.y = yaw;
-    floor.group.add(object);
+    room.group.add(object);
   }
 }
 

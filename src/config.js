@@ -24,7 +24,9 @@ export const MAX_PIXEL_RATIO = 2;
  * Rendu (postprocess.js, lighting.js). La scène est rendue en haute dynamique, hors écran,
  * anticrénelée sur `samples` échantillons, puis traitée :
  * - `occlusion` : ombre de contact dans les coins et sous les meubles, sur `radius` m ;
- *   `intensity` : 0 sans effet, 1 pleine ;
+ *   `intensity` : 0 sans effet, 1 pleine. Elle se calcule à `scale` fois la largeur et la
+ *   hauteur de l'image (0,5 : un quart des pixels), sur `samples` échantillons par pixel,
+ *   puis se débruite sur `denoise` échantillons ;
  * - `bloom` : ce qui dépasse la clarté `threshold` (1 : le blanc de l'écran) rayonne autour
  *   de soi, de `strength`, sur une tache de taille `radius` (0 à 1). Seules les ampoules
  *   (`bulbGlow` fois leur couleur) et les reflets vifs le dépassent ;
@@ -32,17 +34,34 @@ export const MAX_PIXEL_RATIO = 2;
  * `reflections` : force des reflets d'ambiance sur ce qui brille (marbre, métal, vernis),
  * là où porte la lumière d'ambiance.
  * `lampShadows` (lighting.js) : les `count` lampes les plus proches de l'œil projettent des
- * ombres (six rendus de l'étage chacune, par image), sur des cartes de `size` px de côté par
- * face ; leur ombre s'efface entre `fade[0]` et `fade[1]` m de l'œil.
+ * ombres (six rendus de l'étage chacune, refaits seulement quand quelque chose bouge à leur
+ * portée), sur des cartes de `size` px de côté par face ; leur ombre s'efface entre `fade[0]`
+ * et `fade[1]` m de l'œil.
+ * `resolution` (resolution.js) : le rendu compte au plus `pixels` pixels (1080p), sans
+ * dépasser MAX_PIXEL_RATIO ni la densité de l'écran. Un régulateur suit le temps d'image lissé
+ * (sur `smoothing` s, images de plus de `ignoreAbove` s ignorées) pendant que le monde vit :
+ * sous `lower.fps` images par seconde pendant `lower.seconds` s, il descend d'un cran de
+ * `steps` (fraction du rapport de pixels permis) ; à `raise.fps` tenues `raise.seconds` s, il
+ * remonte d'un cran, sauf si ce cran a échoué il y a moins de `retryAfter` s de jeu.
  */
 export const RENDER = {
   samples: 4,
   exposure: 1,
   reflections: 0.25,
-  occlusion: { radius: 0.5, intensity: 0.85 },
+  occlusion: { radius: 0.5, intensity: 0.85, scale: 0.5, samples: 8, denoise: 8 },
   bloom: { threshold: 1, strength: 0.3, radius: 0.55 },
   bulbGlow: 2.5,
   lampShadows: { count: 2, size: 512, fade: [6, 9.5] },
+  resolution: {
+    pixels: 2.2e6,
+    steps: [1, 0.85, 0.7, 0.6, 0.5],
+    lower: { fps: 48, seconds: 1 },
+    raise: { fps: 57, seconds: 4 },
+    retryAfter: 60,
+    smoothing: 0.25,
+    // Assez haut pour qu'une machine sous 10 images par seconde soit mesurée, et baisse.
+    ignoreAbove: 0.25,
+  },
 };
 
 /**

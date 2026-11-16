@@ -121,6 +121,8 @@ export function installLights(scene) {
     const light = new THREE.PointLight(0x000000, 0);
     if (i < count) {
       light.castShadow = true;
+      // Refaite à la demande seulement (`illuminate`) : six rendus de l'étage par ombre.
+      light.shadow.autoUpdate = false;
       light.shadow.mapSize.setScalar(size);
       light.shadow.camera.near = 0.1;
       light.shadow.bias = -0.004;
@@ -132,7 +134,31 @@ export function installLights(scene) {
   }
 }
 
+/**
+ * Ombres des lampes, recalculées à la demande (`shadow.autoUpdate` coupé, `installLights`) :
+ * pour chaque lumière à ombre, la lampe dont sa carte d'ombre tient l'image (`undefined` tant
+ * qu'elle n'en tient aucune), et si un objet mobile était à sa portée au dernier appel
+ * d'`illuminate` (son ombre est à effacer quand il s'en va).
+ */
+const shadowLamps = [];
+const moversWereNear = [];
+
+/** Lampes de l'étage éclairé, de la plus proche de l'œil à la plus lointaine ; entrées réutilisées d'une image à l'autre. */
+const ranked = [];
+const rankPool = [];
 const byDistance = (a, b) => a.distance - b.distance;
+
+/** Rien ne bouge, mais rien ne garantit les ombres : tout est à refaire (valeur par défaut d'`illuminate`). */
+const UNKNOWN_MOTION = Object.freeze({ movers: Object.freeze([]), all: true });
+
+/** Vrai si l'un des `movers` ({ x, z }) est à portée de `lamp` (à plat ; une portée nulle est infinie). */
+function inReach(lamp, movers) {
+  if (lamp.distance === 0) return movers.length > 0;
+  for (const mover of movers) {
+    if (Math.hypot(mover.x - lamp.position.x, mover.z - lamp.position.z) < lamp.distance) return true;
+  }
+  return false;
+}
 
 /**
  * Éclaire les prochains rendus comme l'étage `floor` vu de `eye` : sa carte de zones, et ses
@@ -140,27 +166,50 @@ const byDistance = (a, b) => a.distance - b.distance;
  * prennent les lumières à ombre ; leur ombre s'efface avec la distance (`RENDER.lampShadows.fade`),
  * si bien qu'elle est déjà presque partie quand une lampe plus proche prend sa place. Une
  * lampe garde sa lumière à ombre même éteinte : une lampe qui grésille ne fait pas sauter les
- * ombres de ses voisines. À rappeler à chaque image : les lampes clignotent.
+ * ombres de ses voisines. À rappeler avant chaque rendu : les lampes clignotent.
+ *
+ * `motion` dit ce qui bouge sur cet étage, pour ne refaire une ombre (six rendus de l'étage)
+ * que s'il le faut : `movers`, les positions ({ x, z }) des objets mobiles (monstres, portes
+ * qui pivotent, vantaux qui coulissent, objets en vol, rideau qui monte) ; `all`, quelque
+ * chose a bougé ou changé sans qu'on sache où. L'ombre d'une lampe est refaite quand sa
+ * lumière vient de prendre cette lampe (autre étage, autre œil), quand un objet mobile est à
+ * sa portée ou l'était à l'appel précédent (pour effacer son ombre), ou quand `all` le dit.
  */
-export function illuminate(floor, eye) {
-  if (floor.lamps.length > pointLights.length) {
-    throw new Error(`${floor.level.name} : ${floor.lamps.length} lampes, ${pointLights.length} au plus (LIGHTS_PER_FLOOR)`);
+export function illuminate(floor, eye, motion = UNKNOWN_MOTION) {
+  const { lamps } = floor;
+  if (lamps.length > pointLights.length) {
+    throw new Error(`${floor.level.name} : ${lamps.length} lampes, ${pointLights.length} au plus (LIGHTS_PER_FLOOR)`);
   }
   uniforms.zoneMap.value = floor.zones.texture;
   uniforms.zoneMapSize.value.copy(floor.zones.size);
-  const nearest = floor.lamps.map((lamp) => ({ lamp, distance: lamp.position.distanceTo(eye) })).sort(byDistance);
+  ranked.length = 0;
+  for (let i = 0; i < lamps.length; i++) {
+    const entry = rankPool[i] ?? (rankPool[i] = { lamp: null, distance: 0 });
+    entry.lamp = lamps[i];
+    entry.distance = lamps[i].position.distanceTo(eye);
+    ranked.push(entry);
+  }
+  ranked.sort(byDistance);
   const [fadeFrom, fadeTo] = RENDER.lampShadows.fade;
-  pointLights.forEach((light, i) => {
-    const { lamp, distance } = nearest[i] ?? {};
+  for (let i = 0; i < pointLights.length; i++) {
+    const light = pointLights[i];
+    const lamp = ranked[i]?.lamp ?? null;
     uniforms.pointLightZones.value[i] = lamp?.zone ?? 0;
     light.intensity = lamp?.intensity ?? 0;
-    if (!lamp) return;
-    light.position.copy(lamp.position);
-    light.color.copy(lamp.color);
-    light.distance = lamp.distance;
-    light.decay = lamp.decay;
-    if (light.castShadow) light.shadow.intensity = 1 - THREE.MathUtils.smoothstep(distance, fadeFrom, fadeTo);
-  });
+    if (lamp) {
+      light.position.copy(lamp.position);
+      light.color.copy(lamp.color);
+      light.distance = lamp.distance;
+      light.decay = lamp.decay;
+    }
+    if (!light.castShadow) continue;
+    if (lamp) light.shadow.intensity = 1 - THREE.MathUtils.smoothstep(ranked[i].distance, fadeFrom, fadeTo);
+    const near = lamp !== null && inReach(lamp, motion.movers);
+    // Jamais remis à faux ici : c'est le rendu des ombres qui le consomme (WebGLShadowMap).
+    if (motion.all || lamp !== shadowLamps[i] || near || moversWereNear[i]) light.shadow.needsUpdate = true;
+    shadowLamps[i] = lamp;
+    moversWereNear[i] = near;
+  }
 }
 
 /** Retourne `source` où `search` est remplacé, ou échoue si three.js a changé ce code. */
@@ -169,9 +218,20 @@ function patch(source, search, replacement) {
   return source.replace(search, () => replacement);
 }
 
+/**
+ * Boucle des lumières ponctuelles : une lumière d'une autre zone que le point dessiné, ou hors
+ * de portée (`getPointLightInfo` la dit alors invisible), ne coûte ni lecture d'ombre ni
+ * modèle physique (`RE_Direct`). La boucle est déroulée par three.js : chaque lumière garde
+ * son propre test.
+ */
 const POINT_LIGHT = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
-const LIGHTS_BEGIN = `${patch(THREE.ShaderChunk.lights_fragment_begin, POINT_LIGHT,
-  `${POINT_LIGHT}\n\t\tdirectLight.color *= step( abs( zoneHere - pointLightZones[ i ] ), 0.5 );`)}
+const POINT_LIGHT_END = `pointLightShadow.shadowCameraFar ) : 1.0;
+\t\t#endif
+\t\tRE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );`;
+const LIGHTS_BEGIN = `${patch(patch(THREE.ShaderChunk.lights_fragment_begin, POINT_LIGHT, `${POINT_LIGHT}
+\t\tdirectLight.visible = directLight.visible && abs( zoneHere - pointLightZones[ i ] ) < 0.5;
+\t\tif ( directLight.visible ) {`), POINT_LIGHT_END, `${POINT_LIGHT_END}
+\t\t}`)}
 #if defined( RE_IndirectDiffuse )
 	irradiance *= zoneAmbient;
 #endif`;

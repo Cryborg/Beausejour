@@ -24,8 +24,10 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 
 - **Aucune étape de build, aucun serveur de jeu.** Modules ES natifs, three.js r170 servi depuis
   `vendor/` par l'importmap de `index.html`, ses modules d'exemple (`GLTFLoader`, `DRACOLoader`,
-  `BufferGeometryUtils`, décodeur Draco, passes de post-traitement et leurs shaders) copiés de
-  la même version dans `vendor/addons/`, tels quels (paquet npm `three@0.170.0`).
+  `BufferGeometryUtils`, décodeur Draco, passes de post-traitement `GTAOPass`,
+  `UnrealBloomPass` et `OutputPass` avec leur `Pass.js` et leurs shaders, sans
+  `EffectComposer`) copiés de la même version dans `vendor/addons/`, tels quels (paquet npm
+  `three@0.170.0`). Rien n'y reste que plus rien n'importe.
   Les modules ne se chargent pas en `file://` ; il faut un serveur statique (`./jouer.sh`).
 - **Une seule source par donnée** :
   - le niveau : `src/levels.js` (cartes ASCII, chambres, `ROOM_LAYOUTS`, `FURNITURE`,
@@ -153,14 +155,29 @@ suite. La méthode, les valeurs éprouvées et les leviers de performance : `doc
 - **Textures** : chacune déclare sa matière par `surface` (`{ finish, relief, clamp }`, dans
   `canvasTexture` ou `imageTexture`) ; `material({ map })` la lit. Le relief est une carte de
   normales tirée du dessin (la clarté tient lieu de hauteur).
-- **Post-traitement** (`postprocess.js`) : la scène ne se dessine jamais droit sur l'écran.
-  Elle est rendue en haute dynamique hors écran, puis passe par l'occlusion ambiante, le bloom
-  et une compression neutre des hautes lumières (`NeutralToneMapping`, qui laisse intactes les
-  teintes réglées par `matchColor`). Seul ce qui dépasse le blanc rayonne : on rend une source
-  plus lumineuse, on ne baisse pas le seuil du bloom. Réglages dans `RENDER` de `config.js`.
+- **Post-traitement** (`postprocess.js`, chaîne tenue à la main, sans `EffectComposer`) : la
+  scène ne se dessine jamais droit sur l'écran. Elle est rendue une seule fois, en haute
+  dynamique, dans `post.sceneTarget`, puis l'occlusion ambiante (qui lit sa profondeur, à
+  demi-résolution, sans redessiner la scène), le bloom et une compression neutre des hautes
+  lumières (`NeutralToneMapping`, qui laisse intactes les teintes réglées par `matchColor`).
+  Seul ce qui dépasse le blanc rayonne : on rend une source plus lumineuse, on ne baisse pas
+  le seuil du bloom. Un objet transparent qui ne doit pas compter dans l'occlusion n'écrit pas
+  la profondeur (`depthWrite: false`). Rien d'autre que la scène ne se dessine dans
+  `sceneTarget`, multi-échantillonnée (chaque rendu de plus y refait la résolution de tous
+  ses échantillons) : les effets travaillent dans `post.workTarget`, sans anticrénelage.
+  Réglages dans `RENDER` de `config.js`.
 - **Ombres** : la torche, et les `RENDER.lampShadows.count` lampes les plus proches de l'œil.
-  Elles ne se recalculent qu'une fois par image (`shadowMap.autoUpdate` coupé) : tout nouveau
-  rendu de la scène qui en a besoin pose `shadowMap.needsUpdate`.
+  Le moteur ne les calcule qu'une fois par rendu (`shadowMap.autoUpdate` coupé : tout nouveau
+  rendu de la scène qui en a besoin pose `shadowMap.needsUpdate`), et une ombre de lampe n'est
+  refaite que si sa lumière change de lampe ou si quelque chose bouge à sa portée
+  (`illuminate`, objets mobiles dressés par `Game.#motionOf` ; un monstre n'y compte que s'il
+  s'est déplacé, son ombre reste figée quand il remue sur place). Tout nouvel objet qui bouge
+  seul s'y déclare ; une animation du scénario passe par `game.tween` (pendant une animation,
+  toutes les ombres sont refaites).
+- **Résolution** (`resolution.js`) : le rendu compte au plus `RENDER.resolution.pixels`
+  pixels, sans dépasser `MAX_PIXEL_RATIO` ni la densité de l'écran, et un régulateur la baisse
+  d'un cran quand la machine ne suit pas, puis la remonte. Une seule fonction redimensionne
+  (`Game.#resize`). Une taille en pixels du rendu se rapporte à la hauteur du canvas.
 - Un shader écrit à la main (la poussière) écrit dans une image linéaire, pas dans l'écran.
 - **Architecture** : ce qui a une épaisseur est un volume, pas un dessin sur le mur. `trim.js`
   pose plinthe, lambris, cimaise et corniche (chemin de câbles au parking) le long de chaque
@@ -170,7 +187,7 @@ suite. La méthode, les valeurs éprouvées et les leviers de performance : `doc
 ## Rendu : pièges connus
 
 - Lampes et lumières sont deux choses. Une lampe d'étage (`Lamp` de `lighting.js` : plafonnier,
-  cabine d'ascenseur) n'a pas de lumière à elle : `illuminate(étage, œil)` fait jouer les lampes
+  cabine d'ascenseur) n'a pas de lumière à elle : `illuminate(étage, œil, mouvement)` fait jouer les lampes
   de l'étage affiché par les lumières de la scène, à chaque image. Les plus proches de l'œil
   projettent des ombres ; les autres traverseraient les murs : `lighting.js` découpe donc
   chaque étage en zones (pièces séparées par des murs ou des portes) et n'éclaire un point
@@ -180,8 +197,18 @@ suite. La méthode, les valeurs éprouvées et les leviers de performance : `doc
   projecteur) échappe au masque.
 - Allumer ou éteindre une lampe se fait par son intensité (`Lamp.intensity`), jamais en
   ajoutant ou retirant une lumière de la scène : leur nombre est fixe.
-- Pas de look low poly ni rétro pixelisé (c'était celui de Crunch) : rendu en pleine
-  résolution, anticrénelé (`MAX_PIXEL_RATIO`), et des textures aussi riches que possible.
+- Le correctif de la boucle des lumières ponctuelles (`LIGHTS_BEGIN` de `lighting.js`) saute
+  une lumière d'une autre zone ou hors de portée (ni ombre ni modèle physique). Si three.js
+  change ce code, `patch` fait échouer le démarrage : on adapte le correctif, on ne le retire pas.
+- Le mobilier d'une chambre déclarée (gabarit de `ROOM_LAYOUTS`) vit dans le groupe de sa
+  pièce (`room.group`, transformation identité : on y pose en coordonnées du monde), dessiné
+  seulement si l'œil est dans la pièce ou sur un de ses seuils, ou si une porte qui touche ses
+  cases est entrouverte (`cullRooms` de `world.js`, pour l'œil de chaque vue). Ce qui doit se
+  voir porte fermée va dans `level.props`, qui restent dans le groupe de l'étage. Le rayon de
+  visée ne tient pas compte de la visibilité : un objet caché reste derrière sa porte.
+- Pas de look low poly ni rétro pixelisé (c'était celui de Crunch) : rendu à la densité de
+  l'écran dans la limite du budget de pixels, anticrénelé, et des textures aussi riches que
+  possible. Le régulateur ne baisse la résolution que si la machine ne suit pas.
 - Effets d'ambiance, tous visuels, réglés dans `ATMOSPHERE` de `config.js` : poussière en
   suspension (`atmosphere.js`, des points qui suivent l'œil et ne brillent que dans le faisceau
   de la torche ou près d'un plafonnier allumé de la même zone), halo des ampoules allumées

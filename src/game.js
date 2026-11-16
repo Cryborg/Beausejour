@@ -3,11 +3,11 @@
 // même temps (leurs monstres rôdent et entendent les téléphones) ; seul celui du joueur
 // est dessiné et s'entend.
 import * as THREE from 'three';
-import { ATMOSPHERE, GAIT, INVENTORY, MAX_PIXEL_RATIO, MONSTER, NOISE, PHONE, PLAYER, RENDER, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
+import { ATMOSPHERE, GAIT, INVENTORY, MONSTER, NOISE, PHONE, PLAYER, RENDER, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
 import { Dust } from './atmosphere.js';
 import { ITEMS, Inventory } from './inventory.js';
 import { LEVELS, START_FLOOR } from './levels.js';
-import { buildFloor, drawAlarmDial, updateClocks, updateRain } from './world.js';
+import { buildFloor, cullRooms, drawAlarmDial, updateClocks, updateRain } from './world.js';
 import { Grid, cellCenter, toCell } from './grid.js';
 import { THROWABLES, buildShards } from './props.js';
 import { AudioEngine } from './audio.js';
@@ -24,6 +24,7 @@ import { clearSave, writeSave } from './save.js';
 import { TitleMenu } from './title-menu.js';
 import { applyZones, buildReflections, buildZoneMap, illuminate, installLights, setNightVision } from './lighting.js';
 import { PostProcess } from './postprocess.js';
+import { ResolutionRegulator, allowedPixelRatio } from './resolution.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -44,14 +45,28 @@ const MONITOR_RANGE = 7; // distance (m) sous laquelle l'écran de surveillance 
 const KEYPAD_DIGITS = '0123456789';
 
 export class Game {
+  /**
+   * Quelque chose a changé dans le décor sans qu'on sache où (un objet pris, un levier, un
+   * étage rechargé) : toutes les ombres des lampes sont à refaire au prochain rendu.
+   */
+  #sceneChanged = true;
+
+  /** Ce qui bouge sur l'étage éclairé, pour les ombres des lampes (`illuminate`) : refait à chaque rendu. */
+  #motion = { movers: [], all: true };
+
+  /** Position de chaque monstre au dernier rendu de son étage ({ x, z }, créée une fois par monstre). */
+  #monsterSeenAt = new Map();
+
   /** `models` : modèles 3D déjà chargés (models.js), posés dans les étages. */
   constructor(canvas, models) {
     // Pas d'anticrénelage du canvas : l'image y arrive déjà lissée par le post-traitement.
+    // Sa résolution, elle, suit la machine (`#resize`, resolution.js).
     this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    this.regulator = new ResolutionRegulator();
     this.renderer.shadowMap.enabled = true;
-    // Une image compte plusieurs rendus de la scène (postprocess.js) : les ombres ne se
-    // recalculent qu'au premier, à la demande (`shadowMap.needsUpdate`).
+    // Une image peut compter plusieurs rendus de la scène (l'écran de surveillance) : les
+    // ombres ne se recalculent qu'à la demande (`shadowMap.needsUpdate`), une fois par rendu,
+    // et seulement celles qui en ont besoin (`illuminate`).
     this.renderer.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(BACKGROUND);
@@ -181,10 +196,48 @@ export class Game {
     this.#showOnly(current);
   }
 
-  /** Affiche l'étage `floor` seul, éclairé pour qui le regarde de `eye` (l'œil du joueur, à défaut). */
-  #showOnly(floor, eye = this.camera.position) {
+  /**
+   * Affiche l'étage `floor` seul, avec les seules pièces que voit `eye` (l'œil du joueur, à
+   * défaut), et l'éclaire pour lui. `changed` : quelque chose a changé dans le décor sans
+   * qu'on sache où, toutes les ombres des lampes sont à refaire.
+   */
+  #showOnly(floor, eye = this.camera.position, changed = true) {
     for (const f of this.floors) f.group.visible = f === floor;
-    illuminate(floor, eye);
+    const roomsChanged = cullRooms(floor, eye);
+    illuminate(floor, eye, this.#motionOf(floor, changed || roomsChanged));
+  }
+
+  /**
+   * Ce qui bouge sur l'étage `floor` (lighting.js) : ses monstres qui se sont déplacés depuis
+   * le rendu précédent de l'étage, les portes qui pivotent, les vantaux de l'ascenseur qui
+   * coulissent, le rideau qui monte, les objets lancés en vol. Un monstre sur place (aux
+   * aguets, endormi) n'y compte pas : s'il remue les bras, son ombre reste figée, c'est
+   * accepté. `all` : tout est à refaire. Le même objet sert à chaque rendu.
+   */
+  #motionOf(floor, all) {
+    const motion = this.#motion;
+    const { movers } = motion;
+    motion.all = all;
+    movers.length = 0;
+    for (const monster of floor.monsters) {
+      const { x, z } = monster.position;
+      let seen = this.#monsterSeenAt.get(monster);
+      if (!seen) this.#monsterSeenAt.set(monster, (seen = { x: NaN, z: NaN }));
+      if (seen.x === x && seen.z === z) continue;
+      seen.x = x;
+      seen.z = z;
+      movers.push(monster.position);
+    }
+    for (const door of floor.doors) {
+      if (door.openness !== door.target) movers.push(door.position);
+    }
+    const { elevator, shutter } = floor;
+    if (elevator.openness !== elevator.target) movers.push(elevator.doorPosition);
+    if (shutter?.opening && shutter.openness < 1) movers.push(shutter.object.position);
+    if (floor === this.floor) {
+      for (const projectile of this.projectiles) movers.push(projectile.mesh.position);
+    }
+    return motion;
   }
 
   // --- API utilisée par le scénario ------------------------------------------
@@ -197,6 +250,7 @@ export class Game {
   }
 
   removeInteractable(entry, { keepObject = false } = {}) {
+    this.#sceneChanged = true;
     const list = entry.floor.interactables;
     list.splice(list.indexOf(entry), 1);
     if (!keepObject) entry.object.removeFromParent();
@@ -454,32 +508,45 @@ export class Game {
   // --- Boucle -----------------------------------------------------------------
 
   #frame() {
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    // Temps réel écoulé depuis l'image précédente : la cadence, que suit le régulateur.
+    const elapsed = this.clock.getDelta();
+    const dt = Math.min(elapsed, 0.05);
     this.input.pollPad();
     if (this.input.consumePressed('PadStart')) this.#togglePause();
     if (MENU_STATES.has(this.state)) this.#navigateMenu();
     if (this.state !== 'title' && this.state !== 'paused') this.#update(dt, this.clock.elapsedTime);
     this.input.endFrame();
+    // Une animation du scénario bouge on ne sait quoi : toutes les ombres sont à refaire.
+    const changed = this.#sceneChanged || this.tweens.length > 0;
+    this.#sceneChanged = false;
     if (this.state === 'camera') {
-      this.#renderSecurityView(null, window.innerWidth / window.innerHeight);
-      return;
+      this.#renderSecurityView(null, window.innerWidth / window.innerHeight, changed);
+    } else {
+      if (this.floor === this.security.home && this.security.monitorPosition.distanceTo(this.camera.position) < MONITOR_RANGE) {
+        this.#renderSecurityView(this.securityFeed, FEED_ASPECT, changed);
+      }
+      this.#showOnly(this.floor, this.camera.position, changed);
+      this.post.render(this.camera);
     }
-    if (this.floor === this.security.home && this.security.monitorPosition.distanceTo(this.camera.position) < MONITOR_RANGE) {
-      this.#renderSecurityView(this.securityFeed, FEED_ASPECT);
-    }
-    illuminate(this.floor, this.camera.position);
-    this.post.render(this.camera);
+    this.#regulate(elapsed);
+  }
+
+  /** Le régulateur de résolution compte les images où le monde vit, et peut changer de cran. */
+  #regulate(elapsed) {
+    if (!ACTIVE_STATES.has(this.state)) this.regulator.idle();
+    else if (this.regulator.update(elapsed)) this.#resize();
   }
 
   /**
    * Rendu depuis la caméra choisie, en vision nocturne, vers l'écran (`target` null) ou le
-   * moniteur. La caméra peut filmer un autre étage : on l'affiche le temps du rendu.
+   * moniteur. La caméra peut filmer un autre étage : on l'affiche le temps du rendu (le
+   * rendu suivant affiche le sien). `changed` : voir `#showOnly`.
    */
-  #renderSecurityView(target, aspect) {
+  #renderSecurityView(target, aspect, changed) {
     const { ambient, scene, renderer } = this;
     const view = this.security.current;
     view.setAspect(aspect);
-    this.#showOnly(view.floor, view.camera.getWorldPosition(this.viewpoint));
+    this.#showOnly(view.floor, view.camera.getWorldPosition(this.viewpoint), changed);
     const saved = { sky: ambient.color.clone(), ground: ambient.groundColor.clone(), intensity: ambient.intensity, fogFar: scene.fog.far };
     ambient.color.copy(NIGHT_VISION.sky);
     ambient.groundColor.copy(NIGHT_VISION.ground);
@@ -501,7 +568,6 @@ export class Game {
     ambient.groundColor.copy(saved.ground);
     ambient.intensity = saved.intensity;
     scene.fog.far = saved.fogFar;
-    this.#showOnly(this.floor);
   }
 
   #update(dt, time) {
@@ -579,7 +645,11 @@ export class Game {
     if (input.consumePressed('KeyH', 'PadY')) this.hud.toggleHelp();
     const target = this.#findInteractable();
     this.hud.setPrompt(target ? `[${input.label('interact')}] ${target.label}` : '');
-    if (target && input.consumePressed('KeyE', 'PadA')) target.entry.use();
+    if (target && input.consumePressed('KeyE', 'PadA')) {
+      // Le scénario peut y déplacer, montrer ou retirer n'importe quoi (story.js).
+      this.#sceneChanged = true;
+      target.entry.use();
+    }
   }
 
   /**
@@ -787,6 +857,8 @@ export class Game {
   }
 
   #closeOverlay() {
+    // Un code accepté, un choix fait : le scénario a pu changer le décor.
+    this.#sceneChanged = true;
     this.overlay = null;
     this.hud.hideOverlays();
     if (this.state === 'overlay') this.state = 'play';
@@ -949,6 +1021,7 @@ export class Game {
 
   #setFloor(floor) {
     this.floor = floor;
+    // Toutes les ombres de l'étage seront refaites au prochain rendu (`changed` par défaut).
     this.#showOnly(floor);
     this.#clearProjectiles();
   }
@@ -1100,10 +1173,17 @@ export class Game {
     window.addEventListener('blur', () => this.#requestPause());
   }
 
+  /**
+   * Taille du rendu : la fenêtre, à la densité de pixels permise (budget de pixels, écran,
+   * MAX_PIXEL_RATIO) réduite du cran choisi par le régulateur. À chaque redimensionnement de
+   * la fenêtre et à chaque changement de cran.
+   */
   #resize() {
     const { innerWidth: w, innerHeight: h } = window;
+    this.renderer.setPixelRatio(allowedPixelRatio(w, h, window.devicePixelRatio) * this.regulator.scale);
     this.renderer.setSize(w, h);
-    this.post.setSize(w, h, this.renderer.getPixelRatio());
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.post.setSize(size.x, size.y);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }

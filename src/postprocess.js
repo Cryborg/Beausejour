@@ -3,54 +3,59 @@
 // l'occlusion ambiante (ombre de contact), le bloom (les ampoules rayonnent) et la sortie, qui
 // comprime les hautes lumières au lieu de les brûler et convertit vers l'écran. Réglages :
 // RENDER de config.js.
+//
+// La chaîne est tenue à la main, sans EffectComposer : la scène se dessine une seule fois,
+// dans `sceneTarget` (anticrénelée), dont l'occlusion lit la profondeur. Rien d'autre ne s'y
+// dessine : chaque rendu qui finit dans une cible multi-échantillonnée en fait résoudre de
+// nouveau tous les échantillons, couleur et profondeur. Les effets travaillent donc dans
+// `workTarget`, sans anticrénelage : l'occlusion y copie la scène et s'y mêle, le bloom s'y
+// ajoute, puis la sortie l'envoie à l'écran.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RENDER } from './config.js';
-
-const isTransparent = (object) => [object.material ?? []].flat().some((material) => material.transparent);
-
-/**
- * Occlusion ambiante. Elle se calcule sur la profondeur et les normales des objets pleins :
- * ce qui est transparent (vitres, pluie, décalcomanies, halos) et la poussière n'y comptent
- * pas, sinon une vitre projetterait une ombre de contact sur ce qu'on voit à travers elle.
- */
-class OcclusionPass extends GTAOPass {
-  overrideVisibility() {
-    this.scene.traverse((object) => {
-      this._visibilityCache.set(object, object.visible);
-      if (object.isPoints || object.isLine || object.isSprite || isTransparent(object)) object.visible = false;
-    });
-  }
-}
 
 export class PostProcess {
   constructor(renderer, scene, camera) {
     this.renderer = renderer;
+    this.scene = scene;
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = RENDER.exposure;
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: RENDER.samples });
-    this.composer = new EffectComposer(renderer, target);
-    this.scenePass = new RenderPass(scene, camera);
-    this.occlusion = new OcclusionPass(scene, camera, 1, 1, undefined, { radius: RENDER.occlusion.radius });
-    this.occlusion.blendIntensity = RENDER.occlusion.intensity;
-    const { strength, radius, threshold } = RENDER.bloom;
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), strength, radius, threshold);
-    for (const pass of [this.scenePass, this.occlusion, this.bloom, new OutputPass()]) this.composer.addPass(pass);
+    /**
+     * Image où la scène est dessinée, anticrénelée. Sa profondeur est une texture (three.js la
+     * résout de l'image multi-échantillonnée) : l'occlusion la lit. Les shaders se compilent
+     * pour cette image (`renderer.compile`), pas pour l'écran, dont l'espace de couleur diffère.
+     */
+    this.sceneTarget = new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType,
+      samples: RENDER.samples,
+      depthTexture: new THREE.DepthTexture(1, 1),
+    });
+    /** Image où travaillent les effets, sans anticrénelage ni profondeur. */
+    this.workTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+    const { radius, samples, denoise, intensity } = RENDER.occlusion;
+    // Occlusion calculée sur la profondeur de la scène, normales reconstruites depuis elle. Ce
+    // qui n'écrit pas la profondeur (vitres, décalcomanies, halos, poussière) n'y compte donc
+    // pas. La passe est créée sans profondeur, puis branchée sur celle de la scène : passée au
+    // constructeur, three r170 y lit une cible de normales qu'il n'a pas créée (`setGBuffer`).
+    // Sa sortie par défaut copie la scène dans l'image de travail, puis l'y assombrit.
+    this.occlusion = new GTAOPass(null, camera, 1, 1, undefined, { radius, samples }, { samples: denoise });
+    this.occlusion.setGBuffer(this.sceneTarget.depthTexture);
+    this.occlusion.blendIntensity = intensity;
+    const { strength, radius: bloomRadius, threshold } = RENDER.bloom;
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), strength, bloomRadius, threshold);
+    this.output = new OutputPass();
+    this.output.renderToScreen = true;
   }
 
-  /**
-   * Image où la scène est dessinée : les shaders se compilent pour elle (`renderer.compile`),
-   * pas pour l'écran, dont l'espace de couleur diffère.
-   */
-  get sceneTarget() { return this.composer.readBuffer; }
-
-  setSize(width, height, pixelRatio) {
-    this.composer.setPixelRatio(pixelRatio);
-    this.composer.setSize(width, height);
+  /** Taille de l'image, en pixels du rendu (ceux du canvas). L'occlusion se calcule à `RENDER.occlusion.scale`. */
+  setSize(width, height) {
+    this.sceneTarget.setSize(width, height);
+    this.workTarget.setSize(width, height);
+    const { scale } = RENDER.occlusion;
+    this.occlusion.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+    this.bloom.setSize(width, height);
   }
 
   /**
@@ -59,12 +64,34 @@ export class PostProcess {
    * à zéro dans RENDER ne coûte rien : sa passe est sautée.
    */
   render(camera, { effects = true } = {}) {
-    // Les ombres se calculent une fois, au rendu de la scène ; l'occlusion, qui la redessine, les garde.
-    this.renderer.shadowMap.needsUpdate = true;
-    this.scenePass.camera = camera;
-    this.occlusion.camera = camera;
-    this.occlusion.enabled = effects && RENDER.occlusion.intensity > 0;
-    this.bloom.enabled = effects && RENDER.bloom.strength > 0;
-    this.composer.render();
+    const { renderer, sceneTarget } = this;
+    // Les ombres se calculent une fois par image, à ce rendu de la scène (lighting.js décide
+    // lesquelles sont à refaire).
+    renderer.shadowMap.needsUpdate = true;
+    renderer.setRenderTarget(sceneTarget);
+    renderer.render(this.scene, camera);
+    const occlusion = effects && RENDER.occlusion.intensity > 0;
+    const bloom = effects && RENDER.bloom.strength > 0;
+    if (!occlusion && !bloom) {
+      this.output.render(renderer, null, sceneTarget);
+      return;
+    }
+    const { workTarget } = this;
+    if (occlusion) {
+      this.occlusion.camera = camera;
+      this.occlusion.render(renderer, workTarget, sceneTarget);
+    } else {
+      this.#copy(sceneTarget, workTarget);
+    }
+    if (bloom) this.bloom.render(renderer, null, workTarget);
+    this.output.render(renderer, null, workTarget);
+  }
+
+  /** Copie l'image de `source` dans `target`, sans mélange (le matériau de copie de l'occlusion). */
+  #copy(source, target) {
+    const { copyMaterial } = this.occlusion;
+    copyMaterial.uniforms.tDiffuse.value = source.texture;
+    copyMaterial.blending = THREE.NoBlending;
+    this.occlusion.renderPass(this.renderer, copyMaterial, target);
   }
 }
