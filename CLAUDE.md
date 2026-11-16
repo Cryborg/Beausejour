@@ -146,6 +146,9 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 
 Le projet est un essai, mais il doit servir de base à un vrai jeu : ces normes valent pour la
 suite. La méthode, les valeurs éprouvées et les leviers de performance : `docs/graphismes.md`.
+Le bilan du chantier et ce qu'un prochain jeu doit poser dès le premier jour (budget
+d'images et mesure, monde découpé en pièces, matières déclarées, modèles) :
+`docs/partir-de-cette-base.md`.
 
 - **Matériaux** : tout matériau éclairé est physique (`MeshStandardMaterial`) et naît dans
   `materials.js` (`material`, `flat`), avec une finition de `FINISH` (`matte`, `satin`,
