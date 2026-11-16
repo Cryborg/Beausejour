@@ -109,6 +109,42 @@ comme « des boîtes bien tapissées ».
 - Le correctif des shaders de three.js (`patch` de `lighting.js`) échoue si three.js change
   le code visé : à relire à chaque montée de version.
 
+## Refaire ce jeu, ou un autre du même style, entièrement avec une IA
+
+Une IA qui code ne vaut que ce qu'elle peut vérifier elle-même. Tout ce qui s'est bien passé
+sur Beauséjour avait un outil de contrôle derrière ; le seul gros raté (15 images par seconde
+en ligne) venait de la seule chose qu'elle ne pouvait pas mesurer. Par ordre d'importance :
+
+1. **Construire ses yeux avant le jeu.** Dès la première semaine, quatre outils : des captures
+   de vues choisies, une comparaison d'images pixel à pixel à hasard fixe, une mesure du temps
+   d'image sur la vraie carte graphique, un robot qui joue le scénario de bout en bout.
+2. **Garder cette pile.** three.js sans étape de build, modules natifs, tout en texte : cartes
+   en ASCII, réglages dans un fichier, répliques en JSON. C'est ce qui rend le jeu lisible et
+   modifiable par une IA. Un moteur à éditeur cache l'essentiel dans des scènes qu'elle ne
+   peut ni lire ni comparer.
+3. **Séparer la logique du rendu.** Grille, chemins, ouïe des monstres, scénario : tout cela
+   doit tourner dans Node, sans carte graphique ni son, pour simuler des parties par milliers
+   et prouver qu'une règle tient.
+4. **Fixer la machine cible et le budget le premier jour** (voir plus haut), et mesurer à
+   chaque chantier.
+5. **Décider tôt de ce qu'on ne codera pas.** Le code fait bien l'architecture, la lumière,
+   les matières et les textures générées. Il fait mal les personnages : dans un jeu d'horreur,
+   c'est ce qu'on regarde. Prévoir dès le départ de vrais modèles animés, et une direction
+   artistique choisie en fonction de ce qu'on peut réellement obtenir.
+6. **Des règles numérotées et des échecs bruyants.** Les invariants de `CLAUDE.md`, la source
+   unique par donnée et le refus de tout remplacement silencieux sont ce qui a permis de
+   refondre le rendu sans casser le jeu.
+7. **Des chantiers courts, publiés et testés un par un.** Deux gros chantiers ont été
+   enchaînés avant le premier test en ligne : publié après le premier, le problème de fluidité
+   aurait coûté une heure au lieu d'un chantier entier.
+8. **L'humain pour le plaisir de jeu.** Une IA ne sait pas si une ronde fait peur ni si une
+   énigme est trop dure. Dix minutes de jeu et trois remarques valent plus que son analyse :
+   l'équilibrage ne se fait pas sans joueur.
+
+Les points 1 et 3 sont du travail d'outillage, sans rien à montrer à l'écran, donc tentant à
+repousser. C'est pourtant ce qui décide si le vingtième chantier se passe aussi bien que le
+premier.
+
 ## Méthode de travail
 
 - **Mesurer avant de coder.** Le diagnostic chiffré (où part chaque milliseconde) a désigné
