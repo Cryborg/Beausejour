@@ -19,9 +19,12 @@
 // Chrome tourne sans interface, sur la carte graphique (ANGLE sur OpenGL ES). S'il n'obtient
 // qu'un rendu logiciel, l'outil le dit et sort en erreur : une telle mesure ne vaut rien.
 import { writeFileSync } from 'node:fs';
-import { cpus, loadavg } from 'node:os';
+import { loadavg } from 'node:os';
 import { parseArgs } from 'node:util';
-import { Chrome, ROOT, SHOW_VIEW, SOFTWARE_RENDERER, consoleErrors, gameServer, viewsFrom, WAIT_FOR_GAME } from './chrome.mjs';
+import {
+  Chrome, GAME_RENDERER, ROOT, SHOW_VIEW, SOFTWARE_REFUSAL, SOFTWARE_RENDERER, WAIT_FOR_GAME,
+  consoleErrors, decimal, gameServer, optionNumber, parseSize, reportLoad, viewsFrom,
+} from './chrome.mjs';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -37,18 +40,11 @@ const { values, positionals } = parseArgs({
     url: { type: 'string' },
   },
 });
-const number = (name, value, check = (n) => n >= 0) => {
-  const n = Number(value);
-  if (!Number.isFinite(n) || !check(n)) throw new Error(`--${name} : valeur impossible « ${value} »`);
-  return n;
-};
-const size = /^(\d+)x(\d+)$/.exec(values.taille);
-if (!size) throw new Error(`--taille : attendu <largeur>x<hauteur>, pas « ${values.taille} »`);
-const [width, height] = [Number(size[1]), Number(size[2])];
-const scale = number('densite', values.densite, (n) => n > 0);
-const step = number('cran', values.cran, Number.isInteger);
-const frames = number('rendus', values.rendus, (n) => Number.isInteger(n) && n > 0);
-const budget = values.budget === undefined ? null : number('budget', values.budget, (n) => n > 0);
+const [width, height] = parseSize(values.taille);
+const scale = optionNumber('densite', values.densite, (n) => n > 0);
+const step = optionNumber('cran', values.cran, Number.isInteger);
+const frames = optionNumber('rendus', values.rendus, (n) => Number.isInteger(n) && n > 0);
+const budget = values.budget === undefined ? null : optionNumber('budget', values.budget, (n) => n > 0);
 const views = viewsFrom(positionals);
 
 /**
@@ -64,10 +60,8 @@ const SETUP = `
   hotel.renderer.setAnimationLoop(null);
   hotel.regulator.step = ${step};
   window.dispatchEvent(new Event('resize'));
-  const gl = hotel.renderer.getContext();
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
   return {
-    renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    renderer: ${GAME_RENDERER},
     canvas: [hotel.renderer.domElement.width, hotel.renderer.domElement.height],
     step: hotel.regulator.step,
     scale: hotel.regulator.scale,
@@ -158,9 +152,7 @@ const MEASURE = `
   };
 `;
 
-/** Charge moyenne (sur une minute) au-delà de laquelle la machine ne mesure pas au calme. */
-const BUSY_LOAD = 2;
-const ms = (n) => n.toFixed(1).replace('.', ',');
+const ms = decimal;
 const thousands = (n) => n.toLocaleString('fr-FR');
 
 const server = await gameServer({ url: values.url, dir: ROOT });
@@ -171,16 +163,12 @@ try {
   const setup = await chrome.run(SETUP);
   console.log(`Carte graphique : ${setup.renderer}`);
   if (SOFTWARE_RENDERER.test(setup.renderer)) {
-    console.error('Rendu LOGICIEL : Chrome n\'a pas obtenu la carte graphique. Aucune mesure ne vaut sur ce rendu, rien n\'est mesuré.');
+    console.error(SOFTWARE_REFUSAL);
     process.exitCode = 1;
   } else {
     console.log(`Fenêtre ${width} × ${height} (densité ${scale}), canvas ${setup.canvas.join(' × ')}, cran ${setup.step} du régulateur (×${setup.scale}), occlusion en ${setup.occlusion.join(' × ')}`);
     console.log(`${frames} rendus par série, médiane de trois séries${values.ombres ? ', toutes les ombres refaites à chaque rendu' : ''}.`);
-    // La carte se partage avec tout ce qui dessine (un onglet de Chrome qui fait tourner le
-    // jeu, une autre fenêtre 3D) : rien ne le dit ici, mais une machine occupée se voit.
-    const [load] = loadavg();
-    console.log(`Charge moyenne de la machine : ${load.toFixed(1).replace('.', ',')} (${cpus().length} cœurs).`);
-    if (load > BUSY_LOAD) console.warn(`ATTENTION : la machine fait autre chose (charge au-dessus de ${BUSY_LOAD}) : chiffres à reprendre au calme, sans autre onglet ni calcul en cours.`);
+    reportLoad();
     console.log('');
     console.log('vue          image (ms)   JS (ms)   appels   triangles   détail (ms)');
     const results = [];

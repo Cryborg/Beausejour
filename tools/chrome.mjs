@@ -1,12 +1,13 @@
 // Socle des outils qui font tourner le jeu dans Chrome : un serveur statique, un Chrome piloté
 // par son protocole de débogage (sans interface, en WebGL logiciel ou matériel), les vues de
 // référence et ce qu'il faut exécuter dans la page pour en montrer une.
-// Servi à capturer.mjs, comparer-rendu.mjs, mesurer-rendu.mjs, jouer-partie.mjs et son.mjs.
+// Servi à capturer.mjs, comparer-rendu.mjs, mesurer-rendu.mjs, mesurer-partie.mjs,
+// chiffrer-rendu.mjs, jouer-partie.mjs et son.mjs.
 import { spawn } from 'node:child_process';
 import { createReadStream, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { cpus, loadavg, tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +15,25 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+// --- Options et chiffres des outils de mesure ----------------------------------------
+
+/** `--taille` : `<largeur>x<hauteur>` en pixels CSS. */
+export function parseSize(text) {
+  const size = /^(\d+)x(\d+)$/.exec(text);
+  if (!size) throw new Error(`--taille : attendu <largeur>x<hauteur>, pas « ${text} »`);
+  return [Number(size[1]), Number(size[2])];
+}
+
+/** La valeur numérique de l'option `--name`, vérifiée par `check`. */
+export function optionNumber(name, value, check = (n) => n >= 0) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || !check(n)) throw new Error(`--${name} : valeur impossible « ${value} »`);
+  return n;
+}
+
+/** Un nombre à la française (virgule), `digits` décimales ; un tiret s'il manque. */
+export const decimal = (n, digits = 1) => (Number.isFinite(n) ? n.toFixed(digits).replace('.', ',') : '-');
 
 // --- Serveur statique ------------------------------------------------------------
 
@@ -108,6 +128,24 @@ const GRAPHICS = {
 };
 /** Renderer WebGL d'un rendu logiciel : une mesure de vitesse y est sans valeur. */
 export const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+
+/** Ce que dit un outil de mesure qui n'a obtenu qu'un rendu logiciel, avant de sortir en erreur. */
+export const SOFTWARE_REFUSAL = 'Rendu LOGICIEL : Chrome n\'a pas obtenu la carte graphique. Aucune mesure ne vaut sur ce rendu, rien n\'est mesuré.';
+
+/** Charge moyenne (sur une minute) au-delà de laquelle la machine ne mesure pas au calme. */
+const BUSY_LOAD = 2;
+
+/**
+ * Affiche la charge moyenne de la machine et prévient si elle dépasse BUSY_LOAD. La carte se
+ * partage avec tout ce qui dessine (un onglet de Chrome qui fait tourner le jeu, une autre
+ * fenêtre 3D) : rien ne le dit ici, mais une machine occupée se voit. Renvoie la charge.
+ */
+export function reportLoad() {
+  const [load] = loadavg();
+  console.log(`Charge moyenne de la machine : ${load.toFixed(1).replace('.', ',')} (${cpus().length} cœurs).`);
+  if (load > BUSY_LOAD) console.warn(`ATTENTION : la machine fait autre chose (charge au-dessus de ${BUSY_LOAD}) : chiffres à reprendre au calme, sans autre onglet ni calcul en cours.`);
+  return load;
+}
 
 /** Nom de la carte qui rend la page (`WEBGL_debug_renderer_info`), à évaluer dans la page. */
 export const RENDERER_NAME = `(() => {
@@ -362,6 +400,28 @@ export const WAIT_FOR_GAME = `
     await new Promise((r) => setTimeout(r, 100));
   }
   if (!window.hotel) throw new Error('jeu non démarré au bout d\\'une minute');
+`;
+
+/** Nom de la carte qui rend le jeu, lu sur son propre contexte WebGL (expression, jeu prêt). */
+export const GAME_RENDERER = `(() => {
+  const gl = hotel.renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+})()`;
+
+/**
+ * Lance la partie comme un joueur, jeu prêt : « Nouveau joueur », puis « Sortir de la chambre
+ * 304 » à l'écran titre, et attend l'état `play` (quinze secondes au plus, sinon une erreur
+ * qui dit l'état).
+ */
+export const START_GAME = `
+  const button = (label) => [...document.querySelectorAll('#profiles button')].find((b) => b.textContent.startsWith(label));
+  for (let i = 0; i < 100 && !button('Nouveau joueur'); i++) await new Promise((r) => setTimeout(r, 100));
+  if (!button('Nouveau joueur')) throw new Error('pas de bouton « Nouveau joueur » à l\\'écran titre');
+  button('Nouveau joueur').click();
+  button('Sortir de la chambre 304').click();
+  for (let i = 0; i < 150 && hotel.state !== 'play'; i++) await new Promise((r) => setTimeout(r, 100));
+  if (hotel.state !== 'play') throw new Error('la partie ne commence pas (état ' + hotel.state + ')');
 `;
 
 /**

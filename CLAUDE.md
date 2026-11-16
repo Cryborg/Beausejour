@@ -230,7 +230,8 @@ d'images et mesure, monde découpé en pièces, matières déclarées, modèles)
   pas rapporté d'images (écran à 50 Hz, navigateur bridé, processeur : la résolution n'y est
   pour rien, et la cadence atteinte devient le plafond qu'il vise) ; il ne remonte d'un cran que si la carte graphique y tiendrait avec de la marge
   (`gpu-timer.js` mesure son temps par image quand le navigateur le permet), et un mouvement
-  qui a échoué n'est retenté qu'après un délai qui double. Logique pure, prouvée par
+  qui a échoué n'est retenté qu'après un délai qui double (un cran qui, retenté, tient la
+  cadence efface son ardoise). Logique pure, prouvée par
   `tests/regulateur.test.mjs`. Une seule fonction redimensionne (`Game.#resize`). Une taille
   en pixels du rendu se rapporte à la hauteur du canvas.
 - **Rien ne se prépare en pleine partie** : `Game.#warmUp` rend chaque étage en entier une
@@ -431,7 +432,9 @@ clair, quand ce qu'il vérifie ne tient pas ou qu'il ne peut pas conclure. Aprè
   (copie de travail contre `HEAD`, pixel à pixel, hasard à graine fixe : écart 0 attendu) ;
 - tout changement de rendu, et avant de conclure sur la fluidité : `node tools/mesurer-rendu.mjs`
   sur la vraie carte graphique (`--json` avant et après, `--budget 16.6`). Jamais de mesure
-  en rendu logiciel : l'outil la refuse ;
+  en rendu logiciel : l'outil la refuse. La fluidité se juge dans la vraie boucle :
+  `node tools/mesurer-partie.mjs` (une vue immobile ne montre ni les images en retard ni ce
+  qui se prépare en pleine partie), et `node tools/chiffrer-rendu.mjs` dit quel poste alléger ;
 - pour voir une vue : `node tools/capturer.mjs <dossier> [vue...]` (vues de référence dans
   `tools/vues.json`).
 

@@ -16,6 +16,8 @@ vérifient ne tient pas, ou quand ils ne peuvent pas conclure.
 | Rendu censé ne rien changer à l'image (optimisation, refonte) | `node tools/comparer-rendu.mjs`, puis `node tools/mesurer-rendu.mjs` |
 | Rendu qui change l'image (réglage, matière, lumière) | `node tools/capturer.mjs`, ou `comparer-rendu.mjs` pour voir où ; puis `mesurer-rendu.mjs` |
 | Tout ce qui touche au coût d'une image | `node tools/mesurer-rendu.mjs --json …` avant et après |
+| Fluidité, à-coups, tout ce qui touche à la boucle de jeu (rendu, logique, son) | `node tools/mesurer-partie.mjs` |
+| Ce que coûte un poste du rendu (avant de l'alléger) | `node tools/chiffrer-rendu.mjs` |
 | Moteur de son (`src/audio.js`) censé ne rien changer à l'oreille | `node tools/comparer-son.mjs`, puis `node tools/mesurer-son.mjs` |
 | Tout ce qui touche au coût du son | `node tools/mesurer-son.mjs` |
 | Nouveau modèle 3D | `node tools/mesurer-modeles.mjs <identifiant>`, puis `verifier-niveaux.mjs` |
@@ -26,7 +28,13 @@ vérifient ne tient pas, ou quand ils ne peuvent pas conclure.
 - `tools/chrome.mjs` : un serveur statique en Node (port libre de 127.0.0.1, sans cache), un
   Chrome sans interface piloté par son protocole de débogage (profil temporaire effacé à la
   fermeture, console de la page relevée), le hasard à graine fixe, les vues et ce qu'il faut
-  exécuter dans la page pour en montrer une. Tout outil qui ouvre le jeu passe par lui.
+  exécuter dans la page pour en montrer une ou pour lancer la partie (`START_GAME`), les
+  options et l'avertissement de charge des outils de mesure. Tout outil qui ouvre le jeu
+  passe par lui.
+- `tools/partie.mjs` : ce que partagent les deux outils qui mesurent en pleine partie
+  (`mesurer-partie.mjs`, `chiffrer-rendu.mjs`) : la partie lancée avec des monstres
+  inoffensifs, le cran du régulateur figé, l'arrivée sur un étage, le courant et la torche,
+  les statistiques.
 - `tools/vues.json` : les vues de référence nommées, prises par défaut par `capturer.mjs`,
   `comparer-rendu.mjs` et `mesurer-rendu.mjs` (hall, accueil, salon, couloir, chambre à la
   torche sur le secours, lingerie, parking). Une vue s'écrit
@@ -184,6 +192,122 @@ qui dessine : un onglet de Chrome qui fait tourner le jeu, une génération de v
 outil en cours doublent les temps (vu : couloir à 25 ms au calme relatif, 55 ms pendant une
 génération de voix). L'outil affiche la charge moyenne de la machine et prévient au-dessus de
 2 ; il ne voit pas ce qui occupe la carte. Mesurer au calme, et deux fois.
+
+## `mesurer-partie.mjs` : la vraie boucle du jeu
+
+`node tools/mesurer-partie.mjs [--parcours secours,hall,etage] [--secondes 20] [--cran <n>] [--profil] [--retard <pourcent>] [--taille 1920x1080] [--densite 1] [--nvidia] [--json <fichier>] [--url <adresse>] [--dossier-jeu <dossier>]`
+
+Avant de conclure sur la fluidité, et après tout ce qui touche à la boucle de jeu : rendu,
+logique, son, régulateur de résolution, chargement d'un étage. Une vue immobile
+(`mesurer-rendu.mjs`) ne montre ni les images en retard, ni ce qui se prépare en pleine
+partie, ni le coût de la logique et du son. Une minute et demie pour les trois parcours.
+
+La partie est lancée par l'écran titre, sur la vraie carte graphique, son compris (muet à la
+sortie de Chrome). Par parcours, le joueur arrive sur l'étage, attend une seconde, puis marche
+`--secondes` s d'une case atteignable à une autre : touche avancer tenue, cap tourné vers la
+case suivante du chemin de l'A* du jeu, portes fermées ouvertes en chemin. Les cibles sont
+tirées à graine fixe (les mêmes trajets d'une exécution à l'autre, au temps près). Les
+monstres vivent et accourent, mais n'attrapent personne. Les parcours :
+
+- `secours` : le 3e, sans courant, torche allumée ;
+- `hall` : le rez-de-chaussée, courant rétabli, torche éteinte ;
+- `etage` : le 2e, courant rétabli.
+
+Ils se jouent dans cet ordre quel que soit celui de `--parcours` : une fois le courant rétabli,
+le secours ne revient pas. L'outil change d'étage par la reprise après une mort (le seul moyen
+public du jeu), ce qui remet aussi les monstres de l'étage à leur poste.
+
+Il enveloppe ce que le jeu appelle une fois par image : `hotel.clock.getDelta` (début),
+`hotel.post.render` (rendu), `hotel.gpuTimer.read` (temps de la carte, celui que lit le
+régulateur), `hotel.regulator.update` ou `idle` (fin). Il ne crée aucune requête de temps sur
+la carte : le chronomètre du jeu lui céderait la place, et le régulateur jouerait à l'aveugle.
+Il n'y a pas de graine sur `Math.random` : le hasard à graine fixe du socle remonte la pile
+d'appels à chaque tirage, ce qui fausserait les temps.
+
+Lecture, par parcours :
+
+- la cadence, le cran du régulateur à la fin et chacun de ses changements (instant, de quel
+  cran à quel cran) ;
+- moyenne, médiane, p95, p99 et pire de l'intervalle entre images, du calcul du fil principal
+  par image (du début de l'image à la fin du régulateur), dont le rendu (`post.render`) et
+  dont la logique (le reste : monde, son, lampes à éclairer), du temps de la carte par image,
+  et de la part du budget du fil audio qu'il consomme (relevée toutes les 200 ms par le
+  protocole de débogage, `WebAudio.getRealtimeData`) ;
+- les images en retard, plus de 1,05 fois le temps d'une image à la cadence visée
+  (`RENDER.resolution.target`) : sur tout le parcours, et depuis le dernier changement de cran,
+  ce que vit le joueur une fois le régulateur posé ;
+- l'intervalle des rappels du fil audio et son écart-type, le tampon du contexte
+  (`baseLatency`) ;
+- ce qui s'est préparé en pleine partie : programmes compilés (`renderer.info.programs`) et
+  textures envoyées (`renderer.info.memory.textures`) depuis l'état relevé à l'arrivée sur
+  l'étage, avec l'instant ;
+- les cinq pires images, chacune avec le calcul de l'image d'avant et le dernier repère posé
+  par l'outil (départ d'un trajet, porte ouverte, changement de cran, préparation), et les
+  tâches longues que voit le navigateur.
+
+`--profil` ajoute le profil du fil principal (domaine `Profiler`, un échantillon toutes les
+200 µs) : la part du temps occupée, les vingt fonctions au plus fort temps propre, le temps
+cumulé des fonctions du jeu (`src/`), et le contenu de chaque tâche de plus de 28 ms.
+`--cran` fige le cran du régulateur (toutes ses fractions valent celle de ce cran : il change
+encore de rang, plus de résolution). `--retard 2` fait échouer l'outil si, sur un parcours, plus
+de 2 % des images arrivent en retard depuis le dernier changement de cran. `--json` écrit tout,
+image par image exceptée, pour comparer avant et après. `--dossier-jeu` mesure un autre dossier
+que le dépôt (un export d'une révision, `git archive`) : deux versions dos à dos.
+
+Sortie 1 sur rendu logiciel, erreur de console, partie qui ne démarre pas ou quitte l'état
+`play` (l'état est dit), aucune image relevée (le jeu n'appelle plus ce que l'outil enveloppe :
+il les nomme), programme compilé ou texture envoyée en pleine partie (la norme « Rien ne se
+prépare en pleine partie » de `CLAUDE.md`), `--retard` dépassé. Une version du jeu sans
+`hotel.gpuTimer` se mesure quand même (carte « non mesurée ») ; sans
+`RENDER.resolution.target`, les retards ne sont pas comptés et `--retard` échoue.
+
+Repères (16 novembre 2026, puce Intel, fenêtre 1920 × 1080, machine au calme) : 60,0
+images/s au cran 2, aucune image en retard une fois le cran trouvé, calcul de 3,7 à 4,2 ms par
+image dont rendu 2,9 à 3,4 ms, carte 9 ms, fil audio à 9 à 11 % de son budget (pointes à
+19 %), rien de préparé en pleine partie. La révision d'avant le préchauffage des étages
+(`a9e336a`) envoie des dizaines de textures et compile un programme en arrivant sur chaque
+étage : l'outil sort en erreur. Un changement de cran coûte une image de 50 à 60 ms (le
+redimensionnement des cibles du rendu, vu au profil) : il se voit parmi les pires images.
+
+Limites : sans interface, pas de vraie synchronisation à l'écran. Les retards y sont continus
+(une image de 18 ms est en retard de 1 ms), alors qu'un vrai écran les arrondit à une image
+entière. Le joueur ne joue pas le scénario : ni téléphone, ni cinématique, ni caméra de
+surveillance. Une machine partagée fausse tout, la carte comme le fil audio : la charge est
+affichée (avertissement au-dessus de 2), mais pour juger un changement, mesurer les deux
+versions dos à dos (`--url`, ou `--dossier-jeu` sur un export).
+
+## `chiffrer-rendu.mjs` : ce que coûte chaque poste dans la vraie boucle
+
+`node tools/chiffrer-rendu.mjs [--vue couloir] [--tours 6] [--cran 0] [--taille 1920x1080] [--densite 1] [--nvidia] [--url <adresse>] [--dossier-jeu <dossier>] [poste...]`
+
+Avant d'alléger le rendu, pour savoir quel poste coûte quoi, composition de la page comprise.
+La partie est lancée, le joueur immobile à une vue de référence (`tools/vues.json`, ou une vue
+écrite comme pour `capturer.mjs` ; `couloir` par défaut), avec le courant et la torche qu'elle
+demande, les monstres figés à leur poste, le cran du régulateur figé, la cadence sans plafond
+(`--disable-frame-rate-limit`, `--disable-gpu-vsync`). Pour chaque poste, `--tours` fois de
+suite, on l'enlève et l'on compte les images une seconde, puis on le remet et l'on recompte ;
+on compare les médianes du temps d'une image (1000 / cadence). L'alternance annule la dérive
+d'une machine partagée. Une demi-minute par poste.
+
+Les postes (table `POSTS` en tête de l'outil) : `occlusion`, `bloom`, `poussiere`, `torche`,
+`anticrenelage` (4 échantillons contre 0), `anticrenelage-contre-2` (4 contre 2), `un-cran`
+et `deux-crans` de résolution sous le cran figé, `reflets`, `monstres`, `interface`
+(vignettage et HUD, dessinés par la page au-dessus du canvas) et `peur-animee` (le vignettage
+qui varie à chaque image).
+
+Lecture, par poste : le temps d'une image avec et sans (médianes), le coût (médiane des écarts
+tour à tour) et la dispersion de ces écarts (le plus grand moins le plus petit). Une dispersion
+plus grande que le coût : « non concluant », le chiffre ne vaut rien, à reprendre au calme ou
+avec plus de tours. Mesure seulement : sortie 1 sur rendu logiciel ou erreur de console.
+
+Repères (couloir du 2e sous courant, puce Intel, novembre 2026) : occlusion 4,7 ms,
+anticrénelage 3,0 ms (1,4 ms de plus qu'à 2 échantillons), poussière 0,6 ms, bloom 0,5 ms, un
+cran de résolution 5 ms ; l'interface, même animée par la peur, rien de mesurable.
+
+Limites : une vue immobile dans une partie qui tourne, pas une promenade ; ce qu'un poste
+coûte ailleurs (une autre vue, un autre cran) peut différer. Sans interface, la composition de
+la page n'est pas celle d'un vrai écran. Une machine très chargée rend tout « non concluant » :
+c'est voulu.
 
 ## `mesurer-son.mjs` : ce que le son coûte au fil audio
 

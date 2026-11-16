@@ -297,10 +297,11 @@ image, 15 ms pour une sur vingt, et une image sur cinq arrive en retard.
 **Ce que coûte chaque poste dans la vraie boucle** (couloir du 2e sous courant, canvas de
 1977 × 1112, machine occupée : image de 21 ms). Mesuré en alternant « avec » et « sans »
 plusieurs fois de suite, cadence sans plafond, et en comparant les médianes, pour que la
-dérive de la machine s'annule : occlusion ambiante 4,7 ms ; anticrénelage à 4 échantillons
-3,0 ms (1,4 ms de plus qu'à 2) ; poussière 0,6 ms ; bloom 0,5 ms ; un cran de résolution
-5 ms. Le vignettage et l'interface, dessinés par la page au-dessus du canvas, ne coûtent rien
-de mesurable, même quand la peur fait varier le vignettage à chaque image.
+dérive de la machine s'annule (`node tools/chiffrer-rendu.mjs`) : occlusion ambiante 4,7 ms ;
+anticrénelage à 4 échantillons 3,0 ms (1,4 ms de plus qu'à 2) ; poussière 0,6 ms ; bloom
+0,5 ms ; un cran de résolution 5 ms. Le vignettage et l'interface, dessinés par la page
+au-dessus du canvas, ne coûtent rien de mesurable, même quand la peur fait varier le
+vignettage à chaque image.
 
 **Comment mesurer** : pas avec `requestAnimationFrame`, que le navigateur bride dès que la
 fenêtre n'est pas au premier plan. Arrêter la boucle (`renderer.setAnimationLoop(null)`),
@@ -311,10 +312,11 @@ d'un pixel (`gl.readPixels`) : le temps écoulé divisé par trente est le coût
 
 Une vue immobile ne dit pas tout : la cadence se juge dans la vraie boucle, joueur qui
 marche, en relevant image par image l'intervalle, le temps de calcul, le temps de la carte
-(`hotel.gpuTimer.last`), ce qui se compile et s'envoie (`renderer.info.programs`,
-`renderer.info.memory.textures`), et un profil du fil principal (protocole de débogage,
-domaine `Profiler`). Une machine partagée fausse tout : mesurer deux versions dos à dos, et
-alterner pour chiffrer un poste.
+(celui que lit le régulateur, `hotel.gpuTimer`), ce qui se compile et s'envoie
+(`renderer.info.programs`, `renderer.info.memory.textures`), et un profil du fil principal
+(protocole de débogage, domaine `Profiler`) : c'est `node tools/mesurer-partie.mjs`. Une
+machine partagée fausse tout : mesurer deux versions dos à dos, et alterner pour chiffrer un
+poste (`node tools/chiffrer-rendu.mjs`). Le mode d'emploi des deux : `docs/outils.md`.
 
 **Leviers restants**, pour remonter d'un cran sur une puce intégrée ou pour un appareil plus
 modeste encore, par gain décroissant : l'occlusion ambiante (4,7 ms : `occlusion.intensity` à

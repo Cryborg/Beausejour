@@ -58,7 +58,8 @@ comme « des boîtes bien tapissées ».
   c'est là que se voient les images en retard, les textures envoyées et les shaders compilés
   au premier regard, et ce que le fil principal recalcule pour rien. Le chantier de la cadence
   (`docs/graphismes.md`, « Troisième passage ») n'a rien trouvé d'autre dans les vues
-  immobiles que ce qu'on savait déjà.
+  immobiles que ce qu'on savait déjà. Ici, `node tools/mesurer-partie.mjs` (voir
+  `docs/outils.md`) : un outil de ce genre dès le premier jour.
 - **Garder le régulateur de résolution** (`resolution.js`) et son budget de pixels : c'est lui
   qui rend le jeu jouable sur une machine qu'on n'a pas testée. Il vise la cadence, pas un
   seuil de confort en dessous : un jeu qui tourne à 50 images par seconde sur un écran à 60
@@ -206,8 +207,7 @@ premier.
 - Près du moniteur de surveillance, les ombres sont refaites deux fois par image ; quand il
   filme un autre étage, les matrices de deux étages sont recalculées à chaque image.
 - Sur une puce graphique intégrée, 60 images par seconde tiennent à 70 % de la résolution
-  permise : l'occlusion ambiante et l'anticrénelage pèsent le tiers d'une image. La sonde qui
-  a mesuré la vraie boucle n'est pas encore un outil du dépôt.
+  permise : l'occlusion ambiante et l'anticrénelage pèsent le tiers d'une image.
 - La passe d'occlusion de three r170 plante si on lui passe la profondeur au constructeur
   (contournement dans `postprocess.js`, à revoir à la prochaine version de three.js).
 - Rien n'est prévu pour mobile.

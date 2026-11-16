@@ -168,7 +168,10 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
   Chrome sans interface (socle commun : `tools/chrome.mjs`, vues de référence :
   `tools/vues.json`). `capturer.mjs` prend des captures de vues choisies ; `comparer-rendu.mjs`
   compare pixel à pixel le rendu de la copie de travail à celui d'une révision git, à hasard
-  fixe ; `mesurer-rendu.mjs` mesure le temps d'image sur la vraie carte graphique ;
+  fixe ; `mesurer-rendu.mjs` mesure le temps d'image sur la vraie carte graphique, vue
+  immobile ; `mesurer-partie.mjs` mesure la vraie boucle du jeu, joueur qui marche (cadence,
+  images en retard, calcul, carte, fil audio, ce qui se prépare en pleine partie) ;
+  `chiffrer-rendu.mjs` chiffre ce que coûte chaque poste du rendu dans cette boucle ;
   `comparer-son.mjs` compare échantillon par échantillon ce que rendent deux versions du moteur
   de son, `mesurer-son.mjs` mesure ce que son graphe coûte au fil audio ;
   `jouer-partie.mjs` est un robot qui joue la partie du réveil à la sortie. `monde.mjs` fait

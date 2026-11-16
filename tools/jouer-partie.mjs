@@ -26,7 +26,7 @@
 // la marche, c'est tools/verifier-niveaux.mjs), ni que la partie est jouable avec les monstres
 // (sauf --mortel, et encore : il ne s'en cache pas).
 import { parseArgs } from 'node:util';
-import { Chrome, ROOT, WAIT_FOR_GAME, consoleErrors, gameServer, sleep } from './chrome.mjs';
+import { Chrome, GAME_RENDERER, ROOT, START_GAME, WAIT_FOR_GAME, consoleErrors, gameServer, sleep } from './chrome.mjs';
 
 const { values } = parseArgs({
   options: {
@@ -381,13 +381,7 @@ const codes = {};
  */
 const STEPS = [
   ['Entrer dans l\'hôtel (nouveau joueur)', false, async () => {
-    await page(`
-      const button = (label) => [...document.querySelectorAll('#profiles button')].find((b) => b.textContent.startsWith(label));
-      for (let i = 0; i < 100 && !button('Nouveau joueur'); i++) await new Promise((r) => setTimeout(r, 100));
-      button('Nouveau joueur').click();
-      button('Sortir de la chambre 304').click();
-    `);
-    await waitFor('hotel.state === "play"', 15, 'la partie commence (état play)');
+    await page(START_GAME).catch((error) => fail(error.message));
   }],
   ['Décrocher le téléphone de la 304', false, () => use('Décrocher le téléphone', { wait: 10 })],
   ['Prendre la lampe de poche', true, () => use('Prendre la lampe de poche')],
@@ -505,7 +499,7 @@ try {
   await chrome.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await chrome.navigate(`${server.origin}/?debug`);
   await page(INSTALL_HELPERS);
-  console.log(`Graine ${seed} · ${await page('return hotel.renderer.getContext().getParameter(hotel.renderer.getContext().getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL);')}`);
+  console.log(`Graine ${seed} · ${await page(`return ${GAME_RENDERER};`)}`);
   console.log(values.mortel ? 'Monstres mortels.' : 'Monstres inoffensifs (MONSTER.catchDistance à -1 dans la page).');
   let objective = '';
   for (const [index, [name, advances, run]] of STEPS.entries()) {
