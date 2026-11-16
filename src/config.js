@@ -224,8 +224,9 @@ export const MONSTER = {
   catchDistance: 0.85,
   /**
    * Deux bruits se disputent un monstre : il suit le plus fort pour lui (sa portée divisée par
-   * la distance, murs compris). Le souvenir de celui qu'il suit s'estompe en `noiseFade` s :
-   * plus long que l'intervalle des sonneries (PHONE.interval), un téléphone qui sonne le garde.
+   * la distance, murs compris). Le souvenir de celui qu'il suit reste entier `noiseFade` s,
+   * puis s'efface : plus long que l'intervalle des sonneries (PHONE.interval), un téléphone qui
+   * sonne le garde, contre tout bruit moins fort pour lui.
    */
   noiseFade: 4,
   /**

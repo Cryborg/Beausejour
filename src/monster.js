@@ -305,8 +305,8 @@ export class Monster {
     } else if (this.state === 'settle') this.#setState('rise');
   }
 
-  /** Force qu'a encore pour lui le bruit qu'il suit : elle s'estompe en MONSTER.noiseFade s. */
-  get #lureLoudness() { return this.lure.loudness * Math.max(0, 1 - this.lure.age / MONSTER.noiseFade); }
+  /** Force qu'a encore pour lui le bruit qu'il suit : entière pendant MONSTER.noiseFade s, nulle ensuite. */
+  get #lureLoudness() { return this.lure.age < MONSTER.noiseFade ? this.lure.loudness : 0; }
 
   update(dt) {
     this.lure.age += dt;
@@ -318,6 +318,13 @@ export class Monster {
     // En ronde, une porte qu'on vient de fermer devant lui l'arrête : il repartira ailleurs.
     const next = this.walker.path[0];
     if (!this.hunting && next && this.grid.isClosedDoor(...next)) this.walker.stop();
+    // Dans l'embrasure d'une porte fermée, il reste de son côté du battant : en ronde, il repart
+    // ailleurs ; s'il accourt, son chemin repasse par la porte, qu'il défoncera (bashDoors).
+    if (this.walker.crossesClosedLeaf()) {
+      const goal = this.walker.path.at(-1);
+      this.walker.stop();
+      if (this.hunting) this.walker.goTo(...goal);
+    }
     this.#checkProgress(dt);
     if (this.walker.arrived) this.#think(dt);
     if (this.#atPost) this.walker.turnTowards(this.guardYaw, dt);

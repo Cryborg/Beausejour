@@ -63,8 +63,9 @@ faits maison de leurs cotes (`HOMEMADE`).
 
 ## `node --test` : les règles des monstres, prouvées dans Node
 
-`node --test` à la racine du dépôt, sans navigateur ni carte graphique : une dizaine de
-secondes au plus (les fichiers tournent en parallèle ; la longue simulation en prend l'essentiel). Après toute modification d'une règle du monde des monstres (ouïe, chemins, portes,
+`node --test` à la racine du dépôt, sans navigateur ni carte graphique : de dix à quinze
+secondes (les fichiers tournent en parallèle ; la longue simulation en prend l'essentiel).
+Après toute modification d'une règle du monde des monstres (ouïe, chemins, portes,
 croisements, repos, réglages de `config.js` qui les touchent) et de toute carte. Les tests
 sont dans `tests/*.test.mjs`, un fichier par thème : `ouie`, `portes`, `croisements`,
 `repos` (le dormeur de la 208 et le client du fauteuil, au rez-de-chaussée), `etages` (une
@@ -82,11 +83,11 @@ refend de l'escalier, lits, sièges, monstres), `MonsterWorld` une arène dessin
 Lecture : une ligne `ok` ou `not ok` par test, puis le bilan (`# pass`, `# fail`, `# todo`).
 Sortie 0 si rien n'échoue. Un test qui échoue dit quelle règle ne tient plus, et où : on corrige
 le code, ou l'on change la règle dans `CLAUDE.md` en même temps que son test, jamais le test
-seul. Un `not ok … # TODO écart connu` est un écart constaté entre le jeu et sa règle écrite,
-laissé à trancher : il s'affiche sans faire échouer. La longue simulation relève aussi les
-écarts connus qu'elle croise, en lignes `# écart connu (…)`. `SEED=<n> node --test
-tests/etages.test.mjs` la rejoue sur une autre graine ; `node --test tests/ouie.test.mjs` ne
-lance qu'un fichier.
+seul. Un écart constaté entre le jeu et sa règle écrite, laissé à trancher, se garde en test
+marqué `{ todo: 'écart connu : …' }` : il s'affiche `not ok … # TODO` sans faire échouer
+(aucun aujourd'hui). La longue simulation dit à quelle seconde, quel monstre et quelle faute.
+`SEED=<n> node --test tests/etages.test.mjs` la rejoue sur une autre graine (dix graines
+passent) ; `node --test tests/ouie.test.mjs` ne lance qu'un fichier.
 
 Limites : pas de joueur (seule la règle du contact, `catcherOf`, lit sa position), pas de
 scénario, l'ascenseur toujours fermé, des lits et des sièges mesurés à leur boîte et non à leur matelas ou leur assise

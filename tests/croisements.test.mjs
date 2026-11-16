@@ -65,14 +65,10 @@ test('invariant 1 : deux monstres au même point se repoussent jusqu\'à ne plus
   assert.ok(a.walker.distanceTo(b.position) >= 2 * WALKER_RADIUS - 1e-9);
 });
 
-// Écart connu, à trancher : écarté de l'axe (repoussé par un voisin, keepApart), un monstre
-// regagne la case suivante en ligne droite ; une fois son écart de voie (`lane`) retombé à 0,
-// PathWalker.step ne le tient plus hors du décor, et son corps entre dans un meuble posé près
-// de l'axe (à plus de WALKER_RADIUS, ce que le vérificateur accepte). Vu dans la longue
-// simulation (etages.test.mjs) : un chevet, une chaise.
-test('invariant 1 : un monstre écarté de l\'axe reste hors du décor en le regagnant', {
-  todo: 'écart connu : son corps entre dans le meuble (aucun repoussement quand lane vaut 0)',
-}, () => {
+// Écarté de l'axe (repoussé par un voisin, keepApart), un monstre regagne la case suivante en
+// ligne droite, près d'un meuble posé à côté de l'axe (à plus de WALKER_RADIUS, ce que le
+// vérificateur accepte) : son corps ne doit pas y entrer (PathWalker.step).
+test('invariant 1 : un monstre écarté de l\'axe reste hors du décor en le regagnant', () => {
   const world = arena(['#########', '#.......#', '#########'], [{ name: 'rondier', cell: [4, 1], route: [[6, 1]] }]);
   // Un meuble au sud de l'axe (z = 3), à 0,34 m de lui : le chemin passe.
   const box = { minX: 9, maxX: 10, minZ: 3.34, maxZ: 3.95, top: Infinity };

@@ -1,4 +1,4 @@
-// Les monstres au repos (RESTING de config.js, invariant 1 de CLAUDE.md) : le dormeur dans son
+// Les monstres au repos (RESTING de config.js, invariants 1 et 6 de CLAUDE.md) : le dormeur dans son
 // lit, le client assis sur son siège. Au repos, il n'entend qu'à `hearing` fois sa portée ; un
 // bruit qu'il entend le fait remuer `stir` s, se lever en `rise` s, aller voir, puis regagner
 // sa place et s'y réinstaller après `calm` s sans rien entendre. Éprouvé sur le vrai : le
@@ -120,4 +120,28 @@ test('client assis : il ne dort pas, un pas accroupi tout près le fait se lever
   const { monster } = setUp(seated);
   assert.equal(monster.hear({ ...near(seated, monster, 1.5), radius: GAIT.crouch.noise }), true);
   assert.equal(monster.state, 'stir');
+});
+
+// Le corps d'un monstre ne mord sur rien, à chaque pas (resolveCircle de PathWalker.step,
+// invariant 1) ; ça ne doit l'empêcher ni de regagner son siège ni de s'y réinstaller
+// (invariant 6), au tabouret contre le comptoir du bar comme au canapé près de la table basse.
+test('client assis : tirés de leur siège, les trois clients du rez-de-chaussée s\'y réinstallent exactement', () => {
+  seedRandom(5);
+  const world = floorWorld(rank('0'));
+  const seated = world.monsters.filter((m) => m.perch && !m.perch.lying);
+  assert.equal(seated.length, 3);
+  const places = seated.map((m) => ({ ...m.perch.seat }));
+  for (const m of seated) world.noise(m.perch.stand, GAIT.walk.noise);
+  assert.deepEqual(seated.map((m) => m.state), ['stir', 'stir', 'stir']);
+  const calm = RESTING.seated.calm;
+  let left = false;
+  while (seated.some((m) => m.state !== 'rest') && world.time < calm + 180) {
+    world.step(DT);
+    left ||= seated.every((m) => m.rest === 0);
+  }
+  assert.ok(left, 'ils ne se sont pas tous levés');
+  seated.forEach((m, i) => {
+    assert.equal(m.state, 'rest', `${m.name} ne s'est pas réinstallé en ${world.time.toFixed(0)} s`);
+    assert.ok(Math.hypot(m.position.x - places[i].x, m.position.z - places[i].z) < 1e-6, `${m.name} ne s'est pas réinstallé à sa place`);
+  });
 });

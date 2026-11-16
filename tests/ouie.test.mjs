@@ -91,26 +91,25 @@ test('invariant 1 : la force d\'un bruit se compte murs compris', () => {
   assert.deepEqual(goalOf(m), [6, 11], 'le bruit derrière le mur aurait dû compter pour 20, pas 60');
 });
 
-test(`invariant 1 : le souvenir d'un bruit s'estompe en MONSTER.noiseFade (${MONSTER.noiseFade} s)`, () => {
+test(`invariant 1 : le souvenir d'un bruit reste entier MONSTER.noiseFade (${MONSTER.noiseFade} s), puis s'efface`, () => {
   const world = arena(ROOM, [{ name: 'chasseur', cell: [6, 6] }]);
   const [m] = world.monsters;
-  world.noise(at(6, 9), 30); // force 5
-  assert.equal(m.lure.loudness, 5);
-  world.run(MONSTER.noiseFade / 2);
-  // À mi-chemin, il en reste la moitié : 2,5. Un bruit de force 2,3 ne l'emporte pas, 2,7 si.
+  /** Un bruit de force `force` pour lui, à 5 m. */
   const near = (force) => {
     const d = 5;
     world.noise({ x: m.position.x, z: m.position.z - d }, force * d);
   };
-  near(2.3);
-  assert.equal(m.lure.loudness, 5, 'un bruit plus faible que ce qu\'il reste du premier l\'a emporté');
-  near(2.7);
-  assert.ok(Math.abs(m.lure.loudness - 2.7) < 1e-9, 'un bruit plus fort que ce qu\'il reste du premier ne l\'a pas emporté');
-  // Estompé tout à fait, n'importe quel bruit entendu l'emporte, même le plus faible (force 1 :
+  world.noise(at(6, 9), 30); // force 5
+  assert.equal(m.lure.loudness, 5);
+  // Jusqu'au bout du délai, un bruit plus faible ne l'emporte pas, même de peu.
+  world.run(MONSTER.noiseFade - 0.1);
+  near(4.9);
+  assert.equal(m.lure.loudness, 5, 'un bruit plus faible l\'a emporté avant que le souvenir du premier ne s\'efface');
+  // Le délai passé, n'importe quel bruit entendu l'emporte, même le plus faible (force 1 :
   // entendu tout juste, sa portée égale sa distance).
-  world.run(MONSTER.noiseFade);
+  world.run(0.2);
   near(1);
-  assert.ok(Math.abs(m.lure.loudness - 1) < 1e-9);
+  assert.ok(Math.abs(m.lure.loudness - 1) < 1e-9, 'le souvenir du premier bruit ne s\'est pas effacé');
 });
 
 /**
@@ -139,18 +138,11 @@ function phoneCoversDoor(phoneDistance) {
   assert.ok(Math.hypot(m.position.x - phone.x, m.position.z - phone.z) < 1, 'il n\'est pas allé au téléphone');
 }
 
-test('invariant 1 : un téléphone qui sonne près d\'un monstre (2 m) couvre la porte qu\'on referme sur lui', () => {
-  phoneCoversDoor(2);
-});
-
-// Écart connu, à trancher : MONSTER.noiseFade promet qu'« un téléphone qui sonne le garde »
-// d'une sonnerie à l'autre. Mais le souvenir décroît en ligne droite : au coup suivant
-// (PHONE.interval = 2,6 s), il n'en reste que 35 %. Une sonnerie entendue à 4 m (force 5)
-// tombe sous une porte refermée à 1,5 m (force 2,7) 1,9 s après avoir sonné.
-test('invariant 1 : une sonnerie garde le monstre d\'un coup à l\'autre, même à 4 m, contre une porte refermée à 1,5 m', {
-  todo: 'écart connu : la porte l\'emporte 1,9 s après chaque sonnerie (souvenir linéaire, 35 % au coup suivant)',
-}, () => {
-  phoneCoversDoor(4);
+test('invariant 1 : un téléphone qui sonne près d\'un monstre couvre la porte qu\'on referme sur lui, d\'un coup à l\'autre', () => {
+  // À 4 m, une sonnerie a pour lui la force 5, une porte refermée à 1,5 m la force 2,7 : son
+  // souvenir doit tenir jusqu'au coup suivant (PHONE.interval < MONSTER.noiseFade).
+  assert.ok(PHONE.interval < MONSTER.noiseFade, 'une sonnerie s\'oublie avant la suivante');
+  for (const distance of [2, 4]) phoneCoversDoor(distance);
 });
 
 /** Un couloir d'une case coupé de murs tous les trois cases : x = 6, 12, 18… (m). */

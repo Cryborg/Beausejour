@@ -49,9 +49,42 @@ export class PathWalker {
    */
   goTo(cx, cz, passable = this.passable) {
     const goal = this.grid.nearestPassable(cx, cz, passable);
-    const path = goal && this.grid.findPath(this.cell, goal, passable);
-    this.path = path ?? [];
-    return Boolean(path);
+    const start = this.#start();
+    const [x, z] = this.cell;
+    const fromDoor = start[0] !== x || start[1] !== z;
+    const found = goal && (!fromDoor || passable(...start)) && this.grid.findPath(start, goal, passable);
+    this.path = found ? (fromDoor ? [start, ...found] : found) : [];
+    return Boolean(found);
+  }
+
+  /**
+   * Case d'où partent ses chemins : la sienne, sauf dans l'embrasure d'une porte fermée, où
+   * c'est la voisine de son côté du battant. Il ne traverse pas le battant : pour passer de
+   * l'autre côté, son chemin repasse par la porte, qu'il devra défoncer.
+   */
+  #start() {
+    const [cx, cz] = this.cell;
+    if (!this.#inClosedDoor()) return [cx, cz];
+    const side = Math.sign(this.grid.leafOffset(cx, cz, this.pos.x, this.pos.z)) || -1;
+    return this.grid.runsAlongX(cx, cz) ? [cx, cz + side] : [cx + side, cz];
+  }
+
+  #inClosedDoor() {
+    const [cx, cz] = this.cell;
+    return this.grid.isDoor(cx, cz) && this.grid.isClosedDoor(cx, cz);
+  }
+
+  /**
+   * Vrai quand il se tient dans l'embrasure d'une porte fermée (on l'a refermée sur lui, un
+   * voisin l'y a poussé) et que la prochaine case de son chemin est de l'autre côté du
+   * battant, ou dessus : ce chemin n'est plus bon.
+   */
+  crossesClosedLeaf() {
+    if (this.path.length === 0 || !this.#inClosedDoor()) return false;
+    const [cx, cz] = this.cell;
+    const target = cellCenter(...this.path[0]);
+    const side = (x, z) => Math.sign(this.grid.leafOffset(cx, cz, x, z));
+    return side(target.x, target.z) !== side(this.pos.x, this.pos.z);
   }
 
   stop() { this.path = []; }
@@ -82,8 +115,10 @@ export class PathWalker {
         budget = 0;
       }
     }
-    // Hors de l'axe, rien ne garantit plus le passage : on se tient hors des murs et du décor.
-    if (this.lane !== 0) this.grid.resolveCircle(this.pos, WALKER_RADIUS);
+    // Son corps ne mord jamais sur un mur, un battant fermé ni le décor. Sur l'axe des cases, ses
+    // chemins l'en tiennent déjà à WALKER_RADIUS (Grid.canStep) ; hors de l'axe (il serre sa
+    // droite, un voisin l'a repoussé, une porte s'est refermée sur lui), plus rien ne le garantit.
+    this.grid.resolveCircle(this.pos, WALKER_RADIUS);
     return moved;
   }
 

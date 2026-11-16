@@ -125,12 +125,15 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 
 1. Les monstres sont aveugles : ils ne connaissent **jamais** la position du joueur, seulement
    celle du bruit qu'ils suivent (`Monster.hear`) : de deux bruits, le plus fort pour eux (portée
-   sur distance, murs compris), tant que son souvenir ne s'est pas estompé (`MONSTER.noiseFade`).
-   Un téléphone qui sonne près d'un monstre couvre donc la porte qu'on referme sur lui.
+   sur distance, murs compris), tant que son souvenir ne s'est pas effacé : il reste entier
+   `MONSTER.noiseFade` s, puis disparaît. Plus long que l'intervalle des sonneries, il fait
+   qu'un téléphone qui sonne près d'un monstre couvre la porte qu'on referme sur lui.
    Pas de détection par la vue ni par la
    distance, sauf le contact (`MONSTER.catchDistance`), qui tue. Ils ont un corps de rayon
-   `WALKER_RADIUS` : deux monstres ne se chevauchent pas (`keepApart`), et celui qui ne peut
-   atteindre sa dernière case, occupée par un autre, s'arrête à côté. Leurs chemins suivent
+   `WALKER_RADIUS`, qui ne mord jamais sur un mur, un battant fermé ni le décor (`resolveCircle`
+   à chaque pas de `PathWalker`, même hors de l'axe) : deux monstres ne se chevauchent pas
+   (`keepApart`), et celui qui ne peut atteindre sa dernière case, occupée par un autre,
+   s'arrête à côté. Leurs chemins suivent
    l'axe des cases : deux qui se font face serrent chacun leur droite (`PASSING`, `lane` de
    `PathWalker`), hors des portes et de l'escalier, pour se croiser dans un couloir d'une case.
    Si le passage est vraiment trop étroit, celui qui piétine le premier (`MONSTER.stuck`) fait
@@ -146,7 +149,10 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
    elle ne tue pas. Son état vit dans la grille (`Grid.setDoorClosed`, `unlock`). Un monstre ne défonce une porte
    fermée que s'il accourt vers un bruit et qu'elle est sur son chemin (`Monster.hunting`) ;
    jamais une porte verrouillée. En ronde, il ne passe que par les portes ouvertes
-   (`Monster.roamable`) : une porte fermée devant lui le fait repartir ailleurs.
+   (`Monster.roamable`) : une porte fermée devant lui le fait repartir ailleurs. Dans
+   l'embrasure d'une porte fermée (refermée sur lui, ou un voisin l'y a poussé), il reste de son
+   côté du battant : ses chemins partent de la case de ce côté (`PathWalker.goTo`), et s'il
+   accourt vers un bruit de l'autre côté, il repasse par la porte et la défonce.
 3. Tout ce que le joueur doit atteindre reste accessible à pied, et un monstre qui accourt vers
    un téléphone trouve un chemin. Après toute modification d'une carte, d'un aménagement ou d'un
    meuble : `node tools/verifier-niveaux.mjs` (Node 22 ou plus). Il lit les empreintes des
@@ -361,7 +367,7 @@ clair, quand ce qu'il vérifie ne tient pas ou qu'il ne peut pas conclure. Aprè
 - une règle du monde des monstres (`monster.js`, `walker.js`, `grid.js`, `resting.js`, `shafts.js`,
   réglages `MONSTER`, `MONSTER_GAITS`, `RESTING`, `PASSING`, `WALL_DAMPING`, `PHONE`, `NOISE`) :
   `node --test`, les tests des invariants de ce fichier (chacun cite la règle qu'il prouve ;
-  un écart connu s'affiche `# TODO` sans faire échouer), puis `node tools/jouer-partie.mjs`.
+  un écart connu, à trancher, s'affiche `# TODO` sans faire échouer), puis `node tools/jouer-partie.mjs`.
   Un test qui casse dit qu'une règle écrite ne tient plus : on corrige le code, ou on change
   la règle ici avec le test, jamais le test seul ;
 - une carte, un aménagement, un meuble, un accessoire : `node tools/verifier-niveaux.mjs`

@@ -91,22 +91,56 @@ test('invariant 2 : en ronde, un monstre ne passe que par les portes ouvertes', 
   }
 });
 
-// Écart connu, à trancher : un monstre qui se trouve dans l'embrasure d'une porte fermée (on
-// l'a refermée sur lui, ce que le jeu permet : Door.obstructs ne protège que le joueur ; ou un
-// voisin l'y a poussé, keepApart) calcule son chemin suivant depuis la case de la porte et
-// passe à travers le battant, même en ronde. Vu dans la longue simulation (etages.test.mjs).
-test('invariant 2 : un monstre dans l\'embrasure d\'une porte fermée ne la traverse pas', {
-  todo: 'écart connu : il la traverse (chemin calculé depuis la case de la porte, sans tenir compte du battant)',
-}, () => {
-  // Battant en x = 11 m ; à 10,6 m on est dans l'embrasure, côté ouest ; à 11 m, sur le battant.
-  for (const x of [10.6, 11]) {
-    const world = arena(['###########', '#....F....#', '###########'], [{ name: 'rondier', cell: [4, 1], route: [[8, 1], [2, 1]] }]);
+/** Un couloir coupé d'une porte (`door`) en (5, 1) : son battant est en x = 11 m. */
+const hallway = (door) => ['###########', `#....${door}....#`, '###########'];
+const LEAF_X = 11;
+
+// Un monstre peut se trouver dans l'embrasure d'une porte fermée : on l'a refermée sur lui (le
+// jeu le permet, Door.obstructs ne protège que le joueur), ou un voisin l'y a poussé
+// (keepApart). Il reste de son côté du battant (PathWalker.goTo part de la case de ce côté).
+test('invariant 2 : en ronde, un monstre dans l\'embrasure d\'une porte fermée ne la traverse pas', () => {
+  // À 10,6 m, il est dans l'embrasure, côté ouest ; à 11 m, sur le plan du battant.
+  for (const x of [10.6, LEAF_X]) {
+    const world = arena(hallway('F'), [{ name: 'rondier', cell: [4, 1], route: [[8, 1], [2, 1]] }]);
     const [m] = world.monsters;
     m.walker.placeAt(x, 3);
     let crossed = false;
-    world.run(30, { each: () => { crossed ||= m.position.x > 11.3; } });
+    world.run(30, { each: () => { crossed ||= m.position.x > LEAF_X; } });
     assert.equal(crossed, false, `parti de x = ${x} m, il a traversé la porte fermée`);
+    assert.equal(world.grid.isClosedDoor(5, 1), true, `parti de x = ${x} m, il a défoncé la porte en ronde`);
   }
+});
+
+test('invariant 2 : une porte refermée sur un monstre en ronde, en plein passage, l\'arrête de son côté', () => {
+  // Sa ronde n'a qu'une case, de l'autre côté de la porte : il y retournera sans cesse.
+  const world = arena(hallway('D'), [{ name: 'rondier', cell: [1, 1], route: [[9, 1]] }]);
+  const [m] = world.monsters;
+  while (m.position.x < LEAF_X - 0.04 && world.time < 30) world.step(1 / 60);
+  assert.ok(m.position.x < LEAF_X, 'il a dépassé le battant avant qu\'on ferme');
+  world.grid.setDoorClosed(5, 1, true); // sur lui : son centre est dans le battant
+  let crossed = false;
+  world.run(60, { each: () => { crossed ||= m.position.x > LEAF_X; } });
+  assert.equal(crossed, false, 'il a traversé la porte refermée sur lui');
+  assert.equal(world.grid.isClosedDoor(5, 1), true, 'il a défoncé la porte en ronde');
+});
+
+test('invariant 2 : un monstre qui accourt, dans l\'embrasure d\'une porte fermée, la défonce au lieu de la traverser', () => {
+  const world = arena(hallway('F'), [{ name: 'chasseur', cell: [4, 1] }]);
+  const [m] = world.monsters;
+  m.walker.placeAt(10.6, 3);
+  world.noise(at(8, 1), 60, { alarming: true });
+  assert.equal(m.hunting, true);
+  let throughClosed = false;
+  let reached = false;
+  world.run(10, {
+    each(w) {
+      throughClosed ||= m.position.x > LEAF_X && w.grid.isClosedDoor(5, 1);
+      reached ||= cellOf(m)[0] === 8;
+    },
+  });
+  assert.equal(throughClosed, false, 'il est passé de l\'autre côté du battant fermé');
+  assert.equal(world.grid.isClosedDoor(5, 1), false, 'il n\'a pas défoncé la porte');
+  assert.ok(reached, 'il n\'est pas allé au bruit');
 });
 
 test('invariant 2 : une porte qu\'on ferme devant un monstre en ronde le fait repartir ailleurs', () => {
