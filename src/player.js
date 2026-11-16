@@ -65,7 +65,10 @@ export class Player {
     this.flashlight.intensity = on ? FLASHLIGHT_INTENSITY : 0;
   }
 
-  /** `onStep(gait)` est appelé à chaque foulée : c'est elle qui fait du bruit. */
+  /**
+   * `onStep(gait, pace)` est appelé à chaque foulée : c'est elle qui fait du bruit. `pace` :
+   * la vitesse réelle rapportée à celle de l'allure, de 0 à 1.
+   */
   update(dt, input, grid, blockers, onStep) {
     // C (ou B) accroupit, un nouvel appui relève ; courir relève aussi, pour fuir sans y penser.
     if (input.consumePressed('KeyC', 'PadB')) this.crouching = !this.crouching;
@@ -102,7 +105,8 @@ export class Player {
     if (length > 0 && moved > 1e-4) {
       this.strideLeft -= moved;
       if (this.strideLeft <= 0) {
-        onStep(this.gait);
+        // Plafonné : en quittant la course, on va un instant plus vite que la nouvelle allure.
+        onStep(this.gait, Math.min(1, moved / dt / speed));
         this.strideLeft = stride;
       }
       this.bobPhase += (moved * Math.PI) / stride;

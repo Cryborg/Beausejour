@@ -633,7 +633,7 @@ export class Game {
     const { grid, elevator } = this.floor;
     const before = grid.char(toCell(this.player.position.x), toCell(this.player.position.z));
     this.player.look(look);
-    this.player.update(dt, input, grid, elevator.blockers(), (gait) => this.#footstep(gait));
+    this.player.update(dt, input, grid, elevator.blockers(), (gait, pace) => this.#footstep(gait, pace));
     this.#takeStairs(before);
     if (input.consumePressed('KeyF', 'PadX') && this.inventory.has(ITEMS.flashlight.id)) {
       this.player.setFlashlight(!this.player.flashlightOn);
@@ -724,10 +724,14 @@ export class Game {
     }
   }
 
-  /** Une foulée du joueur : elle fait du bruit selon l'allure. */
-  #footstep(gait) {
-    this.audio.footstep(GAIT[gait].volume);
-    this.emitNoise(this.player.position, GAIT[gait].noise, { fromPlayer: true });
+  /**
+   * Une foulée du joueur, à `pace` (0 à 1) de la vitesse de son allure : son bruit est
+   * proportionnel à la vitesse, à ses oreilles comme à celles des monstres (un stick à peine
+   * poussé ne s'entend pas).
+   */
+  #footstep(gait, pace) {
+    this.audio.footstep(GAIT[gait].volume * pace);
+    this.emitNoise(this.player.position, GAIT[gait].noise * pace, { fromPlayer: true });
   }
 
   /** Premier objet interactif sous le réticule, sans traverser les murs ni les vitres. */

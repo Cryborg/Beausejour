@@ -124,7 +124,10 @@ export const PAD = {
   rumble: { duration: 700, strong: 1, weak: 0.6 },
 };
 
-/** Vitesse (m/s), longueur de foulée (m), rayon de bruit (m) et volume par allure. */
+/**
+ * Vitesse (m/s) et longueur de foulée (m) par allure, rayon de bruit (m) et volume d'une
+ * foulée à cette vitesse : plus lente (stick à peine poussé), elle en fait moins, en proportion.
+ */
 export const GAIT = {
   crouch: { speed: 1.4, stride: 0.75, noise: 1.6, volume: 0.12 },
   walk: { speed: 3.0, stride: 1.2, noise: 5.5, volume: 0.4 },

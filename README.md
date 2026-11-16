@@ -80,7 +80,8 @@ hall, lingerie du 4e, parking et sa sortie), chacune avec son étage à l'écran
 repérer les rondes avant de monter. Mourir fait reprendre à l'arrivée sur l'étage (escalier ou ascenseur), avec ce qu'on
 porte : les monstres de l'étage retournent à leur poste.
 
-Bruit : marcher s'entend à ~5 m, courir à ~13 m, accroupi (C) presque rien. Chaque mur divise le
+Bruit : marcher s'entend à ~5 m, courir à ~13 m, accroupi (C) presque rien, et moins on va vite,
+moins on s'entend (à la manette, un stick à peine poussé avance sans bruit). Chaque mur divise le
 bruit par 3, sans l'arrêter (sauf une sonnerie de téléphone). Une porte s'ouvre et se ferme (E),
 ça s'entend à 4 m ; fermée, elle étouffe comme un mur et arrête les rondes : un monstre ne la
 défonce que s'il accourt vers un bruit qu'elle lui cache. Un objet lancé (clic droit ou G) se brise
