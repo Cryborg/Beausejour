@@ -178,6 +178,12 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
    basse aussi. Sinon le jeu refuse de démarrer, le nom du monstre dans le message. Assis, il a
    les pieds au sol : la pente de ses cuisses se règle sur la hauteur de l'assise, mesurée sur
    le modèle là où il pose le bassin (`topAt` de `world.js`, `edgePose` de `characters.js`).
+   Sur un tabouret (`side`), il est accoudé au comptoir qui lui fait face, le premier meuble
+   devant le siège (`counterAhead` de `resting.js`) : son bord à 60 cm au plus du milieu du
+   tabouret, sinon le jeu refuse de démarrer (45 cm au bar : les genoux ne le touchent pas),
+   son plateau au haut de son empreinte. Le buste se penche de ce qu'il faut, coudes et mains
+   restent fixés au plateau (`restArmsOnCounter`), et pour se lever il en retire d'abord les
+   bras : rien ne passe dans le comptoir.
 
 ## Rendu : les normes
 

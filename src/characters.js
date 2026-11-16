@@ -464,11 +464,10 @@ function walkPose({ parts: p, look, size }, { phase, stride, lean, t }, limp) {
 const STANCE = 0.6;
 /** Direction (repère du personnage) où pointe le coude gauche d'un rampant : dehors, en l'air. */
 const ELBOW_OUT = new THREE.Vector3(-1, 0.8, -0.3);
-// Calculs de crawlPose et de aim, réutilisés d'une image à l'autre.
-const TORSO = new THREE.Matrix4();
-const TO_TORSO = new THREE.Matrix4();
-const BASIS = new THREE.Matrix4();
-const [SHOULDER, HAND, POLE, TO_HAND, OUT, ALONG, BEND, AXIS] = Array.from({ length: 8 }, () => new THREE.Vector3());
+// Calculs de crawlPose, de restArmsOnCounter et de aim, réutilisés d'une image à l'autre.
+const [TORSO, TO_TORSO, BASIS, SEAT, STILL, FROM_HIPS, FROM_SEAT] = Array.from({ length: 7 }, () => new THREE.Matrix4());
+const [SHOULDER, ELBOW, HAND, FREE, TIP, POLE, TO_HAND, OUT, ALONG, BEND, AXIS] = Array.from({ length: 11 }, () => new THREE.Vector3());
+const TURN = new THREE.Euler();
 
 /**
  * Rampe sur le ventre, jambes mortes traînées derrière, le buste dressé sur ses longs bras
@@ -509,7 +508,7 @@ function crawlPose({ parts: p, size, gait }, { phase, stride, lean }) {
     SHOULDER.copy(arm.position).applyMatrix4(TORSO);
     HAND.set(SHOULDER.x + side * H * 0.06, rise, SHOULDER.z + ahead).applyMatrix4(TO_TORSO);
     POLE.set(-side * ELBOW_OUT.x, ELBOW_OUT.y, ELBOW_OUT.z).transformDirection(TO_TORSO);
-    elbow.rotation.x = -aim(arm, HAND, POLE, upperArm, lowerArm);
+    elbow.rotation.x = -aim(arm.position, HAND, POLE, upperArm, lowerArm, arm.quaternion);
   }
 
   // Jambes mortes, à plat derrière lui, que le bassin entraîne en tortillant.
@@ -525,12 +524,13 @@ function crawlPose({ parts: p, size, gait }, { phase, stride, lean }) {
 }
 
 /**
- * Oriente un bras à deux segments (`upper`, `lower`) pour que le bout de ses doigts touche
- * `hand`, le coude poussé vers `pole` (deux vecteurs dans le repère du parent du bras).
- * Renvoie la pliure du coude, que l'avant-bras fait vers la main.
+ * Orientation d'un bras à deux segments (`upper`, `lower`), d'épaule `shoulder`, pour que le
+ * bout de ses doigts touche `hand`, le coude poussé vers `pole` (trois vecteurs dans le repère
+ * du parent du bras) : écrite dans le quaternion `into`. Renvoie la pliure du coude, que
+ * l'avant-bras fait vers la main.
  */
-function aim(arm, hand, pole, upper, lower) {
-  TO_HAND.subVectors(hand, arm.position);
+function aim(shoulder, hand, pole, upper, lower, into) {
+  TO_HAND.subVectors(hand, shoulder);
   const r = THREE.MathUtils.clamp(TO_HAND.length(), Math.abs(upper - lower) + 1e-3, upper + lower - 1e-3);
   TO_HAND.normalize();
   const a = Math.acos(THREE.MathUtils.clamp((upper * upper + r * r - lower * lower) / (2 * upper * r), -1, 1));
@@ -541,7 +541,7 @@ function aim(arm, hand, pole, upper, lower) {
   BEND.copy(TO_HAND).multiplyScalar(Math.sin(a)).addScaledVector(OUT, -Math.cos(a));
   ALONG.negate();
   AXIS.crossVectors(ALONG, BEND);
-  arm.quaternion.setFromRotationMatrix(BASIS.makeBasis(AXIS, ALONG, BEND));
+  into.setFromRotationMatrix(BASIS.makeBasis(AXIS, ALONG, BEND));
   return Math.PI - Math.acos(THREE.MathUtils.clamp((upper * upper + lower * lower - r * r) / (2 * upper * lower), -1, 1));
 }
 
@@ -593,27 +593,116 @@ const HIPS_ABOVE_SEAT = 0.04;
 const THIGH_SLOPE = [-0.4, 0.85];
 
 /**
- * Assis au bord du lit, ou sur un siège dont l'assise est à `seatHeight` m du sol : les pieds
- * à plat par terre, tibias d'aplomb (les cuisses descendent de ce qu'il faut pour ça), voûté,
- * les mains sur les genoux. Il se balance à peine et sa tête va lentement d'un côté à l'autre ;
- * `stir` (0 à 1) la lui fait relever d'un coup, par saccades : il a entendu quelque chose.
+ * Assis au bord du lit, ou sur le siège d'appuis `anchors` (seatAnchors), l'assise à la hauteur
+ * qu'ils donnent : les pieds à plat par terre, tibias d'aplomb (les cuisses descendent de ce
+ * qu'il faut pour ça), voûté, les mains sur les genoux. Devant son comptoir
+ * (`anchors.counter`), il se penche jusqu'à lui, de travers : restArmsOnCounter y pose ensuite
+ * ses bras. Il se balance à peine et sa tête va lentement d'un côté à l'autre ; `stir` (0 à 1)
+ * la lui fait relever d'un coup, par saccades, et le redresse : il a entendu quelque chose.
  */
-function edgePose({ look, size }, seatHeight, stir, t) {
+function edgePose(character, anchors, stir, t) {
+  const { look, size } = character;
   const { thigh, shin, foot } = size.leg;
+  const seatHeight = anchors.seat.y - anchors.stand.y;
   const drop = seatHeight + HIPS_ABOVE_SEAT - shin - foot;
   const slope = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(drop / thigh, -1, 1)), ...THIGH_SLOPE);
   const leg = -Math.PI / 2 + slope;
   const knee = Math.PI / 2 - slope;
+  const [lean, twist] = anchors.counter ? [counterLean(character, anchors), LEAN_TWIST] : [0.4, 0];
   return {
     at: [0, HIPS_ABOVE_SEAT, 0],
     hips: [0, 0, 0],
-    torso: [0.4 + Math.sin(t * 0.5) * 0.03 - stir * 0.15, 0, 0],
+    torso: [lean + Math.sin(t * 0.5) * 0.03 - stir * 0.15, twist, 0],
     legL: [leg, 0, -0.1], kneeL: [knee, 0, 0], ankleL: [0, 0, 0],
     legR: [leg, 0, 0.1], kneeR: [knee, 0, 0], ankleR: [0, 0, 0],
     armL: [-0.2, 0, -look.spread - 0.1], elbowL: [-0.5, 0, 0],
     armR: [-0.2, 0, look.spread + 0.1], elbowR: [-0.5, 0, 0],
     head: [-0.3 - stir * 0.25, Math.sin(t * 0.45) * 0.18 + Math.sin(t * 9) * 0.3 * stir, look.tilt],
   };
+}
+
+/** Accoudé, l'axe de ses avant-bras est à tant de mètres au-dessus du plateau : ils y sont posés. */
+const FOREARM_REST = 0.035;
+/** Ses coudes se posent à tant de mètres du bord du comptoir (l'un un peu moins, l'autre un peu plus). */
+const ELBOW_INSET = 0.09;
+/** Ses coudes s'écartent de tant de mètres en dehors de ses épaules. */
+const ELBOW_SPLAY = 0.05;
+/** Il s'accoude de travers, le buste tourné de tant (rad) : un avant-bras passe devant l'autre. */
+const LEAN_TWIST = 0.12;
+/** Bornes (rad) de ce dont son buste se penche pour atteindre le comptoir. */
+const LEAN = [0.3, 0.9];
+/** Il a retiré ses bras du comptoir à cette part de son lever ; le reste, il se met debout. */
+const ARMS_OFF = 0.35;
+/**
+ * Bras retirés du comptoir : ses mains contre lui, à hauteur du plateau, à tant de mètres de
+ * son milieu (`x`) et en avant de son bassin (`z`) ; ses coudes écartés, vers `ELBOW_BACK`
+ * (repère du bassin, bras droit).
+ */
+const HANDS_BACK = { x: 0.16, z: 0.36 };
+const ELBOW_BACK = new THREE.Vector3(1, 0.4, -0.5).normalize();
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+
+/**
+ * Inclinaison (rad) du buste d'un personnage accoudé au comptoir devant son tabouret
+ * (`anchors.counter`) : ce qu'il faut pour que ses coudes tombent sur le plateau, à ELBOW_INSET
+ * du bord. Du bas du buste au coude, deux segments, le buste et le bras : leur triangle la donne.
+ */
+function counterLean({ parts: p, size }, { seat, counter }) {
+  const up = counter.y - seat.y + FOREARM_REST - HIPS_ABOVE_SEAT - p.torso.position.y;
+  const ahead = counter.distance + ELBOW_INSET;
+  const far = Math.hypot(up, ahead);
+  const spine = p.armL.position.y;
+  const arm = Math.sqrt(size.upperArm ** 2 - ELBOW_SPLAY ** 2);
+  const opening = Math.acos(THREE.MathUtils.clamp((spine ** 2 + far ** 2 - arm ** 2) / (2 * spine * far), -1, 1));
+  return THREE.MathUtils.clamp(Math.atan2(ahead, up) - opening, ...LEAN);
+}
+
+/**
+ * Pose les bras d'un personnage accoudé au comptoir (`anchors.counter`), par-dessus la pose
+ * que le reste de son corps vient de prendre : les coudes sur le plateau, là où les pose son
+ * buste immobile (counterLean), les avant-bras à plat le long du bord, l'un devant l'autre.
+ * Coudes et mains sont fixés au comptoir : le buste qui se balance ou se redresse fait jouer
+ * les bras sans les décoller. Quand il se lève (`stand`, de 0 à 1), il ramène d'abord les mains
+ * contre lui sans descendre sous le plateau, coudes écartés (jusqu'à ARMS_OFF), puis elles
+ * vont en ligne droite là où les met la pose du reste du corps : rien ne passe dans le comptoir.
+ */
+function restArmsOnCounter(character, anchors, stand) {
+  if (stand === 1) return;
+  const leave = THREE.MathUtils.smoothstep(stand, 0, ARMS_OFF);
+  const drop = THREE.MathUtils.smoothstep(stand, ARMS_OFF, 1);
+  const { root, parts: p, size: { upperArm, lowerArm } } = character;
+  const { seat, counter } = anchors;
+  const rest = counter.y - seat.y + FOREARM_REST;
+  // Trois repères : celui de l'assise (l'origine sur le siège, +z vers le comptoir), où coudes
+  // et mains sont fixés ; celui du bassin, où les mains reviennent ; celui du buste, où se
+  // vise un bras (aim).
+  for (const object of [root, p.hips, p.torso]) object.updateMatrix();
+  FROM_HIPS.copy(p.torso.matrix).invert();
+  FROM_SEAT.multiplyMatrices(root.matrix, p.hips.matrix).invert()
+    .premultiply(FROM_HIPS)
+    .multiply(SEAT.makeRotationY(seat.yaw).setPosition(seat.x, seat.y, seat.z));
+  // Son buste immobile, dans le repère de l'assise (bassin droit : edgePose).
+  STILL.makeRotationFromEuler(TURN.set(counterLean(character, anchors), LEAN_TWIST, 0, p.torso.rotation.order))
+    .setPosition(0, HIPS_ABOVE_SEAT + p.torso.position.y, 0);
+  for (const [joint, elbow, side] of [[p.armL, p.elbowL, -1], [p.armR, p.elbowR, 1]]) {
+    SHOULDER.copy(joint.position).applyMatrix4(STILL);
+    const reach = Math.sqrt(Math.max(0, upperArm ** 2 - (SHOULDER.y - rest) ** 2 - ELBOW_SPLAY ** 2));
+    ELBOW.set(SHOULDER.x + side * ELBOW_SPLAY, rest, SHOULDER.z + reach);
+    // Le bout des doigts dans la pose du reste du corps : le bras pend selon son -y,
+    // l'avant-bras plié autour de son x.
+    TIP.set(0, -lowerArm, 0).applyAxisAngle(X_AXIS, elbow.rotation.x);
+    TIP.y -= upperArm;
+    TIP.applyQuaternion(joint.quaternion).add(joint.position);
+    // Il va du comptoir à contre lui, puis à cette place-là.
+    HAND.set(ELBOW.x - side * lowerArm, rest, ELBOW.z).applyMatrix4(FROM_SEAT)
+      .lerp(FREE.set(side * HANDS_BACK.x, rest - HIPS_ABOVE_SEAT, HANDS_BACK.z).applyMatrix4(FROM_HIPS), leave)
+      .lerp(TIP, drop);
+    // Le coude de même : vers sa place sur le plateau, puis écarté, puis là où il pend.
+    POLE.copy(ELBOW).applyMatrix4(FROM_SEAT).sub(joint.position).normalize()
+      .lerp(FREE.set(side * ELBOW_BACK.x, ELBOW_BACK.y, ELBOW_BACK.z).transformDirection(FROM_HIPS), leave)
+      .lerp(FREE.set(0, -1, 0).applyQuaternion(joint.quaternion), drop);
+    elbow.rotation.x = -aim(joint.position, HAND, POLE, upperArm, lowerArm, joint.quaternion);
+  }
 }
 
 /** La pose que la démarche vient de donner (animateCharacter), debout. */
@@ -636,18 +725,19 @@ function blendPose({ parts: p }, from, to, w) {
  * glissant jusqu'au bord, puis se met debout ; un client assis n'a que la dernière à faire, il
  * est déjà au bord de son siège. Pour se réinstaller, ils les refont à l'envers.
  * `anchors` : où se tient sa racine couché (`lying`, le dormeur seul), assis (`seat`) et debout
- * (`stand`), { x, y, z, yaw } (bedAnchors, seatAnchors). `stir` (0 à 1) le fait remuer, au repos.
+ * (`stand`), { x, y, z, yaw } (bedAnchors, seatAnchors), et, sur un tabouret, le comptoir où il
+ * s'accoude (`counter`). `stir` (0 à 1) le fait remuer, au repos.
  */
 export function poseAtRest(character, rest, anchors, { stir = 0, time }) {
   const t = time + character.seed;
   const { sit, swing, stand } = restStages(rest, anchors);
-  const seatHeight = anchors.seat.y - anchors.stand.y;
-  if (swing === 1) blendPose(character, edgePose(character, seatHeight, stir, t), currentPose(character), stand);
-  else if (swing > 0) blendPose(character, sittingPose(character), edgePose(character, seatHeight, 0, t), swing);
+  if (swing === 1) blendPose(character, edgePose(character, anchors, stir, t), currentPose(character), stand);
+  else if (swing > 0) blendPose(character, sittingPose(character), edgePose(character, anchors, 0, t), swing);
   else blendPose(character, lyingPose(character, stir, t), sittingPose(character), sit);
   // Il pousse sur ses jambes, buste en avant, pour se mettre debout.
   character.parts.torso.rotation.x += Math.sin(Math.PI * stand) * 0.35;
   const at = restPlace(rest, anchors);
   character.root.position.set(at.x, at.y, at.z);
   character.root.rotation.y = at.yaw;
+  if (anchors.counter) restArmsOnCounter(character, anchors, stand);
 }

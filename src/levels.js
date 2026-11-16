@@ -31,7 +31,8 @@
 // `asleep` : il dort, couché dans le lit qui borde sa case ; il s'en lève de ce côté-là. Un
 // bruit tout près le réveille ; il se lève, va voir, et se recouche après un moment de calme
 // (RESTING de config.js). `seated` : un client assis sur le siège qui borde sa case (`seat` de
-// FURNITURE) ; un bruit le fait se lever et aller voir, puis il revient s'asseoir.
+// FURNITURE), accoudé au comptoir si c'est un tabouret ; un bruit le fait se lever et aller
+// voir, puis il revient s'asseoir.
 //
 // `darkRooms` : rectangles de cases (bornes comprises) où la lumière d'ambiance ne porte pas :
 // seule la lampe torche, ou une lampe allumée dans la pièce, y éclaire (voir lighting.js).
@@ -54,7 +55,9 @@
  * `solid: false` : il ne bloque rien (posé à plat, ou suspendu). `bed` : un lit, où un dormeur
  * peut se coucher (sa face avant est le pied du lit). `seat` : un siège, où un client peut
  * s'asseoir, tourné vers sa face avant ; il s'en lève par devant (`front`) ou en descend sur
- * le côté, vers le +x du meuble (`side` : un tabouret devant son comptoir).
+ * le côté, vers le +x du meuble (`side` : un tabouret devant son comptoir, où le client
+ * s'accoude ; le bord du comptoir à 60 cm au plus du milieu du tabouret, 45 cm pour que les
+ * genoux passent, et le haut de sa boîte est son plateau, côté client).
  */
 export const FURNITURE = {
   // Les modèles de 3dassets.dev sont à leur taille réelle, la face avant vers +z : échelle
@@ -513,9 +516,11 @@ export const LEVELS = [
       { f: 'bellTrolley', cell: [10, 3], angle: 90 },
       // Le sac à dos oublié par un client : plus de cases dans l'inventaire.
       { f: 'backpack', id: 'backpack', cell: [11, 1], offset: [0.3, -0.3], angle: -20 },
-      // Restaurant : tables, bar et bouteilles.
-      { f: 'counter', cell: [7, 9], angle: 180, offset: [-0.6, 0.3] },
-      { f: 'counter', cell: [7, 9], angle: 180, offset: [0.6, 0.3] },
+      // Restaurant : tables, bar et bouteilles. Le bord du comptoir est à 45 cm du milieu des
+      // tabourets : le client s'y accoude sans que ses genoux touchent. Les tabourets, eux,
+      // restent dans leur rangée de cases : c'est là que le client descend du sien.
+      { f: 'counter', cell: [7, 9], angle: 180, offset: [-0.6, -0.23] },
+      { f: 'counter', cell: [7, 9], angle: 180, offset: [0.6, -0.23] },
       { f: 'barStool', cell: [6, 8], offset: [0.2, 0.95] },
       { f: 'barStool', cell: [7, 8], offset: [0, 0.95] },
       { f: 'barStool', cell: [8, 8], offset: [-0.2, 0.95] },
@@ -528,8 +533,9 @@ export const LEVELS = [
       { type: 'stain', cell: [9, 8], size: 1.2 },
     ],
     throwables: [
-      { cell: [7, 9], type: 'bottle', y: 1.05, offset: [0, 0.12] },
-      { cell: [7, 9], type: 'bottle', y: 1.05, offset: [0.65, 0.12] },
+      // Sur le plateau du bar ; la première, juste au-delà des avant-bras du client accoudé.
+      { cell: [7, 9], type: 'bottle', y: 1.05, offset: [0, -0.37] },
+      { cell: [7, 9], type: 'bottle', y: 1.05, offset: [0.65, -0.41] },
       { cell: [10, 7], type: 'vase', y: 0.72 },
       { cell: [15, 8], type: 'vase', y: 0.72, offset: [0.25, -1.25] },
       { cell: [18, 2], type: 'mug', y: 1.05, offset: [0, 0.5] },

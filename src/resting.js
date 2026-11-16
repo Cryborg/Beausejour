@@ -1,8 +1,9 @@
 // Le repos d'un monstre (Monster) : le dormeur dans son lit, le client assis sur son siège. Où
 // il se couche ou s'assoit, où il se tient debout à côté, et où se trouvent ses pieds pendant
-// qu'il se lève ou se réinstalle. Calculs purs, sans rendu : la logique du monstre y lit sa
-// position, sa vue (poseAtRest de characters.js) y pose son corps. La seule mesure sur le
-// modèle, la hauteur du dessus du meuble (`topAt` d'une place), est fournie par l'appelant.
+// qu'il se lève ou se réinstalle ; sur un tabouret, le comptoir où il s'accoude. Calculs purs,
+// sans rendu : la logique du monstre y lit sa position, sa vue (poseAtRest de characters.js) y
+// pose son corps. Les hauteurs sont fournies par l'appelant : le dessus du meuble, mesuré sur
+// le modèle (`topAt` d'une place), et le haut de l'empreinte du comptoir (`top`, dans la grille).
 import { CELL, WALKER_RADIUS } from './config.js';
 import { cellCenter, toCell } from './grid.js';
 
@@ -19,6 +20,11 @@ const MATTRESS_PROBE = 0.4;
 const BEDSIDE_GAP = 0.05;
 /** Côtés par où l'on quitte un siège (`seat` de FURNITURE) : par devant, ou sur le côté. */
 export const SEAT_EXITS = new Set(['front', 'side']);
+/**
+ * Un tabouret (siège `side`) a son comptoir devant lui, où le client s'accoude : le bord du
+ * comptoir est à tant de mètres au plus du milieu du siège. Au-delà, ses coudes n'y arrivent plus.
+ */
+const COUNTER_REACH = 0.6;
 
 /** Écart d'angle de `from` à `to`, ramené entre -π et π. */
 const angleTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -52,6 +58,38 @@ function nearestPlace(places, cell, name, what) {
 function edgeDistance(place, out) {
   const exit = (v, min, max, from) => (v > 1e-6 ? (max - from) / v : v < -1e-6 ? (min - from) / v : Infinity);
   return Math.min(exit(out.x, place.box.minX, place.box.maxX, place.x), exit(out.z, place.box.minZ, place.box.maxZ, place.z));
+}
+
+/**
+ * Distance (m) à laquelle la demi-droite partie de `from` dans la direction `ahead` (unitaire)
+ * entre dans l'empreinte `box` : Infinity si elle la manque, négative si elle en part.
+ */
+function entryDistance(from, ahead, box) {
+  const span = (v, min, max, at) => {
+    if (Math.abs(v) < 1e-6) return at >= min && at <= max ? [-Infinity, Infinity] : [Infinity, -Infinity];
+    return [(min - at) / v, (max - at) / v].sort((a, b) => a - b);
+  };
+  const [inX, outX] = span(ahead.x, box.minX, box.maxX, from.x);
+  const [inZ, outZ] = span(ahead.z, box.minZ, box.maxZ, from.z);
+  return Math.max(inX, inZ) <= Math.min(outX, outZ) ? Math.max(inX, inZ) : Infinity;
+}
+
+/**
+ * Le comptoir devant le tabouret `seat` du client `name` : le premier meuble de `grid` que
+ * rencontre une ligne tirée du milieu du siège vers son avant. `distance` : du milieu du siège
+ * à son bord ; `y` : la hauteur de son dessus, celle du haut de son empreinte (son plateau,
+ * côté client ; infinie dans le monde sans rendu, qui ne lit pas les hauteurs).
+ */
+function counterAhead(seat, grid, name) {
+  const ahead = { x: Math.sin(seat.yaw), z: Math.cos(seat.yaw) };
+  const counter = grid.obstacles
+    .map((box) => ({ distance: entryDistance(seat, ahead, box), y: box.top }))
+    .filter(({ distance }) => distance > 0)
+    .reduce((nearest, c) => (c.distance < nearest.distance ? c : nearest), { distance: Infinity });
+  if (counter.distance > COUNTER_REACH) {
+    throw new Error(`${name} : pas de comptoir où s'accouder à moins de ${COUNTER_REACH} m devant son tabouret`);
+  }
+  return counter;
 }
 
 /**
@@ -91,7 +129,8 @@ export function bedAnchors(beds, cell, name, grid) {
 /**
  * Où s'assoit un client assis : le siège le plus proche de sa case (`floor.seats` de world.js),
  * tourné vers l'avant du siège. Il le quitte par devant, ou sur le côté (`exit` du siège : un
- * tabouret devant son comptoir). Renvoie ses appuis (voir restPlace) : assis, et debout à côté.
+ * tabouret devant son comptoir). Renvoie ses appuis (voir restPlace) : assis, et debout à côté ;
+ * sur un tabouret, `counter` en plus, le comptoir où il s'accoude (counterAhead).
  */
 export function seatAnchors(seats, cell, name, grid) {
   const seat = nearestPlace(seats, cell, name, 'siège');
@@ -102,7 +141,8 @@ export function seatAnchors(seats, cell, name, grid) {
   const inward = sideways ? 0 : Math.max(0, edge - CUSHION_DEPTH);
   const top = seat.topAt(seat.x + out.x * inward, seat.z + out.z * inward);
   const { at, stand } = anchorsOn(seat, top, out, edge, cell, name, grid);
-  return { seat: at(inward, seat.yaw), stand };
+  const anchors = { seat: at(inward, seat.yaw), stand };
+  return sideways ? { ...anchors, counter: counterAhead(seat, grid, name) } : anchors;
 }
 
 /**

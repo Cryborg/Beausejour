@@ -5,7 +5,7 @@
 // client de la 208 (2e étage), couché, et le client du fauteuil (rez-de-chaussée), assis.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { config, floorWorld, rank, seedRandom } from './arene.mjs';
+import { MonsterWorld, config, floorWorld, grid, rank, seedRandom } from './arene.mjs';
 
 const { GAIT, NOISE, RESTING } = config;
 const DT = 1 / 60;
@@ -120,6 +120,33 @@ test('client assis : il ne dort pas, un pas accroupi tout près le fait se lever
   const { monster } = setUp(seated);
   assert.equal(monster.hear({ ...near(seated, monster, 1.5), radius: GAIT.crouch.noise }), true);
   assert.equal(monster.state, 'stir');
+});
+
+// Sur un tabouret, le client est accoudé au comptoir qui lui fait face (invariant 6) : ses
+// appuis disent où est ce comptoir, et le jeu refuse un tabouret trop loin du sien.
+test('client assis : au rez-de-chaussée, seul le client du bar a un comptoir où s\'accouder, à portée de coude', () => {
+  const world = floorWorld(rank('0'));
+  const counterOf = (name) => world.monsters.find((m) => m.name === name).perch.counter;
+  const { distance } = counterOf('le client du bar');
+  assert.ok(distance > 0.4 && distance < 0.5, `le bord du comptoir est à ${distance.toFixed(2)} m du milieu de son tabouret`);
+  assert.equal(counterOf('la cliente du salon'), undefined);
+  assert.equal(counterOf('le client du fauteuil'), undefined);
+});
+
+test('client assis : un tabouret à plus de 60 cm de son comptoir, le jeu refuse de démarrer', () => {
+  // Un tabouret au bord de la case du client, qui en descend vers +x ; le comptoir devant lui (+z).
+  const stool = { minX: 2.77, maxX: 3.23, minZ: 3.67, maxZ: 4.13, top: 1.13 };
+  const seat = { x: 3, z: 3.9, yaw: 0, exit: 'side', topAt: () => 0.78, box: stool };
+  const seated = (counterEdge) => {
+    const floor = new grid.Grid(['#####', '#...#', '#...#', '#...#', '#####']);
+    floor.addObstacle(stool);
+    floor.addObstacle({ minX: 2.4, maxX: 3.6, minZ: seat.z + counterEdge, maxZ: seat.z + counterEdge + 0.74, top: 1.05 });
+    return new MonsterWorld({ grid: floor, seats: [seat], monsters: [{ name: 'le client', cell: [1, 1], seated: true }] });
+  };
+  const { counter } = seated(0.45).monsters[0].perch;
+  assert.ok(Math.abs(counter.distance - 0.45) < 1e-9, `comptoir trouvé à ${counter.distance} m`);
+  assert.equal(counter.y, 1.05);
+  assert.throws(() => seated(0.8), /le client : pas de comptoir où s'accouder/);
 });
 
 // Le corps d'un monstre ne mord sur rien, à chaque pas (resolveCircle de PathWalker.step,

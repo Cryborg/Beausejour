@@ -104,7 +104,8 @@ Le client de la 208 dort sur son lit, juste à côté du radio-réveil (`asleep`
 n'entend qu'à 40 % de la portée normale. Accroupi, on passe ; en marchant tout près, il remue
 deux secondes, se lève sans se presser et va voir. Après 20 s sans rien entendre, il regagne
 son lit et se recouche. Trois clients sont restés assis au rez-de-chaussée (`seated`) : sur le
-canapé du salon, dans un fauteuil près de l'ascenseur, sur un tabouret du bar. Ils ne dorment
+canapé du salon, dans un fauteuil près de l'ascenseur, sur un tabouret du bar, accoudé au
+comptoir. Ils ne dorment
 pas et entendent comme les autres ; au premier bruit, ils relèvent la tête, se lèvent en une
 seconde et demie et vont voir, puis reviennent s'asseoir après 30 s de calme (`RESTING` de
 `config.js`).

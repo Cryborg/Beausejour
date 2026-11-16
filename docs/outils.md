@@ -68,7 +68,7 @@ secondes (les fichiers tournent en parallèle ; la longue simulation en prend l'
 Après toute modification d'une règle du monde des monstres (ouïe, chemins, portes,
 croisements, repos, réglages de `config.js` qui les touchent) et de toute carte. Les tests
 sont dans `tests/*.test.mjs`, un fichier par thème : `ouie`, `portes`, `croisements`,
-`repos` (le dormeur de la 208 et le client du fauteuil, au rez-de-chaussée), `etages` (une
+`repos` (le dormeur de la 208, le client du fauteuil et celui du bar, accoudé à son comptoir, au rez-de-chaussée), `etages` (une
 longue simulation de chaque étage), `sans-rendu` (la logique n'atteint pas le rendu). Chacun
 cite dans son nom la règle de `CLAUDE.md` qu'il prouve.
 
