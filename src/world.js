@@ -1,7 +1,7 @@
 // Construit la géométrie 3D d'un étage à partir de sa carte, de ses chambres et de ses
 // accessoires (levels.js).
 import * as THREE from 'three';
-import { CELL, DOOR_HEIGHT, PLAYER, THROW, WALL_HEIGHT } from './config.js';
+import { CELL, DOOR_HEIGHT, PLAYER, THROW, WALL_HEIGHT, WINDOW } from './config.js';
 import { ALARM_TIME } from './puzzle.js';
 import { FURNITURE, ROOM_LAYOUTS } from './levels.js';
 import { DOOR_CHARS, NEIGHBORS, STAIR_CHARS, WALL_LIKE, cellCenter, wallFace } from './grid.js';
@@ -9,6 +9,7 @@ import { FlickerLight } from './lights.js';
 import { flat, material } from './materials.js';
 import { instantiate } from './models.js';
 import { buildStairTower } from './stairs.js';
+import { buildTrim } from './trim.js';
 import { findRooms, region } from './rooms.js';
 import * as P from './props.js';
 import * as T from './textures.js';
@@ -34,6 +35,8 @@ const DOOR_SWING = 1.52;
 const DOOR_SPEED = { push: 2.2, bash: 7 };
 /** Largeur (m) d'un battant de porte : la case moins le chambranle. */
 const DOOR_LEAF = CELL - 0.2;
+/** Saillie (m) du chambranle hors du mur, de chaque côté. */
+const CASING = 0.06;
 
 /** Direction (plan xz) du battant pour une rotation `yaw` de son pivot : son +x local. */
 const leafDirection = (yaw) => ({ x: Math.cos(yaw), z: -Math.sin(yaw) });
@@ -170,6 +173,7 @@ export function buildFloor(level, models, { grids, labels, index }) {
   const styleOf = floorStyles(grid, level, floor.rooms);
   addShell(floor, styleOf);
   addWalls(floor, index);
+  floor.group.add(buildTrim(grid, level));
   addWindows(floor);
   addDoors(floor);
   addShutter(floor);
@@ -381,25 +385,26 @@ function innerSide(grid, x, z, alongX) {
 function addWindows(floor) {
   const { grid, group, occluders, wallMaterial } = floor;
   const glassMaterial = flat(0x88aabb, 'polished', { transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
-  const glassHeight = WALL_HEIGHT - 1.4;
+  const { sill, lintel } = WINDOW;
+  const glassHeight = WALL_HEIGHT - sill - lintel;
   const sides = new Set();
   for (const [x, z] of grid.cellsOf('W')) {
     const c = cellCenter(x, z);
     const alongX = grid.runsAlongX(x, z);
-    group.add(P.block(CELL, 0.9, CELL, wallMaterial, c.x, 0.45, c.z));
-    group.add(P.block(CELL, 0.5, CELL, wallMaterial, c.x, WALL_HEIGHT - 0.25, c.z));
+    group.add(P.block(CELL, sill, CELL, wallMaterial, c.x, sill / 2, c.z));
+    group.add(P.block(CELL, lintel, CELL, wallMaterial, c.x, WALL_HEIGHT - lintel / 2, c.z));
     const frame = new THREE.Group();
     frame.position.set(c.x, 0, c.z);
     frame.rotation.y = alongX ? 0 : Math.PI / 2;
-    frame.add(P.block(CELL + 0.1, 0.06, CELL + 0.2, TRIM, 0, 0.93, 0));
-    frame.add(P.block(CELL, 0.06, 0.1, TRIM, 0, WALL_HEIGHT - 0.5, 0));
+    frame.add(P.block(CELL + 0.1, 0.06, CELL + 0.2, TRIM, 0, sill + 0.03, 0));
+    frame.add(P.block(CELL, 0.06, 0.1, TRIM, 0, WALL_HEIGHT - lintel, 0));
     for (const fx of [-CELL / 2 + 0.03, 0, CELL / 2 - 0.03]) {
-      frame.add(P.block(0.06, glassHeight, 0.08, TRIM, fx, 0.9 + glassHeight / 2, 0));
+      frame.add(P.block(0.06, glassHeight, 0.08, TRIM, fx, sill + glassHeight / 2, 0));
     }
-    frame.add(P.block(CELL, 0.05, 0.08, TRIM, 0, 0.9 + glassHeight * 0.62, 0));
+    frame.add(P.block(CELL, 0.05, 0.08, TRIM, 0, sill + glassHeight * 0.62, 0));
     group.add(frame);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(CELL, glassHeight), glassMaterial);
-    glass.position.set(c.x, 0.9 + glassHeight / 2, c.z);
+    glass.position.set(c.x, sill + glassHeight / 2, c.z);
     glass.rotation.y = alongX ? 0 : Math.PI / 2;
     group.add(glass);
     occluders.push(glass);
@@ -457,10 +462,11 @@ function addDoors(floor) {
     const frame = new THREE.Group();
     frame.position.set(c.x, 0, c.z);
     frame.rotation.y = alongX ? 0 : Math.PI / 2;
+    // Le chambranle dépasse du mur plus que les boiseries (trim.js), qui viennent buter dessus.
     for (const side of [-1, 1]) {
-      frame.add(P.block(0.1, DOOR_HEIGHT + 0.08, CELL + 0.04, TRIM, side * (CELL / 2 - 0.05), DOOR_HEIGHT / 2 + 0.04, 0));
+      frame.add(P.block(0.1, DOOR_HEIGHT + 0.08, CELL + CASING * 2, TRIM, side * (CELL / 2 - 0.05), DOOR_HEIGHT / 2 + 0.04, 0));
     }
-    frame.add(P.block(CELL, 0.1, CELL + 0.04, TRIM, 0, DOOR_HEIGHT + 0.03, 0));
+    frame.add(P.block(CELL, 0.1, CELL + CASING * 2, TRIM, 0, DOOR_HEIGHT + 0.03, 0));
     // Embrasure invisible : une porte ouverte se referme en visant le passage, pas son battant.
     P.addHitbox(frame, CELL - 0.16, DOOR_HEIGHT, 0.1, DOOR_HEIGHT / 2);
     const pivot = new THREE.Group();
@@ -578,7 +584,6 @@ function furnishRoom(floor, room) {
     object.position.set(x, (item.y ?? 0) + object.position.y, z);
     object.rotation.y = yaw;
     floor.group.add(object);
-    if (item.type === 'shelves' || item.type === 'cart') block(floor, object);
   }
 }
 
@@ -604,8 +609,6 @@ function makeRoomItem(floor, room, item) {
     case 'mirrorFrame': return P.buildMirror(mirrorIndex++);
     case 'stain': return P.decal(T.stainTexture(), item.size, item.size);
     case 'scratches': return P.plaque(T.scratchesTexture(), 0.7, 0.7, { transparent: true });
-    case 'shelves': return P.buildShelves();
-    case 'cart': return P.buildHousekeepingCart();
     default: throw new Error(`Objet de chambre inconnu : ${item.type}`);
   }
 }
@@ -649,7 +652,6 @@ function makePosedProp(def) {
     case 'note': return P.buildNote();
     case 'bell': return P.buildBell();
     case 'phone': return P.buildPhone();
-    case 'luggageCart': return P.buildLuggageCart();
     case 'pillar': return P.buildPillar();
     case 'flashlight': return P.buildFlashlight();
     case 'fuse': return P.buildFuse();
@@ -665,7 +667,7 @@ function makePosedProp(def) {
 }
 
 /** Objets posés qui bloquent le passage par leur empreinte. */
-const SOLID_PROPS = new Set(['luggageCart', 'pillar', 'column', 'roofGate']);
+const SOLID_PROPS = new Set(['pillar', 'column', 'roofGate']);
 
 function addProp(floor, def) {
   const { group, props } = floor;

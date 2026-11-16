@@ -1,4 +1,5 @@
-// Personnages low poly (clients et personnel devenus monstres) et leur animation procédurale.
+// Personnages (clients et personnel devenus monstres) : pantins articulés, faits de pièces
+// rigides aux formes rondes, et leur animation procédurale.
 import * as THREE from 'three';
 import { flat, material } from './materials.js';
 import { block, mergeMeshes } from './props.js';
@@ -69,16 +70,41 @@ function mesh(geometry, material, parent, x = 0, y = 0, z = 0) {
   return m;
 }
 
-/** Segment de membre effilé, suspendu sous son articulation. */
-function segment(pivot, length, rTop, rBottom, material, sides = 6) {
-  return mesh(new THREE.CylinderGeometry(rTop, rBottom, length, sides), material, pivot, 0, -length / 2, 0);
+/** Côtés des pièces de révolution : assez pour qu'un membre reste rond à bout portant. */
+const ROUND = 16;
+
+/**
+ * Segment de membre effilé, suspendu sous son articulation. La boule de son bout ferme le
+ * membre et comble le pli de l'articulation suivante (genou, coude) quand elle se plie ; son
+ * haut se perd dans la pièce qui le porte (hanches, épaule, segment du dessus).
+ */
+function segment(pivot, length, rTop, rBottom, material) {
+  mesh(new THREE.SphereGeometry(rBottom, ROUND, ROUND / 2), material, pivot, 0, -length, 0);
+  return mesh(new THREE.CylinderGeometry(rTop, rBottom, length, ROUND, 1, true), material, pivot, 0, -length / 2, 0);
 }
 
-/** Tronc hexagonal aplati d'avant en arrière, une face plate devant. */
+/** Demi-profondeur du tronc, rapportée à sa demi-largeur, avant l'aplatissement propre à chaque pièce. */
+const TRUNK_FRONT = Math.cos(Math.PI / 6);
+
+/**
+ * Tronc de section presque rectangulaire aux angles arrondis, aplati d'avant en arrière : son
+ * devant reste plat sur presque toute sa largeur, pour qu'un badge, des boutons ou un tablier
+ * s'y plaquent.
+ */
 function trunk(rTop, rBottom, height, depth, material, parent, y) {
-  const geometry = new THREE.CylinderGeometry(rTop, rBottom, height, 6).rotateY(Math.PI / 6);
+  const geometry = new THREE.CylinderGeometry(rTop, rBottom, height, ROUND * 2);
+  const { position } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const [x, z] = [position.getX(i), position.getZ(i)];
+    const radius = Math.hypot(x, z);
+    if (radius === 0) continue;
+    // Du cercle au « squircle » : chaque point s'écarte jusqu'à la courbe x⁴ + z⁴ = r⁴.
+    const stretch = ((x / radius) ** 4 + (z / radius) ** 4) ** -0.25;
+    position.setXYZ(i, x * stretch, position.getY(i), z * stretch);
+  }
+  geometry.computeVertexNormals();
   const m = mesh(geometry, material, parent, 0, y, 0);
-  m.scale.z = depth;
+  m.scale.z = depth * TRUNK_FRONT;
   return m;
 }
 
@@ -117,11 +143,11 @@ export function buildCharacter(lookName, gait) {
   // Thorax sur sa propre articulation : la respiration le gonfle sans déformer le reste.
   const chest = joint(torso, 0, torsoLength / 2, 0);
   trunk(shoulder * 1.05, shoulder * 0.8, torsoLength, 0.58, mat.shirt, chest, 0);
-  /** Devant du torse (z) à la hauteur `y` : la face plate de l'hexagone aplati. */
-  const chestFront = (y) => (shoulder * (0.8 + 0.25 * y / torsoLength)) * Math.cos(Math.PI / 6) * 0.58;
-  mesh(new THREE.CylinderGeometry(H * 0.03, H * 0.036, H * 0.025, 6), mat.shirt, torso, 0, torsoLength, 0);
+  /** Devant du torse (z) à la hauteur `y` : la face plate du tronc aplati. */
+  const chestFront = (y) => (shoulder * (0.8 + 0.25 * y / torsoLength)) * TRUNK_FRONT * 0.58;
+  mesh(new THREE.CylinderGeometry(H * 0.03, H * 0.036, H * 0.025, ROUND), mat.shirt, torso, 0, torsoLength, 0);
   for (const side of [-1, 1]) {
-    mesh(new THREE.IcosahedronGeometry(H * 0.036, 0), mat.shirt, torso, side * shoulder * 0.98, torsoLength * 0.93, 0);
+    mesh(new THREE.SphereGeometry(H * 0.036, ROUND, ROUND / 2), mat.shirt, torso, side * shoulder * 0.98, torsoLength * 0.93, 0);
   }
   OUTFITS[look.outfit]?.({ torso, hips, H, shoulder, torsoLength, chestFront, legLength });
   if (look.staff) {
@@ -133,7 +159,7 @@ export function buildCharacter(lookName, gait) {
   // Cou : les monstres l'ont long, et la tête y pend de travers.
   const neckLength = H * (monster ? 0.055 : 0.03);
   const neck = joint(torso, 0, torsoLength, 0);
-  mesh(new THREE.CylinderGeometry(H * 0.019, H * 0.024, neckLength + H * 0.02, 6), mat.skin, neck, 0, neckLength / 2, 0);
+  mesh(new THREE.CylinderGeometry(H * 0.019, H * 0.024, neckLength + H * 0.02, ROUND), mat.skin, neck, 0, neckLength / 2, 0);
   const head = joint(neck, 0, neckLength + headRadius * 0.85, 0);
   const jaw = buildHead(head, look, headRadius, mat.skin);
 
@@ -189,9 +215,11 @@ function buildLeg(hips, side, H, legLength, build, pants) {
   segment(leg, thigh, H * 0.042 * build, H * 0.03 * build, pants);
   const knee = joint(leg, 0, -thigh, 0);
   segment(knee, shin, H * 0.03 * build, H * 0.022 * build, pants);
-  // Cheville : garde le pied à plat quand la jambe plie.
+  // Cheville : garde le pied à plat quand la jambe plie. Chaussure au bout rond, sur sa semelle.
   const ankle = joint(knee, 0, -shin, 0);
-  ankle.add(block(H * 0.05, footHeight, H * 0.11, SHOE, 0, -footHeight / 2, H * 0.025));
+  const upper = mesh(new THREE.CapsuleGeometry(H * 0.026, H * 0.058, 4, ROUND).rotateX(Math.PI / 2), SHOE, ankle, 0, -footHeight * 0.45, H * 0.025);
+  upper.scale.y = footHeight * 0.9 / (H * 0.052);
+  ankle.add(block(H * 0.05, footHeight * 0.2, H * 0.105, SHOE, 0, -footHeight * 0.9, H * 0.025));
   return { leg, knee, ankle };
 }
 
@@ -229,7 +257,7 @@ function buildHand(hand, side, H, palm, clawed, skin) {
 
 /** Tête : crâne, mâchoire articulée (renvoyée), visage, cheveux et accessoire. */
 function buildHead(head, look, r, skin) {
-  const cranium = mesh(new THREE.IcosahedronGeometry(r, 1), skin, head, 0, r * 0.1, 0);
+  const cranium = mesh(new THREE.SphereGeometry(r, ROUND * 2, ROUND), skin, head, 0, r * 0.1, 0);
   cranium.scale.set(0.88, 1.06, 1);
   // Gosier sombre, découvert quand la mâchoire s'ouvre.
   head.add(block(r * 0.9, r * 0.32, r * 0.4, MOUTH, 0, -r * 0.48, r * 0.6));
@@ -315,8 +343,7 @@ const OUTFITS = {
   },
   /** Peignoir de l'hôtel : pans qui battent les genoux, ceinture nouée. */
   robe({ hips, H, shoulder, torsoLength, chestFront, torso }) {
-    const skirt = mesh(new THREE.CylinderGeometry(shoulder * 0.86, shoulder * 1.05, H * 0.24, 6).rotateY(Math.PI / 6), ROBE, hips, 0, -H * 0.1, 0);
-    skirt.scale.z = 0.7;
+    trunk(shoulder * 0.86, shoulder * 1.05, H * 0.24, 0.7, ROBE, hips, -H * 0.1);
     const beltY = torsoLength * 0.12;
     torso.add(block(shoulder * 1.7, H * 0.02, H * 0.02, ROBE, 0, beltY, chestFront(beltY) * 0.3));
     torso.add(block(H * 0.012, H * 0.09, H * 0.012, ROBE, shoulder * 0.3, beltY - H * 0.04, chestFront(beltY) + 0.01));

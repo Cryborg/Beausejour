@@ -32,13 +32,8 @@ const MAT = {
   black: flat(0x141414),
   red: flat(0xb01810),
   yellow: flat(0xe0c020),
-  sprayBlue: flat(0x2f86c8),
-  plastic: flat(0xeeebe2),
-  linen: material({ map: T.linenTexture() }),
-  shelf: flat(0x8a8478, 'steel'),
   cartBody: flat(0x3c4a56),
   bin: flat(0x22262a),
-  wood: material({ map: T.woodTexture(0x5a3a22) }),
   board: material({ map: T.woodTexture(0x3a2416) }),
   ledgerCover: flat(0x4a1414, 'varnished'),
   ledgerPages: material({ finish: 'matte', map: T.ledgerTexture() }),
@@ -333,68 +328,6 @@ export function buildLiftKey() {
   const key = mergeByMaterial(parts);
   key.rotation.y = rand(-0.6, 0.6);
   return addHitbox(key, 0.3, 0.15, 0.3, 0.05);
-}
-
-/** Rayonnage de lingerie : montants d'acier, planches chargées de draps pliés. Face vers +z. */
-export function buildShelves() {
-  const parts = new THREE.Group();
-  for (const x of [-0.58, 0.58]) for (const z of [-0.2, 0.2]) parts.add(block(0.04, 2.0, 0.04, MAT.shelf, x, 1.0, z));
-  for (const y of [0.3, 0.75, 1.2, 1.65]) {
-    parts.add(block(1.2, 0.03, 0.44, MAT.shelf, 0, y, 0));
-    parts.add(block(rand(0.7, 1.1), rand(0.18, 0.3), 0.36, MAT.linen, rand(-0.1, 0.1), y + 0.13, 0));
-  }
-  return mergeByMaterial(parts);
-}
-
-/** Chariot de ménage : caisson, draps, flacons, sac poubelle, poignée. Le long de +x. */
-export function buildHousekeepingCart() {
-  const parts = new THREE.Group();
-  parts.add(block(1.0, 0.04, 0.5, MAT.cartBody, 0, 0.18, 0));
-  parts.add(block(1.0, 0.04, 0.5, MAT.cartBody, 0, 0.93, 0));
-  // Les montants s'arrêtent sous la face du plateau : à fleur, leurs bouts y scintilleraient.
-  for (const x of [-0.48, 0.48]) for (const z of [-0.23, 0.23]) parts.add(block(0.03, 0.74, 0.03, MAT.chrome, x, 0.54, z));
-  parts.add(block(0.8, 0.22, 0.4, MAT.linen, 0, 0.32, 0));
-  parts.add(block(0.6, 0.18, 0.4, MAT.linen, -0.1, 1.04, 0));
-  sprayBottle(parts, MAT.sprayBlue, 0.3, 0.95, -0.12, 0.3);
-  sprayBottle(parts, MAT.yellow, 0.38, 0.95, 0.02, -0.4);
-  sprayBottle(parts, MAT.sprayBlue, 0.29, 0.95, 0.14, 1.9);
-  parts.add(block(0.04, 0.04, 0.5, MAT.chrome, -0.56, 1.0, 0));
-  parts.add(turned(new THREE.CylinderGeometry(0.2, 0.17, 0.6, 7), MAT.bin, 0.62, 0.42, 0));
-  for (const x of [-0.42, 0.42]) for (const z of [-0.2, 0.2]) parts.add(turned(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 8).rotateX(Math.PI / 2), MAT.black, x, 0.05, z));
-  return mergeByMaterial(parts);
-}
-
-/**
- * Pulvérisateur de produit ménager debout en (x, y, z), tourné de `yaw` : flacon à étiquette,
- * goulot, tête à gâchette dont la buse pointe vers +x.
- */
-function sprayBottle(parts, body, x, y, z, yaw) {
-  const spray = new THREE.Group();
-  spray.add(turned(new THREE.CylinderGeometry(0.03, 0.036, 0.16, 10), body, 0, 0.08, 0));
-  spray.add(turned(new THREE.CylinderGeometry(0.0365, 0.0365, 0.05, 10), MAT.label, 0, 0.07, 0));
-  spray.add(turned(new THREE.CylinderGeometry(0.014, 0.03, 0.035, 10), body, 0, 0.1775, 0));
-  spray.add(turned(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 8), MAT.plastic, 0, 0.205, 0));
-  spray.add(block(0.075, 0.032, 0.03, MAT.plastic, 0.02, 0.231, 0));
-  spray.add(block(0.012, 0.012, 0.012, MAT.black, 0.062, 0.235, 0));
-  spray.add(block(0.012, 0.05, 0.018, MAT.plastic, 0.036, 0.195, 0));
-  spray.position.set(x, y, z);
-  spray.rotation.y = yaw;
-  parts.add(spray);
-}
-
-/** Chariot à bagages de hall : plateau à moquette rouge, arceau de laiton, valises. */
-export function buildLuggageCart() {
-  const parts = new THREE.Group();
-  parts.add(block(1.2, 0.06, 0.6, MAT.red, 0, 0.22, 0));
-  for (const x of [-0.58, 0.58]) {
-    for (const z of [-0.28, 0.28]) parts.add(block(0.035, 1.6, 0.035, MAT.brass, x, 1.0, z));
-    parts.add(block(0.035, 0.035, 0.6, MAT.brass, x, 1.8, 0));
-  }
-  parts.add(block(1.2, 0.035, 0.035, MAT.brass, 0, 1.8, 0));
-  parts.add(block(0.5, 0.35, 0.22, MAT.cartBody, -0.25, 0.43, 0.1));
-  parts.add(block(0.42, 0.28, 0.2, MAT.ledgerCover, 0.25, 0.39, -0.1));
-  for (const x of [-0.5, 0.5]) for (const z of [-0.25, 0.25]) parts.add(turned(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 8).rotateX(Math.PI / 2), MAT.black, x, 0.08, z));
-  return mergeByMaterial(parts);
 }
 
 /**

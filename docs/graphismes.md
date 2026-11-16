@@ -22,10 +22,10 @@ défauts.
 - Ce qui émet sa propre lumière (ampoules, voyants, écrans, ville derrière les vitres) reste
   un `MeshBasicMaterial`, créé là où il sert. Une ampoule allumée dépasse le blanc de l'écran
   (`RENDER.bulbGlow` fois sa couleur) : c'est ce qui la fait rayonner.
-- Les modèles 3D gardent leur matériau physique, ramené à `MODEL_FINISH` de `models.js` : les
-  fichiers actuels portent les valeurs par défaut de leur exporteur (métal 0,4, rugosité 0,4),
-  qui ne décrivent aucune matière. Un modèle dont les valeurs sont réellement réglées (carte
-  de rugosité, de normales) devra y échapper : c'est le chantier des modèles réalistes.
+- Les modèles 3D gardent le matériau physique de leur fichier, rugosité comprise (voir
+  « Modèles » plus bas). Seuls les quelques modèles low poly qui restent (`UNTUNED` de
+  `models.js`) prennent la finition satinée : leurs fichiers portent les valeurs par défaut de
+  leur exporteur (métal 0,4, rugosité 0,4), qui ne décrivent aucune matière.
 
 ## 2. Textures : chacune déclare sa matière
 
@@ -84,7 +84,64 @@ défauts.
 - Un shader écrit à la main (la poussière) écrit dans une image linéaire : une couleur réglée
   pour l'écran s'y convertit (puissance 2,2).
 
-## 5. Régler et vérifier
+## 5. Architecture : des volumes, pas des dessins
+
+- Ce qui a une épaisseur dans un vrai bâtiment est un volume dans le jeu, pas un motif peint
+  sur le mur. `src/trim.js` pose le long de chaque face de mur le profil du style de l'étage
+  (`PROFILES`) : plinthe, lambris à panneaux (fond, cadre, champ en relief), cimaise et
+  corniche dans l'hôtel, chemin de câbles dans le parking. Le papier peint n'est plus que du
+  papier. Sous la torche, le bois verni brille, ses rainures se creusent d'ombre.
+- Tout se déduit de la carte : une pièce nouvelle ou un mur déplacé sont habillés sans rien
+  déclarer. Le profil s'adapte à la case : allège et imposte d'une fenêtre, linteau d'une
+  porte (la corniche passe au-dessus), rien dans la cage d'escalier ni la cabine.
+- **Angles** : deux pièces qui se croisent à un angle rentrant superposeraient leurs dessus,
+  qui scintilleraient. Celle qui court le long de x s'arrête à la saillie de l'autre ; à un
+  angle saillant, elle va jusqu'au bout (`cornerReach`).
+- **Hauteurs réservées** : le lambris et sa cimaise s'arrêtent à 0,985 m, sous tout ce qui se
+  fixe aux murs (miroirs à 1,0 m, panneau d'ascenseur à 1,09 m, tableau des clés à 1,10 m).
+  La corniche commence à 2,84 m, au-dessus des blocs « SORTIE » (2,80 m). Un objet mural
+  nouveau doit tenir entre les deux.
+- Le chambranle des portes dépasse du mur plus que les boiseries (`CASING`), qui viennent
+  buter dessus.
+- Les coordonnées de texture des boiseries sont en mètres : leur bois (`panellingTexture`) se
+  répète tous les mètres, en miroir, parce qu'un morceau de bois ne se raccorde pas.
+- Les plafonniers ont leur rosace de plâtre (`rose` de `FIXTURES`, `lights.js`).
+- **Personnages** : des pantins de pièces rigides, mais rondes. Membres à seize côtés, une
+  boule à chaque articulation pour combler le pli, torse de section rectangulaire arrondie
+  (son devant reste plat pour les boutons, le badge, le tablier), crâne lisse.
+
+## 6. Modèles : des kits réalistes, accordés à l'hôtel
+
+- **Source** : les kits réalistes de 3dassets.dev (CC0), par le serveur MCP `3dassets`. Un
+  kit donne une famille cohérente : « Haunted House and Ghost Hunting Kit » pour le mobilier
+  ancien (lits, armoires, commodes, télévision à tube, lustre), « Hotel and Resort
+  Operations » pour le matériel d'hôtel (chariots, rayonnages, canapé du hall), « Bedroom and
+  Living Room Furniture », « Bar, Pub and Brewery Taproom » (comptoirs), « Car Park and Road
+  Vehicle Fleet » (voitures). `search_packs` puis `get_pack` listent un kit entier ; son
+  manifeste est volumineux, le faire résumer par un sous-agent.
+- **Ce qu'on y gagne** : des formes (un lit a ses oreillers, une voiture ses vitres), la
+  taille réelle, la face avant vers +z, des matériaux nommés par rôle avec une rugosité
+  réglée. **Ce qu'on n'y gagne pas** : la plupart n'ont ni texture ni coordonnées de texture,
+  ce sont des aplats. Le relief et la matière viennent donc de la forme et de la lumière, pas
+  d'une image. Des modèles photogrammétrés (Poly Haven) iraient plus loin, au prix de
+  plusieurs mégaoctets par meuble : ce n'est pas une source du projet à ce jour.
+- **Reteinte** (`RECOLOR` de `models.js`) : les kits sont clairs et modernes (blanc, bleu
+  canard, chêne clair), l'hôtel est sombre et ancien. Chaque modèle déclare les couleurs de
+  ses matériaux par leur nom : acajou pour le bois, bordeaux pour les tissus, laiton pour le
+  chariot à bagages. Un même nom (`accent`, `surface`) change de couleur d'un kit à l'autre :
+  la reteinte se décide par modèle, jamais par nom seul.
+- **Métal** plafonné à 0,8 (`MAX_METALNESS`) : un métal pur ne renvoie que des reflets, trop
+  faibles ici pour l'éclairer. **Verre** : la transmission d'un fichier demande à three.js un
+  rendu de plus par image ; elle devient une simple transparence.
+- **Poser un objet sur un meuble** : la boîte englobante ment. Le plateau d'un comptoir ne
+  couvre que le côté client ; le dessus de la pile de draps d'un chariot est sous ses
+  montants. Mesurer les pièces du fichier, ou sonder le modèle posé d'un rayon vers le bas.
+- **Poids** (novembre 2026) : 7,5 Mo pour tout le dossier, dont 4 Mo pour les quatre
+  voitures, de 30 000 triangles chacune. Un meuble pèse de 20 à 230 Ko.
+- Il reste quatre modèles low poly (`car-wreck`, `debris`, `grandfather-clock`,
+  `portable-lamp`), faute d'équivalent trouvé.
+
+## 7. Régler et vérifier
 
 - Tous les réglages sont dans `RENDER` de `src/config.js` (post-traitement, reflets, ombres
   des lampes) et `ATMOSPHERE` (poussière, halos, souffle). Les finitions sont dans `FINISH`.

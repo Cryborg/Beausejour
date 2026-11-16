@@ -1,52 +1,63 @@
-Modèles 3D de ce dossier : deux sources.
+Modèles 3D de ce dossier : trois sources.
 
-1. 3DGarden (https://www.3dgarden.app), licence : https://www.3dgarden.app/licence
+1. 3dassets.dev (https://3dassets.dev), modèles sous licence CC0 1.0 (domaine public,
+   https://creativecommons.org/publicdomain/zero/1.0/). Aucune attribution n'est exigée.
+   Ce sont des modèles générés par IA, publiés par le contributeur « 3dassets ».
+   <identifiant>.glb vient de https://3dassets.dev/assets/<nom ci-dessous>.
+   armchair : paranormal-investigation-house-armchair-07de6cc2
+   armchair-lounge : bedroom-and-living-room-furniture-armchair-lounge-6873b63b
+   backpack : backpacks-and-expedition-storage-drawstring-rucksack-5f9158fa
+   bar-counter : bar-pub-and-brewery-taproom-bar-counter-module-4f0062bc
+   bar-stool : bar-pub-and-brewery-taproom-bar-stool-with-back-809cad98
+   bed-double : paranormal-investigation-house-bed-9a50ec5f
+   bed-single : bedroom-and-living-room-furniture-single-bed-timber-bf8bfbfb
+   bed-upholstered : bedroom-and-living-room-furniture-double-bed-upholster-4c7d1e0e
+   bedside-cabinet : paranormal-investigation-house-nightstand-39598a1a
+   bell-trolley : hotel-and-resort-operations-bell-trolley-f76991ac
+   cable-reel : paranormal-investigation-house-cable-reel-aebe4f17
+   candle : paranormal-investigation-house-candle-4baff3b3
+   car-city : car-park-and-road-vehicle-fleet-city-car-033e3215
+   car-crossover : car-park-and-road-vehicle-fleet-compact-crossover-6366cea5
+   car-hatchback : car-park-and-road-vehicle-fleet-three-door-hatchback-87fedf50
+   car-saloon : car-park-and-road-vehicle-fleet-classic-saloon-b5f8c353
+   chandelier : paranormal-investigation-house-chandelier-322cdbff
+   cone : motorway-services-and-truck-park-traffic-cone-338a0889
+   crt-tv : paranormal-investigation-house-old-tv-fa526ef4
+   curtains-rail : paranormal-investigation-house-curtains-rail-4b68c5a7
+   dining-chair : paranormal-investigation-house-dining-chair-4ccc0d1f
+   dresser : paranormal-investigation-house-dresser-c6a04b85
+   duffel-bag : battle-royale-town-and-airfield-duffel-bag-0ce9ff41
+   floor-lamp : paranormal-investigation-house-floor-lamp-495b2a8f
+   fridge : paranormal-investigation-house-fridge-bb16a379
+   housekeeping-trolley : hotel-and-resort-operations-housekeeping-trolley-a165d8d7
+   laundry-bags : hotel-and-resort-operations-laundry-bag-set-f6436a31
+   linen-shelving : hotel-and-resort-operations-linen-shelving-72ddb367
+   plant : care-home-and-day-room-potted-plant-640d140c
+   plant-tall : care-home-and-day-room-potted-plant-tall-e50d9742
+   rug-round : bedroom-and-living-room-furniture-rug-round-jute-1be22f81
+   rug-wool : bedroom-and-living-room-furniture-rug-wool-large-14b20ed0
+   sofa-lobby : hotel-and-resort-operations-lobby-sofa-79174bf1
+   sofa-three-seat : bedroom-and-living-room-furniture-sofa-three-seat-6be9b44b
+   step-ladder : hardware-store-and-diy-warehouse-step-ladder-40e70d6b
+   suitcase : castaway-island-escape-washed-up-suitcase-dc1905fc
+   table-dining : bedroom-and-living-room-furniture-dining-table-6seat-02f48ab1
+   table-round : bedroom-and-living-room-furniture-dining-table-round-4-31267413
+   toolbox : steampunk-airship-dock-and-workshop-toolbox-2754f8a9
+   wardrobe : paranormal-investigation-house-wardrobe-5da252d8
+   washer : paranormal-investigation-house-laundry-machine-16673a19
+   waste-bin : hotel-and-resort-operations-guest-room-bin-332c90ee
+   writing-desk : paranormal-investigation-house-desk-5406420a
+
+2. 3DGarden (https://www.3dgarden.app), licence : https://www.3dgarden.app/licence
    Usage gratuit, y compris commercial, et intégration dans un jeu autorisés.
    Les fichiers peuvent être partagés gratuitement à condition de joindre ce lien vers la licence.
    La vente des fichiers eux-mêmes est interdite.
-   Fichiers : candle-02, ladder-2, portable-lamp, tool-box, trash-bags, trash-can, wire-spool
+   Fichier : portable-lamp
    (<identifiant>.glb vient de https://www.3dgarden.app/model/<identifiant>).
 
-2. Poly Pizza (https://poly.pizza), modèles sous licence CC0 1.0 (domaine public,
+3. Poly Pizza (https://poly.pizza), modèles sous licence CC0 1.0 (domaine public,
    https://creativecommons.org/publicdomain/zero/1.0/). Aucune attribution n'est exigée ;
    leurs auteurs sont cités ici par courtoisie.
-   bed-double.glb : "Bed Double" by Quaternius, https://poly.pizza/m/BuRay4fVFr. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   bed-king.glb : "Bed King" by Quaternius, https://poly.pizza/m/3kiLmRcb1o. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   bed-single.glb : "Bed Single" by Quaternius, https://poly.pizza/m/ianC28eMOF. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   nightstand.glb : "Night Stand" by Quaternius, https://poly.pizza/m/7cobkfclNv. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   wardrobe.glb : "Closet" by Quaternius, https://poly.pizza/m/BHEVb1DIuH. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   dresser.glb : "Dresser" by CreativeTrio, https://poly.pizza/m/Ud8QR8Ku9e. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   desk.glb : "Desk" by Quaternius, https://poly.pizza/m/V86Go2rlnq. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   chair-wood.glb : "Chair" by Quaternius, https://poly.pizza/m/zMmKNm8w4a. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   wing-chair.glb : "Chair" by Quaternius, https://poly.pizza/m/9kIjuRFMFw. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   armchair-blue.glb : "Couch Small" by Quaternius, https://poly.pizza/m/ZOPP3KzNIk. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   floor-lamp.glb : "Lamp With Shade" by CreativeTrio, https://poly.pizza/m/1nKtMmYxLT. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   tv-vintage.glb : "Television Vintage" by Kenney, https://poly.pizza/m/aSmz6H8aeu. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   rug.glb : "Rug" by Quaternius, https://poly.pizza/m/7H5qKjuxVY. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   rug-round.glb : "Round Rug" by Quaternius, https://poly.pizza/m/ZYBzMHnSbM. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   houseplant.glb : "Houseplant" by Quaternius, https://poly.pizza/m/bfLOqIV5uP. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   houseplant-tall.glb : "Houseplant" by Quaternius, https://poly.pizza/m/VtJh4Irl4w. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   suitcase.glb : "Suit Case" by smallbigsquare, https://poly.pizza/m/7DsKpns9FM. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   duffel-bag.glb : "Duffel Bag" by accidentallyc, https://poly.pizza/m/rysPhwuIP4. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   backpack.glb : "Backpack" by Quaternius, https://poly.pizza/m/2g9Jm7kvIU. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   mirror.glb : "Mirror" by Isa Lousberg, https://poly.pizza/m/2WQIUVj5qr. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   curtains.glb : "Curtains Double" by Quaternius, https://poly.pizza/m/kkeII96j9N. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   sofa-leather.glb : "Sofa" by Quaternius, https://poly.pizza/m/vuo7KBehok. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   sofa-blue.glb : "Sofa" by Quaternius, https://poly.pizza/m/l84E3NzGSF. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   counter.glb : "Counter Straight" by Quaternius, https://poly.pizza/m/zpURbFzEbv. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   counter-doors.glb : "Counter Doors" by Quaternius, https://poly.pizza/m/CBUx8ZMVAO. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   chandelier.glb : "Chandelier" by CreativeTrio, https://poly.pizza/m/RPLTkXHOOM. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    grandfather-clock.glb : "Grandfathers Clock" by CreativeTrio, https://poly.pizza/m/09YKIkFZnA. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   table-round.glb : "Table Round Small" by Quaternius, https://poly.pizza/m/oEArSZykyi. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   bar-stool.glb : "Bar Stool" by Kenney, https://poly.pizza/m/2do92chR2k. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   table-long.glb : "Table" by Quaternius, https://poly.pizza/m/yYEEJzKxb4. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   fridge.glb : "Kitchen Fridge" by Quaternius, https://poly.pizza/m/8sjRm8fnHh. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   trashcan.glb : "Trashcan Small" by Quaternius, https://poly.pizza/m/i7HDuYDLkx. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   washing-machine.glb : "Washing Machine" by Quaternius, https://poly.pizza/m/UFxsKNSl8W. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   car-sedan.glb : "Car" by Quaternius, https://poly.pizza/m/unqqkULtRU. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   car-blue.glb : "Car" by Quaternius, https://poly.pizza/m/Cz6yDaUcM9. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   car-suv.glb : "SUV" by Quaternius, https://poly.pizza/m/xsMtZhBkxL. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   car-hatchback.glb : "Car Hatchback" by Kay Lousberg, https://poly.pizza/m/BG0KAhmGDt. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    car-wreck.glb : "Broken Car" by Quaternius, https://poly.pizza/m/Y67erogmR9. Licence at https://creativecommons.org/publicdomain/zero/1.0/
-   cone.glb : "Traffic Cone" by Quaternius, https://poly.pizza/m/lAx8JytxGD. Licence at https://creativecommons.org/publicdomain/zero/1.0/
    debris.glb : "Debris Pile" by Quaternius, https://poly.pizza/m/WrIiMMxyEP. Licence at https://creativecommons.org/publicdomain/zero/1.0/

@@ -26,11 +26,10 @@ const { CELL, DOOR_HEIGHT, MONSTER_GAITS, PLAYER, THROW } = await import(`${root
 const deg = (d) => (d * Math.PI) / 180;
 /**
  * Accessoires faits maison qui bloquent le passage : emprise au sol (largeur, profondeur) et
- * hauteur de ce sur quoi on pose un objet (la pile de draps du chariot, le plateau du bureau).
+ * hauteur de ce sur quoi on pose un objet (le plateau du bureau de la console).
  */
 const HOMEMADE = {
-  pillar: [0.72, 0.72, 3], column: [0.7, 0.7, 3], roofGate: [0.1, 1.98, 2.2], luggageCart: [1.3, 0.65, 0.25],
-  shelves: [1.25, 0.45, 1.66], cart: [1.65, 0.5, 1.13], monitor: [1.6, 0.75, 0.76],
+  pillar: [0.72, 0.72, 3], column: [0.7, 0.7, 3], roofGate: [0.1, 1.98, 2.2], monitor: [1.6, 0.75, 0.76],
 };
 const NEVER_OPENED = new Set(['508']);
 

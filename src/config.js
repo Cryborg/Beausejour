@@ -5,6 +5,8 @@ export const CELL = 2;
 export const WALL_HEIGHT = 3;
 /** Hauteur d'une porte (m) : au-dessus, le linteau est un mur comme un autre. */
 export const DOOR_HEIGHT = 2.4;
+/** Fenêtres (m) : hauteur de l'allège, sous la vitre, et de l'imposte, entre la vitre et le plafond. */
+export const WINDOW = { sill: 0.9, lintel: 0.5 };
 
 /**
  * Escalier : chaque volée monte d'un demi-étage. La cage est la même à tous les étages,

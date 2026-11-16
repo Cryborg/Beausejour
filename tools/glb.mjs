@@ -28,6 +28,20 @@ function compose({ translation: t = [0, 0, 0], rotation: q = [0, 0, 0, 1], scale
 const apply = (m, [x, y, z]) => [0, 1, 2].map((i) => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]);
 
 /**
+ * Plus grand entier de chaque type de composante glTF. Un accesseur `normalized` (positions
+ * quantifiées, KHR_mesh_quantization) range ses coordonnées en entiers, à diviser par lui.
+ */
+const INTEGER_MAX = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
+
+/** Facteur qui ramène en mètres les bornes d'un accesseur de positions. */
+function unitOf(accessor) {
+  if (!accessor.normalized) return 1;
+  const max = INTEGER_MAX[accessor.componentType];
+  if (!max) throw new Error(`Accesseur normalisé de type ${accessor.componentType} : non géré`);
+  return 1 / max;
+}
+
+/**
  * Boîte englobante (m) du modèle tel qu'il est dans son fichier : `min`, `max` ([x, y, z])
  * et nombre de triangles (NaN pour un modèle compressé en Draco).
  */
@@ -41,8 +55,9 @@ export function glbBounds(path) {
     const world = multiply(parent, node.matrix ?? compose(node));
     for (const primitive of gltf.meshes?.[node.mesh]?.primitives ?? []) {
       const position = gltf.accessors[primitive.attributes.POSITION];
+      const unit = unitOf(position);
       for (const corner of [0, 1, 2, 3, 4, 5, 6, 7]) {
-        const p = apply(world, [0, 1, 2].map((axis) => ((corner >> axis) & 1 ? position.max : position.min)[axis]));
+        const p = apply(world, [0, 1, 2].map((axis) => ((corner >> axis) & 1 ? position.max : position.min)[axis] * unit));
         p.forEach((v, axis) => { min[axis] = Math.min(min[axis], v); max[axis] = Math.max(max[axis], v); });
       }
       const count = primitive.indices !== undefined ? gltf.accessors[primitive.indices].count : position.count;

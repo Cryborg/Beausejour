@@ -162,6 +162,10 @@ suite. La méthode, les valeurs éprouvées et les leviers de performance : `doc
   Elles ne se recalculent qu'une fois par image (`shadowMap.autoUpdate` coupé) : tout nouveau
   rendu de la scène qui en a besoin pose `shadowMap.needsUpdate`.
 - Un shader écrit à la main (la poussière) écrit dans une image linéaire, pas dans l'écran.
+- **Architecture** : ce qui a une épaisseur est un volume, pas un dessin sur le mur. `trim.js`
+  pose plinthe, lambris, cimaise et corniche (chemin de câbles au parking) le long de chaque
+  face de mur, d'après la carte seule. Un objet fixé au mur tient entre la cimaise (0,985 m)
+  et la corniche (2,84 m).
 
 ## Rendu : pièges connus
 
@@ -230,9 +234,23 @@ suite. La méthode, les valeurs éprouvées et les leviers de performance : `doc
 - Ajouter un meuble : le GLB dans `assets/modeles/<identifiant>.glb`, une entrée dans
   `FURNITURE` (`node tools/mesurer-modeles.mjs <identifiant>` pour l'échelle ; `turn` pour que sa
   face avant regarde +z), puis `node tools/verifier-niveaux.mjs` et un coup d'œil en jeu.
-- `models.js` garde les matériaux physiques des fichiers, ramenés à une même finition
-  (`MODEL_FINISH` : les valeurs des fichiers actuels sont celles de leur exporteur), et leur
-  donne ombres portées et reçues. Un matériau non éclairé fait échouer le chargement.
+- Le mobilier vient des kits réalistes de 3dassets.dev (« Haunted House and Ghost Hunting
+  Kit », « Hotel and Resort Operations », « Bedroom and Living Room Furniture », « Car Park and
+  Road Vehicle Fleet »…) : formes soignées, taille réelle, face avant vers +z (échelle proche
+  de 1, `turn` nul), matériaux nommés par rôle et réglés. 3DGarden et Poly Pizza sont low poly :
+  ce n'est plus le rendu du jeu. Restent à remplacer : `car-wreck`, `debris`,
+  `grandfather-clock`, `portable-lamp`.
+- `models.js` garde les matériaux physiques des fichiers et les accorde à l'hôtel : reteinte
+  par modèle et par nom de matériau (`RECOLOR`, les kits sont plus clairs et plus modernes que
+  lui), métal plafonné (`MAX_METALNESS`), verre en simple transparence (la transmission d'un
+  fichier coûterait un rendu de plus par image), finition satinée pour les modèles qui n'en
+  décrivent aucune (`UNTUNED`). Un matériau non éclairé, ou un nom de `RECOLOR` absent du
+  fichier, fait échouer le chargement.
+- Ces modèles ont des positions quantifiées (`KHR_mesh_quantization`) : `tools/glb.mjs` les
+  lit. Ce qu'on pose sur un meuble se pose sur son vrai plateau, pas sur le haut de sa boîte :
+  le plateau d'un comptoir ne couvre que le côté client, le dessus d'un chariot est sous ses
+  montants. `FURNITURE` note les hauteurs des plateaux ; pour un cas douteux, sonder le
+  modèle posé (un rayon vers le bas, depuis la console).
 - Posé, un modèle est centré sur son empreinte au sol et debout sur le bas de sa boîte
   englobante (`placeModel` de `world.js`), quelle que soit l'origine de son fichier. Le `y`
   d'une déclaration s'y ajoute (un tapis, une télé sur un bureau).

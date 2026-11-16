@@ -140,14 +140,15 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
   textures se dessinent sur canvas à partir d'images générées par l'API image d'OpenAI
   (`assets/textures/`, prompts dans `assets/textures/prompts/`, rangées par
   `tools/convertir-texture.py`). `src/materials.js` : les matériaux, tous physiques (finitions,
-  relief tiré des textures). `src/lighting.js` : chaque lampe n'éclaire que sa pièce, les plus
+  relief tiré des textures). `src/trim.js` : boiseries et moulures le long des murs. `src/lighting.js` : chaque lampe n'éclaire que sa pièce, les plus
   proches projettent des ombres. `src/postprocess.js` : occlusion ambiante, bloom, hautes
   lumières comprimées. `src/atmosphere.js` : la poussière en suspension dans la lumière ; halos
   des ampoules, lampes qui grésillent au passage d'un monstre et souffle complètent l'ambiance.
   Les normes graphiques et leurs réglages : `docs/graphismes.md`.
   `node tools/capturer.mjs` prend des captures du jeu dans Chrome sans interface.
-- `src/models.js` : chargement des modèles 3D de `assets/modeles/` (Poly Pizza en CC0, et
-  3DGarden ; voir `assets/modeles/LICENCE.txt`). `node tools/mesurer-modeles.mjs` donne leurs
+- `src/models.js` : chargement des modèles 3D de `assets/modeles/` (kits réalistes de
+  3dassets.dev en CC0, pour l'essentiel ; voir `assets/modeles/LICENCE.txt`), reteints aux
+  couleurs de l'hôtel. `node tools/mesurer-modeles.mjs` donne leurs
   dimensions.
 - `src/audio.js` : tout le son est procédural (Web Audio, spatialisé, étouffé par les murs).
   De temps en temps, un bruit lointain de l'hôtel (plancher, gonds, pas à l'étage du dessus,

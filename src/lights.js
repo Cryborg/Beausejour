@@ -6,7 +6,7 @@ import { ATMOSPHERE, RENDER, WALL_HEIGHT } from './config.js';
 import { cellCenter } from './grid.js';
 import { Lamp } from './lighting.js';
 import { flat } from './materials.js';
-import { haloTexture, neonTexture, shadeTexture } from './textures.js';
+import { PLASTER_COLOR, haloTexture, neonTexture, shadeTexture } from './textures.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const OFF_COLOR = new THREE.Color(0x1d1d1f);
@@ -20,6 +20,8 @@ const FIXTURES = {
     housing: new THREE.CylinderGeometry(0.1, 0.1, 0.06, 10),
     housingColor: 0x8a6a28,
     housingFinish: 'brass',
+    /** Rosace de plâtre au plafond, autour de la platine : deux disques en gradin. */
+    rose: [new THREE.CylinderGeometry(0.34, 0.38, 0.02, 32), new THREE.CylinderGeometry(0.2, 0.24, 0.045, 32)],
     drop: 0.05,
     /** Taille du halo, relative à ATMOSPHERE.halo.size. */
     halo: [1, 1],
@@ -36,6 +38,7 @@ const FIXTURES = {
   },
 };
 const housingMaterials = new Map();
+const PLASTER = flat(PLASTER_COLOR, 'matte');
 
 /**
  * Modes : `steady` ne clignote jamais de lui-même, `flicker` s'éteint par rafales, `dying`
@@ -64,6 +67,11 @@ export class FlickerLight {
     this.halo.position.set(c.x, WALL_HEIGHT - fixture.drop - 0.08, c.z);
     this.halo.scale.set(fixture.halo[0] * ATMOSPHERE.halo.size, fixture.halo[1] * ATMOSPHERE.halo.size, 1);
     group.add(bulb, housing, this.halo);
+    for (const disc of fixture.rose ?? []) {
+      const rose = new THREE.Mesh(disc, PLASTER);
+      rose.position.set(c.x, WALL_HEIGHT - disc.parameters.height / 2, c.z);
+      group.add(rose);
+    }
     this.burst = 0;
     this.toggleIn = 0;
     this.nextBurst = rand(1, 6);

@@ -8,7 +8,7 @@ d'une demi-largeur et d'une demi-hauteur, dont les bords se raccordent. Une imag
 (damas, médaillons) se règle plutôt dans son prompt : le fondu y laisserait un motif fantôme.
 
 Tailles en usage : 1024 pour une matière qui couvre une case ou un mur, 512 pour un objet
-(porte, linge), 1536 pour la vue de la ville. La teinte ne se règle pas ici : textures.js
+(porte, tableau), 1536 pour la vue de la ville. La teinte ne se règle pas ici : textures.js
 ramène chaque matière à la couleur de sa surface (`matchColor`).
 """
 import argparse

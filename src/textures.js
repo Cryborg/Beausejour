@@ -38,9 +38,10 @@ const RELIEF_FLOOR = 0.08;
 /**
  * Dessine une texture de `width` × `height` unités. `surface` dit sa matière, que `material`
  * (materials.js) lit dans `userData.surface` : `finish` (clé de FINISH) et `relief` (voir
- * `describe`). `repeat` la fait se répéter.
+ * `describe`). `repeat` la fait se répéter ; `mirrored` : en miroir une fois sur deux, pour un
+ * dessin qui ne se raccorde pas d'un bord à l'autre.
  */
-function canvasTexture(width, height, draw, { detail = DETAIL, repeat = null, surface = null } = {}) {
+function canvasTexture(width, height, draw, { detail = DETAIL, repeat = null, mirrored = false, surface = null } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * detail);
   canvas.height = Math.round(height * detail);
@@ -52,8 +53,8 @@ function canvasTexture(width, height, draw, { detail = DETAIL, repeat = null, su
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = ANISOTROPY;
   if (repeat) {
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
+    texture.wrapS = mirrored ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
+    texture.wrapT = texture.wrapS;
     texture.repeat.set(...repeat);
   }
   if (surface) describe(texture, canvas, surface);
@@ -341,7 +342,7 @@ const PAINTINGS = ['tableau-hotel', 'tableau-lac', 'tableau-portrait'];
 const IMAGE_NAMES = [
   ...PAINTINGS,
   'moquette-couloir', 'bordure-moquette', 'moquette-chambre', 'marbre-blanc', 'marbre-noir', 'bois',
-  'carrelage', 'beton-sol', 'beton-mur', 'platre', 'damas', 'tapis-passage', 'tole-ondulee', 'linge',
+  'carrelage', 'beton-sol', 'beton-mur', 'platre', 'damas', 'tapis-passage', 'tole-ondulee',
   'porte-chambre', 'porte-service', 'porte-feu', 'ville-nuit',
 ];
 const images = new Map();
@@ -582,6 +583,9 @@ export const carpetBorderTexture = () => cachedTexture('carpetBorder', () => can
   matchColor(ctx, [0, 0, w, h], '#4a1d1a');
 }, { detail: FLOOR_DETAIL, repeat: [1, 1], surface: FLOORINGS.corridor.surface }));
 
+/** Teinte du plâtre des plafonds, que reprennent leurs moulures (corniches, rosaces). */
+export const PLASTER_COLOR = '#8d877b';
+
 /** Matière des plafonds, par style. */
 const CEILING_SURFACES = {
   plaster: { finish: 'matte', relief: 0.5 },
@@ -603,7 +607,7 @@ export const ceilingTexture = (style, variant) => cachedTexture(`ceiling|${style
     return;
   }
   paint(ctx, 'platre', 0, 0, w, h);
-  matchColor(ctx, [0, 0, w, h], '#8d877b');
+  matchColor(ctx, [0, 0, w, h], PLASTER_COLOR);
   if (Math.random() < 0.4) {
     const [sx, sy] = [rand(8, 24), rand(8, 24)];
     stain(ctx, sx, sy, rand(5, 8), [110, 80, 40], 0.18);
@@ -618,40 +622,22 @@ export const ceilingTexture = (style, variant) => cachedTexture(`ceiling|${style
 const WALL_DETAIL = 8;
 
 /**
- * Papier peint d'hôtel : damas au-dessus d'une cimaise, lambris de bois dessous, plinthe.
- * Chaque appel tire ses propres coulures et son propre morceau de bois : les murs en piochent
- * plusieurs pour éviter la répétition. `color` : teinte moyenne du papier, propre à l'étage.
+ * Papier peint d'hôtel, du sol au plafond : un damas. Le lambris, la cimaise, la plinthe et
+ * la corniche sont de vrais volumes posés devant (trim.js). Chaque appel tire ses propres
+ * coulures : les murs en piochent plusieurs pour éviter la répétition. `color` : teinte
+ * moyenne du papier, propre à l'étage.
  */
 export const wallpaperTexture = (color) => canvasTexture(64, 96, (ctx, w, h) => {
-  const rail = 58;
   // Le damas se répète tous les mètres, sans couture d'un pan à l'autre.
-  for (const x of [0, w / 2]) for (const y of [0, w / 2]) paint(ctx, 'damas', x, y, w / 2, w / 2);
-  matchColor(ctx, [0, 0, w, rail], color);
+  for (const x of [0, w / 2]) for (const y of [0, w / 2, w]) paint(ctx, 'damas', x, y, w / 2, w / 2);
+  matchColor(ctx, [0, 0, w, h], color);
   // Le papier se salit sous le plafond.
   verticalBand(ctx, 0, 8, w, [[0, rgba(GRIME, 0.25)], [1, rgba(GRIME, 0)]]);
-  // Lambris : bois sombre, panneaux en relief.
-  cutout(ctx, 'bois', 0, rail, w, h - rail, 80);
-  matchColor(ctx, [0, rail, w, h - rail], '#3b2618');
-  for (let x = 2; x < w; x += 16) {
-    const [py, ph] = [rail + 6, h - rail - 14];
-    ctx.strokeStyle = 'rgba(20, 12, 6, 0.6)';
-    ctx.lineWidth = 0.4;
-    ctx.strokeRect(x, py, 12, ph);
-    bevel(ctx, x + 0.2, py + 0.2, 11.6, ph - 0.4, 1.2, 'rgba(255, 210, 160, 0.12)', 'rgba(0, 0, 0, 0.35)');
-    ctx.fillStyle = 'rgba(255, 190, 130, 0.05)';
-    ctx.fillRect(x + 1.4, py + 1.4, 9.2, ph - 2.8);
-  }
   // Infiltrations discrètes : la même texture habille des dizaines de murs, rien ne doit s'y repérer.
   for (let i = 0; i < 2; i++) {
     const x = rand(0, w);
     for (let d = 0; d < 3; d++) drip(ctx, x + rand(-4, 4), rand(0, 6), rand(10, 30), rand(0.6, 1.4), [40, 30, 15], 0.22);
   }
-  // Cimaise : moulure éclairée par le haut, qui jette son ombre sur le lambris.
-  verticalBand(ctx, rail + 1, rail + 3.5, w, [[0, 'rgba(0, 0, 0, 0.35)'], [1, 'rgba(0, 0, 0, 0)']]);
-  verticalBand(ctx, rail - 2, rail + 1, w, [[0, '#7a5636'], [0.35, '#5c3e27'], [1, '#33210f']]);
-  // Plinthe, éraflée par les chariots.
-  verticalBand(ctx, h - 5, h, w, [[0, '#3a2618'], [0.12, '#24170d'], [1, '#120b06']]);
-  for (let i = 0; i < 4; i++) scratch(ctx, rand(0, w), rand(h - 4, h - 1), rand(2, 6), rand(-0.1, 0.1), 'rgba(120, 95, 70, 0.25)', 0.3);
 }, { detail: WALL_DETAIL, surface: { finish: 'matte', relief: 0.3 } });
 
 /** Béton banché du parking (l'image couvre 2 m sur 2 m), bande jaune et noire au pied. */
@@ -714,6 +700,15 @@ export const woodTexture = (color) => cachedTexture(`wood|${color}`, () => canva
   cutout(ctx, 'bois', 0, 0, w, h, 48);
   matchColor(ctx, [0, 0, w, h], css(color));
 }, { detail: 16, surface: { finish: 'varnished', relief: 0.5 } }));
+
+/**
+ * Bois sombre et verni des boiseries murales (trim.js), dont les coordonnées de texture sont
+ * en mètres : il se répète tous les mètres, en miroir, le morceau de bois ne se raccordant pas.
+ */
+export const panellingTexture = () => cachedTexture('panelling', () => canvasTexture(32, 32, (ctx, w, h) => {
+  cutout(ctx, 'bois', 0, 0, w, h, 48);
+  matchColor(ctx, [0, 0, w, h], '#4d3120');
+}, { detail: 16, repeat: [1, 1], mirrored: true, surface: { finish: 'varnished', relief: 0.5, clamp: true } }));
 
 /**
  * Image et finition de chaque porte : acajou verni (chambre), acier gris peint (service),
@@ -811,9 +806,6 @@ export const keyboardTexture = () => cachedTexture('keyboard', () => canvasTextu
   stain(ctx, rand(10, w - 10), rand(4, h - 4), 6, [120, 100, 40], 0.15);
   grain(ctx, { period: 1, amount: 0.08, octaves: 2 });
 }));
-
-/** Draps et serviettes pliés, en piles. */
-export const linenTexture = () => imageTexture('linge', { surface: { finish: 'matte', relief: 0.6, clamp: true } });
 
 // --- Plaques, panneaux, papiers ---------------------------------------------------------
 // Les textures de texte se dessinent déjà à leur taille réelle (`detail: 1`).
