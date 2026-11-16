@@ -7,14 +7,20 @@
 // lève), settle (il regagne sa place et s'y réinstalle).
 // Il ne connaît jamais la position du joueur, seulement celle du bruit qu'il suit : le plus fort
 // qu'il ait entendu, tant que son souvenir ne s'est pas estompé (MONSTER.noiseFade).
-import { CELL, MONSTER, MONSTER_GAITS, PASSING, RESTING, WALKER_RADIUS, WALL_DAMPING } from './config.js';
+//
+// Ce module ne fait que décider (état, ouïe, chemin, repos, démarche) : ni three.js, ni
+// canvas, ni son. Il tourne tel quel dans Node (tools/monde.mjs, tests/). Son corps, son
+// animation et ses bruits sont à sa vue (monster-view.js), qui lit son état à chaque image.
+import { CELL, MONSTER, MONSTER_GAITS, PASSING, PHONE, RESTING, WALKER_RADIUS, WALL_DAMPING } from './config.js';
 import { STAIR_CHARS, cellCenter, toCell } from './grid.js';
 import { PathWalker } from './walker.js';
-import { buildCharacter, animateCharacter, headHeight, poseAtRest } from './characters.js';
+import { bedAnchors, restPlace, seatAnchors } from './resting.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 /** Cases essayées, au plus, pour trouver où battre en retraite (A* à chaque essai). */
 const RETREAT_TRIES = 12;
+/** Distance (m) au centre d'une porte fermée où un monstre qui va la franchir la défonce. */
+const BASH_DISTANCE = 1.5;
 
 /**
  * `walker` va droit sur `other`, qui vient en face ou ne bouge pas : il doit serrer sa droite
@@ -74,92 +80,71 @@ export function keepApart(monsters, grid) {
   }
 }
 
+/**
+ * Un monstre qui accourt vers un bruit (`hunting`) et va franchir une porte fermée la défonce.
+ * En ronde, il ne touche pas aux portes (Monster.roamable) ; une porte verrouillée, jamais.
+ * Ouvre ces portes dans la grille et renvoie leurs cases : au jeu de les faire voler en éclats.
+ */
+export function bashDoors(monsters, grid) {
+  const walkers = monsters.filter((m) => m.hunting).map((m) => m.walker);
+  const bashed = [];
+  for (const [cx, cz] of grid.doorCells()) {
+    if (!grid.isClosedDoor(cx, cz) || grid.isLockedDoor(cx, cz)) continue;
+    const heading = (w) => w.path[0]?.[0] === cx && w.path[0][1] === cz;
+    const center = cellCenter(cx, cz);
+    if (!walkers.some((w) => heading(w) && w.distanceTo(center) < BASH_DISTANCE)) continue;
+    grid.setDoorClosed(cx, cz, false);
+    bashed.push([cx, cz]);
+  }
+  return bashed;
+}
+
+/**
+ * Fait vivre les monstres d'un étage le temps `dt` : ils s'écartent les uns des autres
+ * (keepApart), décident et avancent, puis défoncent les portes sur leur chemin (bashDoors).
+ * Renvoie les cases des portes défoncées.
+ */
+export function updateMonsters(monsters, grid, dt) {
+  keepApart(monsters, grid);
+  for (const monster of monsters) monster.update(dt);
+  return bashDoors(monsters, grid);
+}
+
+/**
+ * Un bruit (`{ x, z, radius, alarming, throughWalls }`, voir Monster.hear) parvient aux
+ * monstres d'un étage, et à eux seuls.
+ */
+export function emitNoise(monsters, noise) {
+  for (const monster of monsters) monster.hear(noise);
+}
+
+/**
+ * Le bruit d'une sonnerie de téléphone posé en `{ x, z }` : seule exception à WALL_DAMPING,
+ * elle porte à PHONE.radius m à travers les murs, sur l'étage du téléphone (emitNoise).
+ */
+export const phoneRing = ({ x, z }) => ({ x, z, radius: PHONE.radius, throughWalls: true });
+
+/**
+ * Le monstre qui attrape le joueur, ou undefined : seul le contact tue (MONSTER.catchDistance),
+ * à la même hauteur (pas d'un palier à la volée), jamais à travers un mur ni une porte fermée,
+ * dont on peut frôler le battant. `position` : celle du joueur, `ground` : la hauteur de son sol.
+ * C'est la seule règle qui lise la position du joueur : un monstre ne la connaît jamais.
+ */
+export function catcherOf(monsters, grid, position, ground) {
+  return monsters.find((m) => m.walker.distanceTo(position) < MONSTER.catchDistance
+    && Math.abs(grid.heightAt(m.position.x, m.position.z) - ground) < 1
+    && grid.wallsBetween(m.position.x, m.position.z, position.x, position.z) === 0);
+}
+
+/** La démarche d'un monstre déclaré dans levels.js (`gait`, `walk` par défaut, voir MONSTER_GAITS). */
+export function gaitOf({ name, gait = 'walk' }) {
+  const found = MONSTER_GAITS[gait];
+  if (!found) throw new Error(`${name} : démarche inconnue (${gait})`);
+  return found;
+}
+
 /** En deçà de cette distance (m), un bruit ne lui paraît pas plus fort. */
 const POINT_BLANK = 1;
-
-/** Assis au bord du lit, son bassin est à tant de mètres à l'intérieur du bord. */
-const SEAT_DEPTH = 0.12;
-/**
- * Assis dans un canapé ou un fauteuil, son bassin est à tant de mètres du bord avant (au
- * plus : le milieu du siège) : sur l'assise, en avant du dossier et de ses coussins.
- */
-const CUSHION_DEPTH = 0.2;
-/** Le matelas se mesure à tant de mètres du milieu du lit, vers le pied (loin de l'oreiller). */
-const MATTRESS_PROBE = 0.4;
-/** Debout à côté du lit ou du siège, il s'en tient à tant de mètres de plus que son rayon. */
-const BEDSIDE_GAP = 0.05;
-
-/**
- * Le meuble de `places` (lits ou sièges de world.js) le plus proche de la case `cell` : c'est là
- * que le monstre `name` se repose. `what` nomme ce meuble dans l'erreur s'il n'y en a pas.
- */
-function nearestPlace(places, cell, name, what) {
-  const c = cellCenter(...cell);
-  const distance = (place) => Math.hypot(place.x - c.x, place.z - c.z);
-  const place = places.reduce((best, p) => (!best || distance(p) < distance(best) ? p : best), null);
-  if (!place || distance(place) > 1.5 * CELL) throw new Error(`${name} : aucun ${what} à côté de sa case [${cell}]`);
-  return place;
-}
-
-/** Distance (m) du milieu du meuble `place` au bord de son empreinte au sol, dans la direction `out` (unitaire). */
-function edgeDistance(place, out) {
-  const exit = (v, min, max, from) => (v > 1e-6 ? (max - from) / v : v < -1e-6 ? (min - from) / v : Infinity);
-  return Math.min(exit(out.x, place.box.minX, place.box.maxX, place.x), exit(out.z, place.box.minZ, place.box.maxZ, place.z));
-}
-
-/**
- * Appuis d'un monstre sur le meuble `place`, de dessus à la hauteur `top`, qu'il quitte du côté
- * `out` : `at(d, yaw)`, sur le meuble, à `d` m de son milieu vers `out` ; `stand`, debout à
- * côté, à `edge` m du milieu plus son rayon, dos au meuble. C'est de là qu'il part et là qu'il
- * revient : ce point doit tomber dans sa case, `cell`.
- */
-function anchorsOn(place, top, out, edge, cell, name, grid) {
-  const at = (d, yaw) => ({ x: place.x + out.x * d, y: top, z: place.z + out.z * d, yaw });
-  const stand = at(edge + WALKER_RADIUS + BEDSIDE_GAP, Math.atan2(out.x, out.z));
-  stand.y = grid.heightAt(stand.x, stand.z);
-  if (toCell(stand.x) !== cell[0] || toCell(stand.z) !== cell[1]) {
-    throw new Error(`${name} : il se lèverait hors de sa case [${cell}], qui doit border là où il se repose`);
-  }
-  return { at, stand };
-}
-
-/**
- * Où dort un dormeur : le lit le plus proche de sa case (`floor.beds` de world.js), du côté de
- * cette case. Renvoie les appuis de ses pieds (`{ x, y, z, yaw }`, voir poseAtRest) : couché au
- * milieu du lit, pieds vers le pied du lit ; assis au bord ; debout à côté, tourné vers sa case.
- */
-function bedAnchors(beds, cell, name, grid) {
-  const bed = nearestPlace(beds, cell, name, 'lit');
-  const c = cellCenter(...cell);
-  // En travers du lit (son +x), du côté de sa case.
-  const across = { x: Math.cos(bed.yaw), z: -Math.sin(bed.yaw) };
-  const sign = Math.sign((c.x - bed.x) * across.x + (c.z - bed.z) * across.z) || 1;
-  const side = { x: across.x * sign, z: across.z * sign };
-  const edge = edgeDistance(bed, side);
-  const top = bed.topAt(bed.x + Math.sin(bed.yaw) * MATTRESS_PROBE, bed.z + Math.cos(bed.yaw) * MATTRESS_PROBE);
-  const { at, stand } = anchorsOn(bed, top, side, edge, cell, name, grid);
-  return { lying: at(0, bed.yaw), seat: at(edge - SEAT_DEPTH, stand.yaw), stand };
-}
-
-/**
- * Où s'assoit un client assis : le siège le plus proche de sa case (`floor.seats` de world.js),
- * tourné vers l'avant du siège. Il le quitte par devant, ou sur le côté (`exit` du siège : un
- * tabouret devant son comptoir). Renvoie ses appuis (voir poseAtRest) : assis, et debout à côté.
- */
-function seatAnchors(seats, cell, name, grid) {
-  const seat = nearestPlace(seats, cell, name, 'siège');
-  const sideways = seat.exit === 'side';
-  const out = sideways ? { x: Math.cos(seat.yaw), z: -Math.sin(seat.yaw) } : { x: Math.sin(seat.yaw), z: Math.cos(seat.yaw) };
-  const edge = edgeDistance(seat, out);
-  // Sur l'assise d'un canapé, à CUSHION_DEPTH du bord avant ; au milieu d'un tabouret.
-  const inward = sideways ? 0 : Math.max(0, edge - CUSHION_DEPTH);
-  const top = seat.topAt(seat.x + out.x * inward, seat.z + out.z * inward);
-  const { at, stand } = anchorsOn(seat, top, out, edge, cell, name, grid);
-  return { seat: at(inward, seat.yaw), stand };
-}
-
-/** Ce qu'un monstre d'un autre étage fait entendre au joueur : rien. */
-const SILENT = { monsterStep() {}, growl() {}, echoClicks() {}, screech() {} };
 
 /** Orientation d'un gardien à son poste (convention de PathWalker : 0 regarde vers +z). */
 const GUARD_YAW = { N: Math.PI, S: 0, E: Math.PI / 2, W: -Math.PI / 2 };
@@ -171,23 +156,8 @@ const SPEED = {
   listen: 0,
 };
 
-/** Rythme (Hz) et volume de la respiration selon l'état. */
-const BREATH = {
-  patrol: [0.3, 0.05],
-  investigate: [0.5, 0.08],
-  chase: [1.3, 0.14],
-  listen: [0.18, 0.03],
-  rest: [0.2, 0.05],
-  stir: [0.32, 0.07],
-  rise: [0.35, 0.07],
-  settle: [0.3, 0.06],
-};
-
 /** États d'un monstre à sa place de repos, ou qui la quitte ou la regagne : il ne marche pas de case en case. */
 const AT_REST = new Set(['rest', 'stir', 'rise', 'settle']);
-
-/** Ouverture de la mâchoire selon l'état : il hurle en chassant, halète en écoutant. */
-const MOUTH = { patrol: 0, investigate: 0.15, chase: 1, listen: 0.35, rest: 0.12, stir: 0.25, rise: 0.15, settle: 0 };
 
 export class Monster {
   /**
@@ -195,14 +165,13 @@ export class Monster {
    * vers laquelle il monte la garde à sa case de départ. Sans l'un ni l'autre, il erre.
    * `gait` : sa démarche (MONSTER_GAITS). `asleep` : il dort dans le lit voisin de sa case,
    * pris parmi `beds` ; `seated` : il est assis sur le siège voisin de sa case, pris parmi
-   * `seats`. Au repos (RESTING), il ne fait ni ronde ni garde.
+   * `seats` (lits et sièges : restingPlace de world.js). Au repos (RESTING), il ne fait ni
+   * ronde ni garde. `look` (sa silhouette) ne regarde que sa vue.
    */
-  constructor({ look, name, cell, gait = 'walk', sensitivity = 1, route = null, guard = null, asleep = false, seated = false, beds, seats, grid, passable, audio, group }) {
+  constructor({ name, cell, gait, sensitivity = 1, route = null, guard = null, asleep = false, seated = false, beds, seats, grid, passable }) {
     this.name = name;
-    this.gait = MONSTER_GAITS[gait];
-    if (!this.gait) throw new Error(`${name} : démarche inconnue (${gait})`);
+    this.gait = gaitOf({ name, gait });
     this.grid = grid;
-    this.audio = audio;
     this.sensitivity = sensitivity;
     this.spawnCell = cell;
     this.route = route;
@@ -218,28 +187,35 @@ export class Monster {
     this.walker = new PathWalker(grid, passable);
     /** En ronde, il ne passe que par les portes ouvertes : il ne défonce que pour rejoindre un bruit. */
     this.roamable = (x, z) => passable(x, z) && !grid.isClosedDoor(x, z);
-    this.body = buildCharacter(look, this.gait);
-    group.add(this.body.root);
     // Cibles de patrouille : tout le sol de l'étage, sauf la cabine d'ascenseur, l'escalier et les portes.
     this.patrolCells = [];
     grid.rows.forEach((row, z) => [...row].forEach((ch, x) => {
       if (ch !== 'E' && !STAIR_CHARS.has(ch) && !grid.isDoor(x, z) && grid.walkable(x, z)) this.patrolCells.push([x, z]);
     }));
-    this.breath = null;
-    /** Faux quand son étage n'est pas celui du joueur : il vit, mais ne s'entend pas. */
-    this.audible = true;
     /** Rappel (état, état précédent) pour le scénario. */
     this.onStateChange = null;
+    /**
+     * Rappel (son, argument) quand il fait du bruit : `screech` (il se lance en chasse),
+     * `growl` (volume), `echoClicks` (il sonde la pièce), `monsterStep` (son appui, tiré dans
+     * `steps` de sa démarche). Sa vue le fait entendre, de sa tête. Ces bruits ne sont pas
+     * ceux du jeu : les autres monstres ne les entendent pas.
+     */
+    this.onSound = null;
     this.reset();
   }
 
   get position() { return this.walker.pos; }
 
-  get soundPosition() { return { x: this.position.x, y: this.#ground + headHeight(this.body), z: this.position.z }; }
+  /**
+   * Vrai quand il est à sa place de repos, ou la quitte, ou la regagne : sa vue le pose alors
+   * dans son lit ou sur son siège (poseAtRest).
+   */
+  get atRest() { return AT_REST.has(this.state); }
 
-  get #ground() { return this.grid.heightAt(this.position.x, this.position.z); }
+  /** Vrai quand il se cabre sur place avant de foncer (`windup` de sa démarche). */
+  get rearing() { return !this.atRest && this.windup > 0; }
 
-  get #sfx() { return this.audible ? this.audio : SILENT; }
+  #sound(name, arg) { this.onSound?.(name, arg); }
 
   reset() {
     const spawn = cellCenter(...this.spawnCell);
@@ -251,22 +227,22 @@ export class Monster {
     this.yielded = false;
     this.state = 'patrol';
     this.timer = rand(1, 3);
+    /** Avancement de sa démarche : il pose un pied (ou une main) chaque fois qu'elle passe un multiple de π. */
     this.phase = 0;
+    /** Distance (m) parcourue à la dernière mise à jour. */
+    this.moved = 0;
     this.frozen = false;
     this.joltIn = 0;
     /** Secondes qu'il reste sur place à se cabrer avant de foncer (`windup` de sa démarche). */
     this.windup = 0;
-    this.stride = 0;
-    this.mouth = 0;
     this.growlIn = rand(6, 12);
     this.clickIn = 0;
     /** Force du bruit qu'il suit, telle qu'il l'a entendue, et depuis combien de secondes. */
     this.lure = { loudness: 0, age: 0 };
-    /** Au repos : 1 couché ou assis, 0 debout (poseAtRest) ; secondes sans rien entendre ; le bruit qui l'en a tiré. */
+    /** Au repos : 1 couché ou assis, 0 debout (restStages) ; secondes sans rien entendre ; le bruit qui l'en a tiré. */
     this.rest = 0;
     this.quiet = 0;
     this.wakeNoise = null;
-    this.stirring = 0;
     if (this.perch) {
       const place = this.perch.lying ?? this.perch.seat;
       this.walker.placeAt(place.x, place.z);
@@ -281,10 +257,10 @@ export class Monster {
     const previous = this.state;
     this.state = next;
     if (next === 'chase') {
-      this.#sfx.screech(this.soundPosition);
+      this.#sound('screech');
       this.windup = this.gait.windup ?? 0;
     }
-    else if (next === 'investigate') this.#sfx.growl(this.soundPosition, 0.7);
+    else if (next === 'investigate') this.#sound('growl', 0.7);
     this.onStateChange?.(next, previous);
   }
 
@@ -304,7 +280,7 @@ export class Monster {
     const loudness = reach / Math.max(distance, POINT_BLANK);
     if (loudness < this.#lureLoudness) return true;
     this.lure = { loudness, age: 0 };
-    if (AT_REST.has(this.state)) {
+    if (this.atRest) {
       this.#wake({ x, z });
       return true;
     }
@@ -324,17 +300,17 @@ export class Monster {
     if (this.state === 'rest') {
       this.#setState('stir');
       this.timer = this.habit.stir;
-      this.#sfx.growl(this.soundPosition, 0.3);
+      this.#sound('growl', 0.3);
     } else if (this.state === 'settle') this.#setState('rise');
   }
 
   /** Force qu'a encore pour lui le bruit qu'il suit : elle s'estompe en MONSTER.noiseFade s. */
   get #lureLoudness() { return this.lure.loudness * Math.max(0, 1 - this.lure.age / MONSTER.noiseFade); }
 
-  update(dt, time) {
+  update(dt) {
     this.lure.age += dt;
-    if (AT_REST.has(this.state)) {
-      this.#updateAtRest(dt, time);
+    if (this.atRest) {
+      this.#updateAtRest(dt);
       return;
     }
     if (this.perch) this.quiet += dt;
@@ -346,14 +322,13 @@ export class Monster {
     if (this.#atPost) this.walker.turnTowards(this.guardYaw, dt);
     const pace = this.state === 'chase' ? this.gait.chaseSpeed : this.gait.speed;
     this.windup = Math.max(0, this.windup - dt);
-    const rearing = this.windup > 0;
-    const moved = rearing ? 0 : this.walker.step(dt, SPEED[this.state] * pace * this.#jolt(dt));
-    this.#animate(dt, time, moved, rearing);
+    const moved = this.windup > 0 ? 0 : this.walker.step(dt, SPEED[this.state] * pace * this.#jolt(dt));
+    this.#tread(moved);
 
     if (this.state === 'patrol') {
       this.growlIn -= dt;
       if (this.growlIn <= 0) {
-        this.#sfx.growl(this.soundPosition, 0.45);
+        this.#sound('growl', 0.45);
         this.growlIn = rand(8, 16);
       }
     }
@@ -364,7 +339,7 @@ export class Monster {
    * s'y réinstaller, il en gagne d'abord le bord à pied, s'y tourne dos au meuble, puis s'assoit
    * (et s'allonge, dans un lit).
    */
-  #updateAtRest(dt, time) {
+  #updateAtRest(dt) {
     let moved = 0;
     if (this.state === 'stir') {
       this.timer -= dt;
@@ -376,7 +351,7 @@ export class Monster {
         return;
       }
     } else if (this.state === 'settle') {
-      // Il ne s'assoit qu'arrivé au bord et tourné dos au meuble ; ensuite, poseAtRest le mène.
+      // Il ne s'assoit qu'arrivé au bord et tourné dos au meuble ; ensuite, restPlace le mène.
       const seated = this.rest > 0;
       moved = seated ? 0 : this.#approachPerch(dt);
       if (seated || (moved === 0 && Math.cos(this.walker.yaw - this.perch.stand.yaw) > 0.995)) {
@@ -384,8 +359,7 @@ export class Monster {
       }
       if (this.rest === 1) this.#setState('rest');
     }
-    this.stirring += (Number(this.state === 'stir') - this.stirring) * (1 - Math.exp(-3 * dt));
-    this.#animate(dt, time, moved, false);
+    this.#tread(moved);
   }
 
   /** Debout : il va voir le bruit qui l'a tiré de son repos, sans se presser, et vit comme les autres. */
@@ -420,42 +394,22 @@ export class Monster {
   get #weary() { return this.perch !== null && this.quiet >= this.habit.calm; }
 
   /**
-   * Anime le corps (pas, bouche, respiration) après un déplacement de `moved` m. À sa place de
-   * repos (ou en train de la quitter), poseAtRest place le corps et le monstre se tient où il
-   * le pose.
+   * Après un déplacement de `moved` m : un appui (pied ou main) chaque fois que la phase de sa
+   * démarche passe un multiple de π. À sa place de repos (ou en train de la quitter), il se
+   * tient là où le mène son lever (restPlace).
    */
-  #animate(dt, time, moved, rearing) {
-    // Un appui (pied ou main) à chaque fois que la phase passe un multiple de π.
+  #tread(moved) {
+    this.moved = moved;
     const before = Math.floor(this.phase / Math.PI);
     this.phase += (moved * Math.PI) / this.gait.stride;
     const step = Math.floor(this.phase / Math.PI);
-    if (step !== before) this.#sfx.monsterStep(this.soundPosition, this.gait.steps[step % this.gait.steps.length]);
-    // Figé par un à-coup, il garde la pose au milieu de son pas.
-    if (!this.frozen) this.stride += (Number(moved > 0) - this.stride) * (1 - Math.exp(-8 * dt));
-
-    const listening = this.state === 'listen';
-    this.mouth += (MOUTH[this.state] - this.mouth) * (1 - Math.exp(-6 * dt));
-    animateCharacter(this.body, {
-      phase: this.phase,
-      stride: this.stride,
-      time,
-      lean: this.state === 'chase' ? 0.2 : 0,
-      twitch: listening || this.frozen || rearing ? Math.sin(time * 11) * Math.sin(time * 2.3) * 0.5 : 0,
-      mouth: this.mouth,
-    });
+    if (step !== before) this.#sound('monsterStep', this.gait.steps[step % this.gait.steps.length]);
     if (this.rest > 0) {
-      const at = poseAtRest(this.body, this.rest, this.perch, { stir: this.stirring, time });
+      const at = restPlace(this.rest, this.perch);
       this.walker.pos.x = at.x;
       this.walker.pos.z = at.z;
       this.walker.yaw = at.yaw;
-    } else {
-      this.body.root.position.set(this.position.x, this.#ground, this.position.z);
-      this.body.root.rotation.y = this.walker.yaw;
     }
-
-    this.breath ??= this.audio.createBreath();
-    const [rate, level] = BREATH[this.state];
-    this.breath.update(this.soundPosition, rate, this.audible ? level : 0);
   }
 
   /**
@@ -485,7 +439,7 @@ export class Monster {
     if (this.state === 'listen') {
       this.clickIn -= dt;
       if (this.clickIn <= 0) {
-        this.#sfx.echoClicks(this.soundPosition);
+        this.#sound('echoClicks');
         this.clickIn = rand(0.8, 1.4);
       }
       if (this.timer <= 0) {

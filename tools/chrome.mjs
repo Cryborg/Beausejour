@@ -386,15 +386,17 @@ export const SHOW_VIEW = ({ floor, cx, cz, yaw, pitch, torch, backup }) => `
   hotel.floor = floor;
   // Les monstres ne prennent leur poste qu'à leur première mise à jour, qui demande le son
   // (pas démarré ici) : on y pose leur corps, debout, sans pose de marche ; couché ou assis
-  // pour ceux qui se reposent (dormeur, client assis).
+  // pour ceux qui se reposent (dormeur, client assis). Le corps est à leur vue (MonsterView) ;
+  // une révision d'avant la séparation (comparer-rendu --ref) le portait sur le monstre.
   const { poseAtRest } = await import('/src/characters.js');
-  for (const monster of floor.monsters) {
+  const bodies = floor.monsterViews?.map((view) => [view.monster, view.body]) ?? floor.monsters.map((m) => [m, m.body]);
+  for (const [monster, body] of bodies) {
     if (monster.perch) {
-      poseAtRest(monster.body, 1, monster.perch, { time: 0 });
+      poseAtRest(body, 1, monster.perch, { time: 0 });
       continue;
     }
     const { x, z } = monster.position;
-    monster.body.root.position.set(x, floor.grid.heightAt(x, z), z);
+    body.root.position.set(x, floor.grid.heightAt(x, z), z);
   }
   const [x, z] = [${cx} * 2 + 1, ${cz} * 2 + 1];
   hotel.camera.rotation.order = 'YXZ';

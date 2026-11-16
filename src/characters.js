@@ -1,6 +1,7 @@
 // Personnages (clients et personnel devenus monstres) : pantins articulés, faits de pièces
 // rigides aux formes rondes, et leur animation procédurale.
 import * as THREE from 'three';
+import { lerp, restPlace, restStages } from './resting.js';
 import { flat, material } from './materials.js';
 import { block, mergeMeshes } from './props.js';
 import * as T from './textures.js';
@@ -549,9 +550,6 @@ function aim(arm, hand, pole, upper, lower) {
 /** Articulations que le lever d'un dormeur ou d'un client assis fait bouger (voir poseAtRest). */
 const BED_JOINTS = ['hips', 'torso', 'legL', 'legR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'armL', 'armR', 'elbowL', 'elbowR', 'head'];
 
-/** Écart d'angle de `from` à `to`, ramené entre -π et π. */
-const angleTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-const lerp = THREE.MathUtils.lerp;
 
 /**
  * Couché sur le dos, la tête vers -z (la tête de lit), un peu redressé sur l'oreiller.
@@ -630,42 +628,26 @@ function blendPose({ parts: p }, from, to, w) {
   for (const name of BED_JOINTS) p[name].rotation.set(...from[name].map((v, i) => lerp(v, to[name][i], w)));
 }
 
-/** Point d'appui { x, y, z, yaw } entre `a` et `b`. */
-const between = (a, b, w) => ({
-  x: lerp(a.x, b.x, w), y: lerp(a.y, b.y, w), z: lerp(a.z, b.z, w), yaw: a.yaw + angleTo(a.yaw, b.yaw) * w,
-});
-
 /**
  * Pose un monstre à sa place de repos, ou en train de la quitter. `rest` va de 1 (au repos) à 0
- * (debout, dans la pose que animateCharacter vient de lui donner).
- * Un dormeur (`anchors.lying`) est couché sur le dos ; en chemin, l'une après l'autre, trois
- * étapes d'égale durée : il s'assoit dans le lit, pivote les jambes hors du lit en glissant
- * jusqu'au bord, puis se met debout. Un client assis n'a que la dernière à faire : il est déjà
- * au bord de son siège. Pour se réinstaller, ils les refont à l'envers.
- * `anchors` : où se tient sa racine (ses pieds) couché (`lying`, le dormeur seul), assis
- * (`seat`) et debout (`stand`), { x, y, z, yaw }. `stir` (0 à 1) le fait remuer, au repos.
+ * (debout, dans la pose que animateCharacter vient de lui donner). Les étapes du lever et la
+ * place de sa racine (ses pieds) viennent de resting.js (restStages, restPlace) : un dormeur
+ * (`anchors.lying`) couché sur le dos s'assoit dans le lit, pivote les jambes hors du lit en
+ * glissant jusqu'au bord, puis se met debout ; un client assis n'a que la dernière à faire, il
+ * est déjà au bord de son siège. Pour se réinstaller, ils les refont à l'envers.
+ * `anchors` : où se tient sa racine couché (`lying`, le dormeur seul), assis (`seat`) et debout
+ * (`stand`), { x, y, z, yaw } (bedAnchors, seatAnchors). `stir` (0 à 1) le fait remuer, au repos.
  */
 export function poseAtRest(character, rest, anchors, { stir = 0, time }) {
   const t = time + character.seed;
-  const u = 1 - rest;
-  const stages = anchors.lying ? 3 : 1;
-  // Les étapes qu'il n'a pas à faire sont déjà faites (1).
-  const [sit, swing, stand] = [2, 1, 0].map((left) => THREE.MathUtils.smoothstep(u * stages - (stages - 1 - left), 0, 1));
+  const { sit, swing, stand } = restStages(rest, anchors);
   const seatHeight = anchors.seat.y - anchors.stand.y;
-  let at;
-  if (swing === 1) {
-    blendPose(character, edgePose(character, seatHeight, stir, t), currentPose(character), stand);
-    at = between(anchors.seat, anchors.stand, stand);
-  } else if (swing > 0) {
-    blendPose(character, sittingPose(character), edgePose(character, seatHeight, 0, t), swing);
-    at = between(anchors.lying, anchors.seat, swing);
-  } else {
-    blendPose(character, lyingPose(character, stir, t), sittingPose(character), sit);
-    at = anchors.lying;
-  }
+  if (swing === 1) blendPose(character, edgePose(character, seatHeight, stir, t), currentPose(character), stand);
+  else if (swing > 0) blendPose(character, sittingPose(character), edgePose(character, seatHeight, 0, t), swing);
+  else blendPose(character, lyingPose(character, stir, t), sittingPose(character), sit);
   // Il pousse sur ses jambes, buste en avant, pour se mettre debout.
   character.parts.torso.rotation.x += Math.sin(Math.PI * stand) * 0.35;
+  const at = restPlace(rest, anchors);
   character.root.position.set(at.x, at.y, at.z);
   character.root.rotation.y = at.yaw;
-  return at;
 }

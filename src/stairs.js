@@ -12,13 +12,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CELL, DOOR_HEIGHT, STAIRS, WALL_HEIGHT } from './config.js';
 import { DOOR_CHARS } from './grid.js';
 import { flat, material } from './materials.js';
+import { cellBounds as bounds, spineBox } from './shafts.js';
 import * as T from './textures.js';
 
 /** Étages voisins dessinés de part et d'autre (au-delà, le brouillard les cache). */
 const REACH = 2;
 const SLAB = 0.3;
-const SPINE = 0.2;
-const SPINE_SETBACK = 0.01;
 const LINING_GAP = 0.005;
 
 const materials = () => ({
@@ -32,16 +31,6 @@ const materials = () => ({
 function box(x0, y0, z0, x1, y1, z1) {
   const geometry = new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
   return geometry.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-}
-
-/** Rectangle (m) qui englobe des cases. */
-function bounds(cells) {
-  const xs = cells.map(([x]) => x);
-  const zs = cells.map(([, z]) => z);
-  return {
-    minX: Math.min(...xs) * CELL, maxX: (Math.max(...xs) + 1) * CELL,
-    minZ: Math.min(...zs) * CELL, maxZ: (Math.max(...zs) + 1) * CELL,
-  };
 }
 
 /**
@@ -131,27 +120,6 @@ function addFlight(parts, cells, stairs, base, dir) {
       ? box(r0, bottom, lane.minZ, r1, top, lane.maxZ)
       : box(lane.minX, bottom, r0, lane.maxX, top, r1));
   }
-}
-
-/**
- * Mur de refend entre les volées A et B : sur la frontière entre leurs deux rangées, le
- * long des volées seulement (paliers et palier intermédiaire relient les deux côtés). Calculé
- * sur tous les étages : là où une volée manque (parking, toit), il ne bouge pas d'un pouce.
- * Ses bouts s'arrêtent à SPINE_SETBACK des paliers : au parking, où la volée descendante est
- * murée, ils tomberaient sur la face du mur (scintillement).
- */
-function spineBox(grids, stairs) {
-  const lanes = grids.flatMap((g) => [...g.cellsOf('A'), ...g.cellsOf('B')]);
-  if (lanes.length === 0) return null;
-  const all = bounds(lanes);
-  const { axis } = stairs;
-  // Les deux rangées se touchent au milieu de l'emprise des volées.
-  if (axis === 'x') {
-    const middle = (all.minZ + all.maxZ) / 2;
-    return { minX: all.minX + SPINE_SETBACK, maxX: all.maxX - SPINE_SETBACK, minZ: middle - SPINE / 2, maxZ: middle + SPINE / 2 };
-  }
-  const middle = (all.minX + all.maxX) / 2;
-  return { minX: middle - SPINE / 2, maxX: middle + SPINE / 2, minZ: all.minZ + SPINE_SETBACK, maxZ: all.maxZ - SPINE_SETBACK };
 }
 
 /**

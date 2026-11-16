@@ -3,7 +3,7 @@
 // même temps (leurs monstres rôdent et entendent les téléphones) ; seul celui du joueur
 // est dessiné et s'entend.
 import * as THREE from 'three';
-import { ATMOSPHERE, FLASHLIGHT, GAIT, INVENTORY, MONSTER, NOISE, PHONE, PLAYER, RENDER, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
+import { ATMOSPHERE, FLASHLIGHT, GAIT, INVENTORY, NOISE, PHONE, PLAYER, RENDER, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
 import { Dust } from './atmosphere.js';
 import { ITEMS, Inventory } from './inventory.js';
 import { LEVELS, START_FLOOR } from './levels.js';
@@ -15,7 +15,9 @@ import { Voice } from './voice.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
-import { Monster, keepApart } from './monster.js';
+import { Monster, catcherOf, emitNoise, gaitOf, phoneRing, updateMonsters } from './monster.js';
+import { MonsterView } from './monster-view.js';
+import { buildCharacter } from './characters.js';
 import { Elevator } from './elevator.js';
 import { SecurityCamera, FEED_ASPECT } from './security-camera.js';
 import { installStory } from './story.js';
@@ -36,8 +38,6 @@ const ACTIVE_STATES = new Set(['play', 'overlay', 'camera']);
 const MENU_STATES = new Set(['title', 'paused', 'dead', 'won']);
 /** Vision nocturne des caméras : plus de lumière ambiante, brouillard repoussé. */
 const NIGHT_VISION = { sky: new THREE.Color(0xffffff), ground: new THREE.Color(0x777777), intensity: 9, fogFar: 40 };
-/** Distance (m) au centre d'une porte fermée où un monstre qui va la franchir la défonce. */
-const BASH_DISTANCE = 1.5;
 const CAMERA_TURN_SPEED = 0.9; // rad/s au clavier, sans zoom
 const CAMERA_ZOOM_SPEED = 1.6; // au clavier : le zoom est multiplié par e^1,6 par seconde
 const WHEEL_ZOOM = 0.003; // par pixel de molette (un cran grossit d'environ 35 %)
@@ -146,8 +146,15 @@ export class Game {
     floor.occluders.push(...floor.elevator.occluders);
     floor.passable = (cx, cz) =>
       floor.grid.walkable(cx, cz) && (floor.elevator.isOpen || !floor.elevator.containsCell(cx, cz));
-    const shared = { grid: floor.grid, passable: floor.passable, beds: floor.beds, seats: floor.seats, audio: this.audio, group: floor.group };
-    floor.monsters = level.monsters.map((def) => new Monster({ ...def, ...shared }));
+    const world = { grid: floor.grid, passable: floor.passable, beds: floor.beds, seats: floor.seats };
+    /** Ce qu'on voit et entend des monstres de l'étage (MonsterView), un par monstre. */
+    floor.monsterViews = level.monsters.map((def) => {
+      // Le corps d'abord : il tire au hasard ses dents et ses mèches avant que le monstre ne
+      // tire ses délais. À graine fixe (tools/comparer-rendu.mjs), chacun garde les siens.
+      const body = buildCharacter(def.look, gaitOf(def));
+      return new MonsterView(new Monster({ ...def, ...world }), body, { group: floor.group, audio: this.audio });
+    });
+    floor.monsters = floor.monsterViews.map((view) => view.monster);
     floor.zones = buildZoneMap(floor.grid, level.darkRooms);
     /** Tout ce qui éclaire l'étage (lighting.js) : ses plafonniers et la cabine de l'ascenseur. */
     floor.lamps = [...floor.lights.map((light) => light.lamp), floor.elevator.lamp];
@@ -274,7 +281,7 @@ export class Game {
    */
   emitNoise(pos, radius, { floor = this.floor, fromPlayer = false, alarming = false, throughWalls = false } = {}) {
     if (fromPlayer) this.noiseLevel = Math.max(this.noiseLevel, clamp01(radius / GAIT.run.noise));
-    for (const monster of floor.monsters) monster.hear({ x: pos.x, z: pos.z, radius, alarming, throughWalls });
+    emitNoise(floor.monsters, { x: pos.x, z: pos.z, radius, alarming, throughWalls });
   }
 
   /**
@@ -578,7 +585,7 @@ export class Game {
     this.hud.hide('dead');
     this.#clearProjectiles();
     const floor = this.floors[this.checkpoint.floor];
-    floor.monsters.forEach((monster) => monster.reset());
+    floor.monsterViews.forEach((view) => view.reset());
     floor.phones.forEach((phone) => { phone.ringing = null; });
     this.#setFloor(floor);
     const { x, z, yaw } = this.checkpoint;
@@ -685,23 +692,16 @@ export class Game {
 
     if (active) {
       for (const f of this.floors) {
-        keepApart(f.monsters, f.grid);
-        for (const monster of f.monsters) {
-          monster.audible = f === floor;
-          monster.update(dt, time);
-        }
-        this.#bashDoors(f);
+        for (const view of f.monsterViews) view.audible = f === floor;
+        for (const cell of updateMonsters(f.monsters, f.grid, dt)) this.#bashDoor(f, cell);
+        for (const view of f.monsterViews) view.update(dt, time);
       }
       this.#updatePhones(dt, time);
       this.#updateFlashlight(dt, time);
       this.#updateProjectiles(dt);
       this.#checkTriggers();
       this.story.update(dt);
-      // Contact : jamais à travers une porte fermée, dont on peut frôler le battant.
-      const { position } = this.player;
-      const catcher = floor.monsters.find((m) => m.walker.distanceTo(position) < MONSTER.catchDistance
-        && Math.abs(floor.grid.heightAt(m.position.x, m.position.z) - this.player.ground) < 1
-        && floor.grid.wallsBetween(m.position.x, m.position.z, position.x, position.z) === 0);
+      const catcher = catcherOf(floor.monsters, floor.grid, this.player.position, this.player.ground);
       if (catcher) this.#die(catcher);
     }
     this.#updateAudio(dt, active);
@@ -752,20 +752,11 @@ export class Game {
     this.#autosave();
   }
 
-  /**
-   * Un monstre qui accourt vers un bruit et va franchir une porte fermée la défonce, avec
-   * fracas. En ronde, il ne touche pas aux portes (Monster.roamable).
-   */
-  #bashDoors(floor) {
-    const walkers = floor.monsters.filter((m) => m.hunting).map((m) => m.walker);
-    for (const door of floor.doors) {
-      if (door.isOpen || door.locked) continue;
-      const [cx, cz] = door.cell;
-      const heading = (w) => w.path[0]?.[0] === cx && w.path[0][1] === cz;
-      if (!walkers.some((w) => heading(w) && w.distanceTo(door.position) < BASH_DISTANCE)) continue;
-      door.bash();
-      if (floor === this.floor) this.audio.doorBash(door.position);
-    }
+  /** Un monstre vient de défoncer la porte de la case `[cx, cz]` (bashDoors) : elle s'ouvre d'un coup, avec fracas. */
+  #bashDoor(floor, [cx, cz]) {
+    const door = floor.doors.find(({ cell }) => cell[0] === cx && cell[1] === cz);
+    door.bash();
+    if (floor === this.floor) this.audio.doorBash(door.position);
   }
 
   /** Sonneries : chaque coup attire les monstres de l'étage à 20 m à la ronde, murs ou pas. */
@@ -792,7 +783,7 @@ export class Game {
       ringing.next = PHONE.interval;
       const pos = phone.object.getWorldPosition(new THREE.Vector3());
       if (floor === this.floor) this.audio.phoneRing(pos);
-      this.emitNoise(pos, PHONE.radius, { floor, throughWalls: true });
+      emitNoise(floor.monsters, phoneRing(pos));
     }
   }
 
@@ -1082,7 +1073,7 @@ export class Game {
     this.stats.deaths++;
     this.player.faceTowards(monster.position.x, monster.position.z);
     this.#silence();
-    this.audio.screech(monster.soundPosition);
+    this.audio.screech(this.floor.monsterViews.find((view) => view.monster === monster).soundPosition);
     this.audio.scream();
     this.input.rumble();
     this.hud.flash();

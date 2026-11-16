@@ -5,18 +5,12 @@ import { wallFace } from './grid.js';
 import { Lamp } from './lighting.js';
 import { flat, material } from './materials.js';
 import * as P from './props.js';
+import { FACADE, OPENING, cabinOf, inCabin, jambBoxes, jambWidth } from './shafts.js';
 import * as T from './textures.js';
 
 const DOOR_SECONDS = 1.1;
-/**
- * Baie des portes (m), centrée sur la cabine. Assez large pour qu'un personnage passe de
- * centre de case à centre de case sans frôler les piédroits (grid.canStep, WALKER_RADIUS).
- */
-const OPENING = 2.8;
 /** Recouvrement d'un vantail fermé derrière son piédroit. */
 const OVERLAP = 0.05;
-/** Faces des portes : la façade côté palier, les vantaux juste derrière, côté cabine. */
-const FACADE = { back: -0.04, front: 0.02 };
 /** Vantail : position, épaisseur, et largeur du joint de caoutchouc, prise sur l'inox. */
 const LEAF = { at: 0.05, thickness: 0.05, seal: 0.02 };
 /**
@@ -31,16 +25,11 @@ const LED = { ok: 0x20ff60 };
 
 export class Elevator {
   constructor(grid, group) {
-    const cells = grid.cellsOf('E');
-    const xs = cells.map(([x]) => x);
-    this.cellMinX = Math.min(...xs);
-    this.cellMaxX = Math.max(...xs);
-    this.cellZ = cells[0][1];
-    const minX = this.cellMinX * CELL;
-    const maxX = (this.cellMaxX + 1) * CELL;
-    const minZ = this.cellZ * CELL;
-    this.bounds = { minX, maxX, minZ, maxZ: minZ + CELL };
-    this.center = { x: (minX + maxX) / 2, z: minZ + CELL / 2 };
+    this.cabin = cabinOf(grid);
+    const { bounds, center } = this.cabin;
+    const { minX, maxX, minZ } = bounds;
+    this.bounds = bounds;
+    this.center = center;
     this.doorPosition = { x: this.center.x, y: 2, z: minZ };
     const half = OPENING / 2;
     this.doorBox = { minX: this.center.x - half, maxX: this.center.x + half, minZ: minZ - 0.06, maxZ: minZ + 0.12 };
@@ -60,14 +49,11 @@ export class Elevator {
     const facade = flat(0x5d636b, 'steel');
     const depth = FACADE.front - FACADE.back;
     const facadeZ = minZ + (FACADE.back + FACADE.front) / 2;
-    const jambWidth = (maxX - minX - OPENING) / 2;
-    const jambs = [minX + jambWidth / 2, maxX - jambWidth / 2].map((x) => P.block(jambWidth, WALL_HEIGHT, depth, facade, x, WALL_HEIGHT / 2, facadeZ));
+    const jamb = jambWidth(this.cabin);
+    const jambs = [minX + jamb / 2, maxX - jamb / 2].map((x) => P.block(jamb, WALL_HEIGHT, depth, facade, x, WALL_HEIGHT / 2, facadeZ));
     const header = P.block(OPENING, WALL_HEIGHT - DOOR_HEIGHT, depth, facade, this.center.x, (WALL_HEIGHT + DOOR_HEIGHT) / 2, facadeZ);
     group.add(...jambs, header);
-    // Les piédroits arrêtent tout le monde, portes ouvertes ou non.
-    for (const x of [minX, maxX - jambWidth]) {
-      grid.addObstacle({ minX: x, maxX: x + jambWidth, minZ: minZ + FACADE.back, maxZ: minZ + FACADE.front, top: Infinity });
-    }
+    for (const box of jambBoxes(this.cabin)) grid.addObstacle(box);
     // Encadrement de la baie et seuil d'aluminium.
     const trim = flat(0x9aa1aa, 'steel');
     for (const side of [-1, 1]) group.add(P.block(0.06, DOOR_HEIGHT, 0.03, trim, this.center.x + side * (half + 0.03), DOOR_HEIGHT / 2, minZ + FACADE.back - 0.01));
@@ -84,8 +70,9 @@ export class Elevator {
     this.occluders = [this.leftDoor, this.rightDoor, ...jambs, header];
 
     // Les deux panneaux sur le mur à l'ouest de la cabine : face est dedans, face nord sur le palier.
-    this.insidePanel = this.#mountPanel(group, true, wallFace(this.cellMinX - 1, this.cellZ, 'E'));
-    this.outsidePanel = this.#mountPanel(group, false, wallFace(this.cellMinX - 1, this.cellZ, 'N'));
+    const { cellMinX, cellZ } = this.cabin;
+    this.insidePanel = this.#mountPanel(group, true, wallFace(cellMinX - 1, cellZ, 'E'));
+    this.outsidePanel = this.#mountPanel(group, false, wallFace(cellMinX - 1, cellZ, 'N'));
     this.#placeDoors();
   }
 
@@ -112,7 +99,7 @@ export class Elevator {
 
   get isOpen() { return this.openness > 0.9; }
 
-  containsCell(cx, cz) { return cz === this.cellZ && cx >= this.cellMinX && cx <= this.cellMaxX; }
+  containsCell(cx, cz) { return inCabin(this.cabin, cx, cz); }
 
   contains({ x, z }) {
     const b = this.bounds;
