@@ -322,6 +322,25 @@ La méthode et ses mesures : `docs/voix.md` (retour d'expérience de Crunch).
 
 ## Vérifier une modification
 
+Les outils de `tools/` (Node 22, sans dépendance, Chrome sans interface) : leur mode d'emploi,
+leur lecture et leurs limites sont dans `docs/outils.md`. Chacun sort en erreur, message en
+clair, quand ce qu'il vérifie ne tient pas ou qu'il ne peut pas conclure. Après :
+
+- une carte, un aménagement, un meuble, un accessoire : `node tools/verifier-niveaux.mjs`
+  (« Tout est accessible. »), puis `node tools/jouer-partie.mjs` ;
+- le scénario, une interaction, une énigme, un objectif (`story.js`, `puzzle.js`, `game.js`) :
+  `node tools/jouer-partie.mjs`, le robot qui joue la partie du réveil à la sortie (« Partie
+  gagnée ») ;
+- un changement de rendu censé ne rien changer à l'image : `node tools/comparer-rendu.mjs`
+  (copie de travail contre `HEAD`, pixel à pixel, hasard à graine fixe : écart 0 attendu) ;
+- tout changement de rendu, et avant de conclure sur la fluidité : `node tools/mesurer-rendu.mjs`
+  sur la vraie carte graphique (`--json` avant et après, `--budget 16.6`). Jamais de mesure
+  en rendu logiciel : l'outil la refuse ;
+- pour voir une vue : `node tools/capturer.mjs <dossier> [vue...]` (vues de référence dans
+  `tools/vues.json`).
+
+Les outils servent le dépôt eux-mêmes ; `--url http://localhost:8765` vise `./jouer.sh`.
+
 - `./jouer.sh`, puis jouer. `?debug` expose le jeu dans la console (`window.hotel`) :
   `hotel.player.teleport(x, z, yaw)`, `hotel.floor.monsters`, `hotel.emitNoise({ x, z }, rayon)`,
   `hotel.floors[i]` (rang 0 : parking).

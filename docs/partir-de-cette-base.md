@@ -56,8 +56,9 @@ comme « des boîtes bien tapissées ».
   (`WEBGL_debug_renderer_info`).
 - **Garder le régulateur de résolution** (`resolution.js`) et son budget de pixels : c'est lui
   qui rend le jeu jouable sur une machine qu'on n'a pas testée.
-- Ce qui manque encore à cette base : un outil de mesure versionné (aujourd'hui, la méthode
-  est décrite mais le script se retape) et un réglage de qualité en jeu.
+- La mesure est un outil versionné : `node tools/mesurer-rendu.mjs` (la méthode ci-dessus, sur
+  la vraie carte, `--budget` et `--json` pour comparer deux chantiers ; voir `docs/outils.md`).
+  Ce qui manque encore à cette base : un réglage de qualité en jeu.
 
 ### Un monde qui sait ce qu'on voit
 
@@ -118,6 +119,8 @@ en ligne) venait de la seule chose qu'elle ne pouvait pas mesurer. Par ordre d'i
 1. **Construire ses yeux avant le jeu.** Dès la première semaine, quatre outils : des captures
    de vues choisies, une comparaison d'images pixel à pixel à hasard fixe, une mesure du temps
    d'image sur la vraie carte graphique, un robot qui joue le scénario de bout en bout.
+   Beauséjour les a eus à la fin (`capturer.mjs`, `comparer-rendu.mjs`, `mesurer-rendu.mjs`,
+   `jouer-partie.mjs`, voir `docs/outils.md`) : un jeu qui part d'ici les a dès le départ.
 2. **Garder cette pile.** three.js sans étape de build, modules natifs, tout en texte : cartes
    en ASCII, réglages dans un fichier, répliques en JSON. C'est ce qui rend le jeu lisible et
    modifiable par une IA. Un moteur à éditeur cache l'essentiel dans des scènes qu'elle ne
@@ -152,7 +155,7 @@ premier.
 - **Analyse et codage séparés** : le diagnostic et le brief dans une session, l'écriture
   dans une autre, sur un brief chiffré, avec relecture du diff et nouvelle mesure au retour.
 - **Comparer les images pixel à pixel** avec la version précédente, hasard à graine fixe,
-  pour prouver qu'une optimisation ne change pas le rendu.
+  pour prouver qu'une optimisation ne change pas le rendu (`node tools/comparer-rendu.mjs`).
 - **Consigner au fil de l'eau** : chaque norme adoptée va dans `docs/graphismes.md` et
   `CLAUDE.md` le jour même.
 
@@ -167,3 +170,7 @@ premier.
 - La passe d'occlusion de three r170 plante si on lui passe la profondeur au constructeur
   (contournement dans `postprocess.js`, à revoir à la prochaine version de three.js).
 - Rien n'est prévu pour mobile.
+- Le robot qui joue la partie (`jouer-partie.mjs`) se téléporte d'un objet à l'autre et, par
+  défaut, rend les monstres inoffensifs : il prouve que le scénario s'enchaîne, pas qu'une
+  partie se gagne sans mourir. La mesure du temps d'image ne voit pas ce qui occupe la carte
+  graphique en même temps qu'elle.

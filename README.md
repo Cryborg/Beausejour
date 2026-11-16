@@ -148,7 +148,13 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
   cran quand la machine ne suit pas. `src/atmosphere.js` : la poussière en suspension dans la lumière ; halos
   des ampoules, lampes qui grésillent au passage d'un monstre et souffle complètent l'ambiance.
   Les normes graphiques et leurs réglages : `docs/graphismes.md`.
-  `node tools/capturer.mjs` prend des captures du jeu dans Chrome sans interface.
+- `tools/` : les outils de vérification, en Node sans dépendance, qui font tourner le jeu dans
+  Chrome sans interface (socle commun : `tools/chrome.mjs`, vues de référence :
+  `tools/vues.json`). `capturer.mjs` prend des captures de vues choisies ; `comparer-rendu.mjs`
+  compare pixel à pixel le rendu de la copie de travail à celui d'une révision git, à hasard
+  fixe ; `mesurer-rendu.mjs` mesure le temps d'image sur la vraie carte graphique ;
+  `jouer-partie.mjs` est un robot qui joue la partie du réveil à la sortie. Quand les lancer et
+  comment les lire : `docs/outils.md`.
 - `src/models.js` : chargement des modèles 3D de `assets/modeles/` (kits réalistes de
   3dassets.dev en CC0, pour l'essentiel ; voir `assets/modeles/LICENCE.txt`), reteints aux
   couleurs de l'hôtel. `node tools/mesurer-modeles.mjs` donne leurs
