@@ -15,7 +15,8 @@ l'intensité du jeu. Le générateur s'en sert ainsi :
 
 Chaque prise est contrôlée avant d'être gardée, et refaite avec une autre graine
 sinon (jusqu'à MAX_ATTEMPTS, la meilleure prise l'emporte) :
-- Whisper la retranscrit : des mots avalés ou une fin coupée la font rejeter ;
+- Whisper la retranscrit : des mots avalés, une fin coupée ou des mots en trop (la fin
+  d'une phrase redite) la font rejeter ;
 - un morceau qui finit par « ? » doit avoir une mélodie de question, mesurée par Praat
   sur toute sa courbe : montée franche sur la fin, fin au sommet sans retombée, et voix
   pas plus grave que la voix habituelle du personnage ;
@@ -59,11 +60,15 @@ OUT_DIR = ROOT / "assets" / "voix"
 MANIFEST = OUT_DIR / "manifest.json"
 
 WHISPER_MODEL = "openai/whisper-large-v3-turbo"
+# Silence (s) ajouté autour d'une prise avant de la transcrire : un extrait d'une seconde donné
+# à nu, Whisper l'invente (« Sous-titrage Société Radio-Canada » pour « Quarante. »).
+WHISPER_PADDING = 0.5
 PHONEME_MODEL = "facebook/wav2vec2-lv-60-espeak-cv-ft"
 MAX_ATTEMPTS = 4  # prises complètes par réplique
 SEGMENT_ATTEMPTS = 10  # prises par morceau
 MIN_SIMILARITY = 0.9
 MIN_SEGMENT_SIMILARITY = 0.8  # plus tolérant : le morceau lu peut être en graphie phonétique
+ADDED_LETTERS = 4  # dès tant de lettres entendues en trop d'un seul tenant, c'est un mot ajouté, pas un homophone
 SHORT_QUESTION_WORDS = 4
 SEGMENT_GAP = 0.25  # silence (s) entre deux morceaux lus séparément, et entre les phrases d'un style
 STYLE_SECONDS = 6  # Chatterbox n'écoute que le début de l'extrait de style
@@ -261,6 +266,20 @@ def similarity(expected: str, heard: str) -> float:
     return difflib.SequenceMatcher(None, normalize(expected), normalize(heard)).ratio()
 
 
+def added_speech(expected: str, heard: str) -> list[str]:
+    """Passages entendus en plus du texte, lettres collées.
+
+    Chatterbox redit parfois ses derniers mots (« … de nuit ? De nuit. ») : deux mots de trop
+    sur vingt pèsent trop peu sur la fidélité pour faire rejeter la prise. On compare les
+    lettres, pas les mots : Whisper découpe à sa façon (« Beau Séjour », « Par le tout bas »)
+    et un mot voisin mal entendu noierait l'ajout dans un remplacement.
+    """
+    written, spoken = "".join(normalize(expected)), "".join(normalize(heard))
+    matcher = difflib.SequenceMatcher(None, written, spoken, autojunk=False)
+    return [spoken[start:end] for _, at, until, start, end in matcher.get_opcodes()
+            if (end - start) - (until - at) >= ADDED_LETTERS]
+
+
 def melody(wav: np.ndarray, sample_rate: int, f0_range: tuple[int, int]):
     """Instants (s) et hauteurs (demi-tons) des trames voisées, selon le détecteur de Praat."""
     sound = parselmouth.Sound(wav.astype(np.float64), sampling_frequency=sample_rate)
@@ -310,6 +329,9 @@ def encode_mp3(wav_path: Path, mp3_path: Path, voice: dict, sample_rate: int) ->
         # Raccourcit les silences trop longs entre les phrases.
         f"silenceremove=start_periods=1:start_threshold=-40dB:stop_periods=-1"
         f":stop_duration={pause}:stop_silence={pause}:stop_threshold=-40dB",
+        # Coupe le silence de la fin, qui varie de 0 à 0,4 s d'une prise à l'autre : c'est le jeu
+        # qui pose les pauses, entre deux répliques comme entre les morceaux d'une phrase.
+        "areverse,silenceremove=start_periods=1:start_threshold=-40dB,areverse",
         # asetrate change la hauteur ET la vitesse ; atempo rend la vitesse d'origine.
         f"asetrate={round(sample_rate * pitch)},aresample={sample_rate},atempo={1 / pitch:.4f}",
     ])
@@ -357,7 +379,8 @@ class Studio:
         return self.voices[who]
 
     def transcribe(self, wav: np.ndarray) -> str:
-        result = self.asr({"raw": wav, "sampling_rate": self.sr},
+        silence = np.zeros(int(WHISPER_PADDING * self.sr), dtype=wav.dtype)
+        result = self.asr({"raw": np.concatenate([silence, wav, silence]), "sampling_rate": self.sr},
                           generate_kwargs={"language": "french", "task": "transcribe"})
         return result["text"].strip()
 
@@ -406,7 +429,7 @@ class Studio:
                     failures.append(f"question « {part} » : {failure}")
             heard = self.transcribe(wav)
             score = similarity(part, heard)
-            if score < MIN_SEGMENT_SIMILARITY:
+            if score < MIN_SEGMENT_SIMILARITY or added_speech(part, heard):
                 failures.append(f"morceau « {part} » entendu « {heard} »")
             if best is None or (-len(failures), score) > best[0]:
                 best = ((-len(failures), score), wav, failures)

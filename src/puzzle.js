@@ -17,7 +17,10 @@ if (![MIN_HOUR, MAX_HOUR, MINUTE_STEP].every(Number.isInteger) || MIN_HOUR < 0 |
   throw new Error(`PUZZLE de config.js : heures ou pas des minutes impossibles (${PUZZLE.alarmHours}, ${MINUTE_STEP})`);
 }
 
-/** Code du local technique (5e) : Nina le dicte au téléphone en deux nombres (« 22, 30 »). */
+/**
+ * Code du local technique (5e) : Nina le dicte au téléphone en deux nombres (« Le code de la
+ * porte, c'est 22, 30. »).
+ */
 export let TECH_CODE = null;
 /** Heure du réveil de la 208, affichée sur le radio-réveil (« 06:45 ») ; le coffre s'ouvre avec « 0645 ». */
 export let ALARM_TIME = null;

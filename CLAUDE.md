@@ -140,7 +140,8 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
    clavier : E ou B, ou Entrée / Y sur un code accepté ; choix, comme le panneau des étages de
    l'ascenseur : E ou B, ou Entrée / Espace / A sur un bouton), jamais par un clic ailleurs.
 5. Une seule réplique parle à la fois : `voice.js` attend la fin réelle de la lecture. Une
-   réplique `essential` (les chiffres du code de Nina) n'est jamais abandonnée.
+   réplique `essential` (le code de Nina) n'est jamais abandonnée : coupée, elle reprend
+   depuis son début.
 
 ## Rendu : les normes
 
@@ -306,6 +307,14 @@ La méthode et ses mesures : `docs/voix.md` (retour d'expérience de Crunch).
   plus grave) et `nina` (`fr_FR-siwis-medium`). Tons dans `TONES`. Tout passe par un filtre
   téléphonique ; une réplique `via: 'pa'` vient des haut-parleurs, annoncée par un carillon.
 - Sans enregistrement à jour, une réplique retombe sur la synthèse vocale du navigateur.
+- Une phrase dont une partie est tirée à chaque partie se dit d'une traite, en plusieurs
+  enregistrements enchaînés : `Voice.say` prend alors un tableau de répliques (un seul
+  sous-titre, une pause de virgule entre elles, `BREATH`, sans grésillement). Le code de Nina :
+  `codeStart<paire>` (« Le code de la porte, c'est 60, », la virgule finale laisse la voix en
+  suspens) puis `code<paire>` (« 64. »). On coupe la phrase là où une pause est naturelle, et
+  on n'enregistre jamais un nombre seul précédé d'une amorce qui finit par un point.
+- Le générateur rejette une prise où Whisper entend plus que le texte (`added_speech` : la
+  fin d'une phrase redite, « … de nuit ? De nuit. », que la fidélité seule laissait passer).
 - Un mot que la synthèse prononce mal s'écrit en graphie phonétique dans `say` (le texte lu, par
   le générateur comme par la synthèse du navigateur), le sous-titre restant `text`, et un
   `pronounce` impose le son : « Beauséjour » se lit « Beausséjour » (`b o s [eɛ] ʒ`), jamais

@@ -283,8 +283,9 @@ export function installStory(game) {
   }
 
   /**
-   * Nina décroche : elle dicte le code du local technique en deux nombres (« 22. 30. » : une
-   * réplique `code<paire>` par paire de chiffres), puis ses conseils.
+   * Nina décroche : elle dicte le code du local technique en deux nombres, d'une seule phrase
+   * (« Le code de la porte, c'est 22, 30. » : `codeStart<paire>` amène la première paire de
+   * chiffres, `code<paire>` dit la seconde), puis ses conseils.
    */
   function ninaCall() {
     const again = flags.ninaCalled;
@@ -292,7 +293,8 @@ export function installStory(game) {
     const essential = { essential: true };
     say(again ? 'ninaAgain' : 'nina', essential);
     if (!again) say('ninaCode', essential);
-    TECH_CODE.match(/\d\d/g).forEach((pair) => say(`code${pair}`, essential));
+    const [first, second] = TECH_CODE.match(/\d\d/g);
+    game.voice.say([draw(`codeStart${first}`), draw(`code${second}`)], essential);
     say(again ? 'ninaAgainEnd' : 'ninaCodeEnd', essential);
     if (!again) {
       say('ninaKey', essential);

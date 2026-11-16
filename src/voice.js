@@ -21,6 +21,8 @@ const VOICE_DIR = 'assets/voix/';
 const INTERCOM_LEAD = 700;
 /** Silence entre deux répliques (ms). */
 const GAP = 450;
+/** Pause entre deux enregistrements d'une même phrase (ms) : celle d'une virgule. */
+const BREATH = 200;
 /** Au-delà, la plus ancienne réplique secondaire en attente est abandonnée (pas les `essential`). */
 const MAX_QUEUE = 2;
 
@@ -63,12 +65,15 @@ export class Voice {
   }
 
   /**
-   * `line` : { id, who, text, say, via }. `essential` : la réplique porte une information (un
-   * chiffre du code) et ne sera jamais abandonnée. `interrupt` passe devant : il coupe la
-   * réplique en cours et vide la file, sauf les répliques essentielles, qui reprennent après.
+   * `line` : { id, who, text, say, via }, ou plusieurs dans un tableau, dites d'une traite par
+   * la même voix : une seule phrase à l'écran, des enregistrements qui s'enchaînent le temps
+   * d'une virgule (le code de Nina, « Le code de la porte, c'est 60, » puis « 64. »).
+   * `essential` : la réplique porte une information (le code) et ne sera jamais abandonnée.
+   * `interrupt` passe devant : il coupe la réplique en cours et vide la file, sauf les
+   * répliques essentielles, qui reprennent après, depuis leur début.
    */
   say(line, { interrupt = false, essential = false } = {}) {
-    const entry = { ...line, essential };
+    const entry = { parts: [line].flat(), essential };
     if (interrupt) {
       this.queue = this.queue.filter((queued) => queued.essential);
       if (this.current?.line.essential) this.queue.unshift(this.current.line);
@@ -90,26 +95,39 @@ export class Voice {
   update() {
     if (this.current || this.queue.length === 0 || performance.now() < this.readyAt) return;
     const line = this.queue.shift();
-    const speaker = SPEAKERS[line.who];
-    const clip = this.clips.get(line.id);
+    const { who, via } = line.parts[0];
+    const speaker = SPEAKERS[who];
     // Un enregistrement dont le texte a changé depuis la génération est ignoré.
-    const recording = clip?.text === line.text ? clip.buffer : null;
+    const recordings = line.parts.map(({ id, text }) => {
+      const clip = this.clips.get(id);
+      return clip?.text === text ? clip.buffer : null;
+    });
     const current = { line, timer: null, source: null };
     this.current = current;
-    const announced = line.via === 'pa';
+    const announced = via === 'pa';
     if (announced) this.audio.chime();
     current.timer = setTimeout(() => {
       this.audio.staticBurst();
-      this.hud.subtitle(speaker.label, line.text);
+      this.hud.subtitle(speaker.label, line.parts.map((part) => part.text).join(' '));
       const done = () => this.#finish(current);
-      if (recording) {
-        current.source = this.audio.playVoice(recording, { intercom: true });
-        current.source.onended = done;
+      if (recordings.every(Boolean)) {
+        this.#play(current, recordings, done);
       } else {
         // Le texte lu (`say`) corrige la prononciation, pour la synthèse comme pour les enregistrements.
-        this.#speak(line.say ?? line.text, speaker, done);
+        this.#speak(line.parts.map((part) => part.say ?? part.text).join(' '), speaker, done);
       }
     }, announced ? INTERCOM_LEAD : 0);
+  }
+
+  /** Joue les enregistrements d'une réplique l'un derrière l'autre, à `BREATH` d'écart, puis `done`. */
+  #play(current, [recording, ...next], done) {
+    current.source = this.audio.playVoice(recording, { intercom: true });
+    current.source.onended = () => {
+      // Arrêter une source déclenche aussi sa fin : une réplique coupée ne s'enchaîne pas.
+      if (this.current !== current) return;
+      if (next.length === 0) done();
+      else current.timer = setTimeout(() => this.#play(current, next, done), BREATH);
+    };
   }
 
   /** Fin d'une réplique ; ignorée si elle a déjà été remplacée (interruption). */

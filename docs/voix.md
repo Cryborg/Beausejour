@@ -60,12 +60,46 @@ pré-enregistrées. Le code est dans `tools/generer_voix.py`, les règles dans `
 - Un texte d'une syllabe (« Un. ») fait planter l'analyseur d'alignement de Chatterbox
   (`IndexError` dans `alignment_stream_analyzer`), à toutes les graines : il faut une réplique
   plus longue. Un nombre court seul passe, lui (« Trente. », « Dix. », « Vingt, » : essai de
-  novembre 2026) : Nina dicte le code en deux paires de chiffres (« Vingt-deux. Trente. »).
+  novembre 2026) : Nina dicte le code en deux paires de chiffres (« … vingt-deux, trente. »).
   Whisper écrit les nombres en chiffres : le générateur les remet en lettres (`spell_digits`)
   avant de comparer, sinon toute prise passe pour ratée et le contrôle laisse filer une prise
   qui s'emballe (10 s de bredouillis pour « Vingt-deux »). Le générateur compte un plantage comme une prise ratée, s'arrête avec
   un message clair si toutes plantent, et réécrit le manifeste après chaque réplique : un arrêt
   ne fait pas refaire des heures de génération.
+- Chatterbox redit parfois la fin d'un morceau (« Tu joues les veilleurs de nuit ? De nuit. »,
+  « L'ascenseur ? L'ascenseur. »), surtout après une question courte. Deux mots de trop sur
+  vingt laissent la fidélité à 0,94 : la prise passait. Le générateur compare donc aussi les
+  lettres entendues à celles du texte (`added_speech`) et rejette tout passage en trop de
+  `ADDED_LETTERS` lettres ou plus. Lettres collées et non mots : Whisper découpe à sa façon
+  (« Beau Séjour », « Par le tout bas »), et un mot voisin mal entendu (« les » devenu
+  « des ») transforme l'ajout en remplacement, qu'une comparaison mot à mot ne voit pas.
+- Whisper invente sur un extrait d'une seconde donné à nu : un quart des nombres du code
+  (« Quarante. », 0,8 s) ressortaient « Sous-titrage Société Radio-Canada ». Une demi-seconde
+  de silence de chaque côté (`WHISPER_PADDING`) le fait transcrire juste.
+- Réécouter tout le stock après avoir durci un contrôle : la signature d'une réplique ne
+  dépend pas des contrôles, donc rien n'est refait de lui-même. On repasse chaque MP3 dans
+  Whisper avec les fonctions du générateur, et on supprime les fautifs pour les faire refaire.
+
+## Une phrase dont un mot change à chaque partie
+
+Le code de Nina est tiré au hasard : dix mille phrases possibles, qu'on n'enregistre pas.
+Dire l'amorce puis chaque nombre dans sa propre réplique donnait « Le code, c'est. Soixante.
+Soixante-quatre. » : trois fins de phrase, trois silences. Ce qui marche :
+
+- couper la phrase à une pause naturelle, et une seule. L'amorce porte le premier nombre et
+  finit par une virgule, qui laisse la voix en suspens (`codeStart60` : « Le code de la porte,
+  c'est soixante, ») ; le second nombre clôt la phrase (`code64` : « Soixante-quatre. »). Deux
+  cents enregistrements pour dix mille codes ;
+- les jouer d'une traite : `Voice.say` prend un tableau de répliques, affiche un seul
+  sous-titre et enchaîne les enregistrements sans le silence ni le grésillement qui séparent
+  deux répliques ;
+- la virgule finale ne fait pas dériver Chatterbox : les cent amorces ont passé les
+  contrôles, une seule après retouche (« quatre-vingt-un, » sortait bredouillé à toutes les
+  graines, « quatre-vingt un, » dans `say` passe du premier coup) ;
+- laisser le jeu poser la pause. Le silence à la fin d'une prise varie de 0 à 0,4 s : d'un
+  code à l'autre, le second nombre collait au premier ou traînait. L'encodage coupe donc le
+  silence final de chaque fichier, et `voice.js` met la même pause de virgule (`BREATH`)
+  entre deux enregistrements d'une phrase.
 
 ## État : pas encore satisfaisant à l'oreille
 

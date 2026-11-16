@@ -230,8 +230,8 @@
   "ninaCode": {
     "file": "ninaCode.mp3",
     "who": "nina",
-    "text": "Le local technique, au cinquième. Le code de la porte, c'est :",
-    "signature": "9cced47e6642beb6"
+    "text": "Le local technique, au cinquième.",
+    "signature": "f177bd7a1bdb6c0b"
   },
   "ninaCodeEnd": {
     "file": "ninaCodeEnd.mp3",
@@ -260,14 +260,614 @@
   "ninaAgain": {
     "file": "ninaAgain.mp3",
     "who": "nina",
-    "text": "Encore toi ? Le code, c'est :",
-    "signature": "24cb10148d32755f"
+    "text": "Encore toi ?",
+    "signature": "6439158b5ac2463f"
   },
   "ninaAgainEnd": {
     "file": "ninaAgainEnd.mp3",
     "who": "nina",
     "text": "Maintenant, laisse-moi. Ils sont juste derrière la porte.",
     "signature": "56d64db54560c0fc"
+  },
+  "codeStart00": {
+    "file": "codeStart00.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 00,",
+    "signature": "f8f01bd177fdb870"
+  },
+  "codeStart01": {
+    "file": "codeStart01.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 01,",
+    "signature": "69fa03f2048e503f"
+  },
+  "codeStart02": {
+    "file": "codeStart02.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 02,",
+    "signature": "eff4f47c6a310ea2"
+  },
+  "codeStart03": {
+    "file": "codeStart03.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 03,",
+    "signature": "a69196f8455c7ee3"
+  },
+  "codeStart04": {
+    "file": "codeStart04.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 04,",
+    "signature": "c1626194d6776776"
+  },
+  "codeStart05": {
+    "file": "codeStart05.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 05,",
+    "signature": "88a72dc09e6cf84e"
+  },
+  "codeStart06": {
+    "file": "codeStart06.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 06,",
+    "signature": "6121801ae020c537"
+  },
+  "codeStart07": {
+    "file": "codeStart07.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 07,",
+    "signature": "6c94dd945b98536b"
+  },
+  "codeStart08": {
+    "file": "codeStart08.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 08,",
+    "signature": "1bd2530f6f3b60a2"
+  },
+  "codeStart09": {
+    "file": "codeStart09.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 09,",
+    "signature": "4306ba780eca3887"
+  },
+  "codeStart10": {
+    "file": "codeStart10.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 10,",
+    "signature": "86c48275cfb3dab8"
+  },
+  "codeStart11": {
+    "file": "codeStart11.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 11,",
+    "signature": "3f284161acb86169"
+  },
+  "codeStart12": {
+    "file": "codeStart12.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 12,",
+    "signature": "d5fb84496b37acd6"
+  },
+  "codeStart13": {
+    "file": "codeStart13.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 13,",
+    "signature": "4e74d139d37a1899"
+  },
+  "codeStart14": {
+    "file": "codeStart14.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 14,",
+    "signature": "932b5361c9d90e98"
+  },
+  "codeStart15": {
+    "file": "codeStart15.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 15,",
+    "signature": "38a01f1ca485e011"
+  },
+  "codeStart16": {
+    "file": "codeStart16.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 16,",
+    "signature": "64135aa01592552b"
+  },
+  "codeStart17": {
+    "file": "codeStart17.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 17,",
+    "signature": "c51676ed3018876e"
+  },
+  "codeStart18": {
+    "file": "codeStart18.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 18,",
+    "signature": "ec4ca455c78fe2e9"
+  },
+  "codeStart19": {
+    "file": "codeStart19.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 19,",
+    "signature": "d79749614a6adbc4"
+  },
+  "codeStart20": {
+    "file": "codeStart20.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 20,",
+    "signature": "08c2bb2d444f3850"
+  },
+  "codeStart21": {
+    "file": "codeStart21.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 21,",
+    "signature": "4d98cc3fa0a83b2c"
+  },
+  "codeStart22": {
+    "file": "codeStart22.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 22,",
+    "signature": "1f9fa2ecee70e159"
+  },
+  "codeStart23": {
+    "file": "codeStart23.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 23,",
+    "signature": "bb97acce3c3acaad"
+  },
+  "codeStart24": {
+    "file": "codeStart24.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 24,",
+    "signature": "0627219a6a932948"
+  },
+  "codeStart25": {
+    "file": "codeStart25.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 25,",
+    "signature": "b22ddfc9e7d975f0"
+  },
+  "codeStart26": {
+    "file": "codeStart26.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 26,",
+    "signature": "647bccb39cd4cf19"
+  },
+  "codeStart27": {
+    "file": "codeStart27.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 27,",
+    "signature": "428b6813a9b92272"
+  },
+  "codeStart28": {
+    "file": "codeStart28.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 28,",
+    "signature": "e1ef1a8bf3d0fe87"
+  },
+  "codeStart29": {
+    "file": "codeStart29.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 29,",
+    "signature": "ea42a4c1afad8228"
+  },
+  "codeStart30": {
+    "file": "codeStart30.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 30,",
+    "signature": "3abe7026a01bf0f6"
+  },
+  "codeStart31": {
+    "file": "codeStart31.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 31,",
+    "signature": "91891a2eb203bad4"
+  },
+  "codeStart32": {
+    "file": "codeStart32.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 32,",
+    "signature": "41af200440ef00a9"
+  },
+  "codeStart33": {
+    "file": "codeStart33.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 33,",
+    "signature": "446652709e607233"
+  },
+  "codeStart34": {
+    "file": "codeStart34.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 34,",
+    "signature": "f71281d05bf1eb38"
+  },
+  "codeStart35": {
+    "file": "codeStart35.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 35,",
+    "signature": "25154cc715329c3b"
+  },
+  "codeStart36": {
+    "file": "codeStart36.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 36,",
+    "signature": "b2b777808ac577e6"
+  },
+  "codeStart37": {
+    "file": "codeStart37.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 37,",
+    "signature": "c4491232d032dcef"
+  },
+  "codeStart38": {
+    "file": "codeStart38.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 38,",
+    "signature": "6910a2d95fcea909"
+  },
+  "codeStart39": {
+    "file": "codeStart39.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 39,",
+    "signature": "7bc1703475796ad5"
+  },
+  "codeStart40": {
+    "file": "codeStart40.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 40,",
+    "signature": "059fcfcda7b76881"
+  },
+  "codeStart41": {
+    "file": "codeStart41.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 41,",
+    "signature": "60d44996357a94ab"
+  },
+  "codeStart42": {
+    "file": "codeStart42.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 42,",
+    "signature": "b36c4fa62095befa"
+  },
+  "codeStart43": {
+    "file": "codeStart43.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 43,",
+    "signature": "f8d87b2f058c2cc2"
+  },
+  "codeStart44": {
+    "file": "codeStart44.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 44,",
+    "signature": "544235a3cd8859af"
+  },
+  "codeStart45": {
+    "file": "codeStart45.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 45,",
+    "signature": "685c515c1549f914"
+  },
+  "codeStart46": {
+    "file": "codeStart46.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 46,",
+    "signature": "e07fc489d336fd91"
+  },
+  "codeStart47": {
+    "file": "codeStart47.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 47,",
+    "signature": "5a82da6c70613830"
+  },
+  "codeStart48": {
+    "file": "codeStart48.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 48,",
+    "signature": "9c54129c87e0b25b"
+  },
+  "codeStart49": {
+    "file": "codeStart49.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 49,",
+    "signature": "6c90a9636acd062f"
+  },
+  "codeStart50": {
+    "file": "codeStart50.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 50,",
+    "signature": "10ccae24420dadbe"
+  },
+  "codeStart51": {
+    "file": "codeStart51.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 51,",
+    "signature": "7fdaa956b68a3025"
+  },
+  "codeStart52": {
+    "file": "codeStart52.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 52,",
+    "signature": "df5413d0a62f9b93"
+  },
+  "codeStart53": {
+    "file": "codeStart53.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 53,",
+    "signature": "01dd60933e8aaa12"
+  },
+  "codeStart54": {
+    "file": "codeStart54.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 54,",
+    "signature": "7ea99b31cba1de9b"
+  },
+  "codeStart55": {
+    "file": "codeStart55.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 55,",
+    "signature": "6a7d751b5d730d0e"
+  },
+  "codeStart56": {
+    "file": "codeStart56.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 56,",
+    "signature": "27cadc6097ac8a6a"
+  },
+  "codeStart57": {
+    "file": "codeStart57.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 57,",
+    "signature": "04c5b6c06374c34b"
+  },
+  "codeStart58": {
+    "file": "codeStart58.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 58,",
+    "signature": "59892104c94aed9c"
+  },
+  "codeStart59": {
+    "file": "codeStart59.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 59,",
+    "signature": "1f5874b08b447acf"
+  },
+  "codeStart60": {
+    "file": "codeStart60.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 60,",
+    "signature": "0e55714373da9c7b"
+  },
+  "codeStart61": {
+    "file": "codeStart61.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 61,",
+    "signature": "58f08e3367793684"
+  },
+  "codeStart62": {
+    "file": "codeStart62.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 62,",
+    "signature": "c1464b797dc17303"
+  },
+  "codeStart63": {
+    "file": "codeStart63.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 63,",
+    "signature": "38a82dc5bb172328"
+  },
+  "codeStart64": {
+    "file": "codeStart64.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 64,",
+    "signature": "3b28d3f69bfdb814"
+  },
+  "codeStart65": {
+    "file": "codeStart65.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 65,",
+    "signature": "cba369800a849c15"
+  },
+  "codeStart66": {
+    "file": "codeStart66.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 66,",
+    "signature": "2708488eac875f1b"
+  },
+  "codeStart67": {
+    "file": "codeStart67.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 67,",
+    "signature": "f336d7184917901b"
+  },
+  "codeStart68": {
+    "file": "codeStart68.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 68,",
+    "signature": "1cb52cbeb8bc9656"
+  },
+  "codeStart69": {
+    "file": "codeStart69.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 69,",
+    "signature": "51fee1875b423099"
+  },
+  "codeStart70": {
+    "file": "codeStart70.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 70,",
+    "signature": "b96247484075883e"
+  },
+  "codeStart71": {
+    "file": "codeStart71.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 71,",
+    "signature": "a81a840194f393c6"
+  },
+  "codeStart72": {
+    "file": "codeStart72.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 72,",
+    "signature": "fbacc31c7e3518c6"
+  },
+  "codeStart73": {
+    "file": "codeStart73.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 73,",
+    "signature": "def3b9de25af24b0"
+  },
+  "codeStart74": {
+    "file": "codeStart74.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 74,",
+    "signature": "4dfa93026e782cbb"
+  },
+  "codeStart75": {
+    "file": "codeStart75.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 75,",
+    "signature": "b47660d0de3ebe52"
+  },
+  "codeStart76": {
+    "file": "codeStart76.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 76,",
+    "signature": "1d7f69eaee2b8d9d"
+  },
+  "codeStart77": {
+    "file": "codeStart77.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 77,",
+    "signature": "47b8bcab1c7ad1e2"
+  },
+  "codeStart78": {
+    "file": "codeStart78.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 78,",
+    "signature": "5f32bd0e2f8a1b84"
+  },
+  "codeStart79": {
+    "file": "codeStart79.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 79,",
+    "signature": "6bdc68eae49d6949"
+  },
+  "codeStart80": {
+    "file": "codeStart80.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 80,",
+    "signature": "38cbe33f90b9c50f"
+  },
+  "codeStart81": {
+    "file": "codeStart81.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 81,",
+    "signature": "18caeea668667948"
+  },
+  "codeStart82": {
+    "file": "codeStart82.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 82,",
+    "signature": "031257965b7e4c76"
+  },
+  "codeStart83": {
+    "file": "codeStart83.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 83,",
+    "signature": "ab6a48c7f3025b39"
+  },
+  "codeStart84": {
+    "file": "codeStart84.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 84,",
+    "signature": "dcc45791edeb82f1"
+  },
+  "codeStart85": {
+    "file": "codeStart85.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 85,",
+    "signature": "15e3eec3cd445395"
+  },
+  "codeStart86": {
+    "file": "codeStart86.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 86,",
+    "signature": "c3a3458eb56aeaf3"
+  },
+  "codeStart87": {
+    "file": "codeStart87.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 87,",
+    "signature": "8279b5d28b2e0bde"
+  },
+  "codeStart88": {
+    "file": "codeStart88.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 88,",
+    "signature": "d0f554a3ceda0c38"
+  },
+  "codeStart89": {
+    "file": "codeStart89.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 89,",
+    "signature": "5a5c10be840ecc98"
+  },
+  "codeStart90": {
+    "file": "codeStart90.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 90,",
+    "signature": "2f062becac4231e9"
+  },
+  "codeStart91": {
+    "file": "codeStart91.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 91,",
+    "signature": "90aa93f24a050d48"
+  },
+  "codeStart92": {
+    "file": "codeStart92.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 92,",
+    "signature": "273c90be5367ba3f"
+  },
+  "codeStart93": {
+    "file": "codeStart93.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 93,",
+    "signature": "8cd1a01651db08b8"
+  },
+  "codeStart94": {
+    "file": "codeStart94.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 94,",
+    "signature": "02d82d5f060f86ae"
+  },
+  "codeStart95": {
+    "file": "codeStart95.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 95,",
+    "signature": "355c98b93cf971b6"
+  },
+  "codeStart96": {
+    "file": "codeStart96.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 96,",
+    "signature": "359671e4e7ac289c"
+  },
+  "codeStart97": {
+    "file": "codeStart97.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 97,",
+    "signature": "a39b94a8f88a1f96"
+  },
+  "codeStart98": {
+    "file": "codeStart98.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 98,",
+    "signature": "491ea373d3f05e06"
+  },
+  "codeStart99": {
+    "file": "codeStart99.mp3",
+    "who": "nina",
+    "text": "Le code de la porte, c'est 99,",
+    "signature": "e83520509b02a8b4"
   },
   "code00": {
     "file": "code00.mp3",
