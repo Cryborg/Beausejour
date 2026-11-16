@@ -27,6 +27,7 @@ import { TitleMenu } from './title-menu.js';
 import { applyZones, buildReflections, buildZoneMap, illuminate, installLights, setNightVision } from './lighting.js';
 import { PostProcess } from './postprocess.js';
 import { ResolutionRegulator, allowedPixelRatio } from './resolution.js';
+import { GpuTimer } from './gpu-timer.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -63,6 +64,8 @@ export class Game {
     // Sa résolution, elle, suit la machine (`#resize`, resolution.js).
     this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
     this.regulator = new ResolutionRegulator();
+    /** Temps de la carte graphique par image (`gpuTimer.last`, en secondes, ou null sans mesure). */
+    this.gpuTimer = new GpuTimer(this.renderer.getContext());
     this.renderer.shadowMap.enabled = true;
     // Une image peut compter plusieurs rendus de la scène (l'écran de surveillance) : les
     // ombres ne se recalculent qu'à la demande (`shadowMap.needsUpdate`), une fois par rendu,
@@ -128,7 +131,7 @@ export class Game {
     this.#setFloor(this.floors[START_FLOOR]);
     this.story = installStory(this);
     this.#placeAtSpawn();
-    this.#precompile();
+    this.#warmUp();
     this.#bindUi();
     this.#resize();
     window.addEventListener('resize', () => this.#resize());
@@ -185,7 +188,6 @@ export class Game {
     screen.material.map = this.securityFeed.texture;
     screen.material.color.set(0x9dffb0); // teinte de vision nocturne, comme en plein écran
     screen.material.needsUpdate = true;
-    home.group.updateMatrixWorld(true);
     return {
       cameras,
       home,
@@ -196,29 +198,59 @@ export class Game {
   }
 
   /**
-   * Compile les shaders de chaque étage avant la partie (même éclairage partout : programmes
-   * partagés), pour l'image hors écran où la scène est dessinée (postprocess.js).
+   * Prépare la carte graphique avant la partie : chaque étage est vraiment rendu une fois,
+   * entier (pièces fermées et objets que le scénario montrera plus tard compris), ombres
+   * comprises, dans l'image hors écran de la scène (postprocess.js), qui ne fait encore qu'un
+   * pixel : le coût est dans la compilation et l'envoi, pas dans les pixels. Le test du champ
+   * de vision est suspendu le temps du rendu : chaque passe, ombres comprises, dessine tout
+   * l'étage, et chaque variante de programme sert au moins une fois (une ombre de torche ne
+   * dessine sinon que ce qui est dans son cône). Chaque programme est ainsi compilé, chaque
+   * géométrie et chaque texture envoyée, chaque matrice du monde calculée. Sans lui, tout cela
+   * se ferait au premier regard, en pleine partie : des images de 40 à 100 ms en arrivant sur
+   * un étage ou en ouvrant une pièce (`renderer.compile` ne suffit pas : il ne voit que ce qui
+   * est visible, n'envoie aucune texture et ignore les ombres). Rien de l'état du jeu ne
+   * change. Durée, en millisecondes : `warmUpMs`.
    */
-  #precompile() {
+  #warmUp() {
+    const started = performance.now();
+    const { renderer } = this;
     const current = this.floor;
-    this.renderer.setRenderTarget(this.post.sceneTarget);
+    renderer.setRenderTarget(this.post.sceneTarget);
     for (const floor of this.floors) {
       this.#showOnly(floor);
-      this.renderer.compile(this.scene, this.camera);
+      const hidden = [];
+      const culled = [];
+      floor.group.traverse((object) => {
+        if (!object.visible) hidden.push(object);
+        if (object.frustumCulled) culled.push(object);
+      });
+      for (const object of hidden) object.visible = true;
+      for (const object of culled) object.frustumCulled = false;
+      // Éteinte, la torche ne demande pas son ombre (`requestFlashlightShadow`) : sa passe
+      // serait compilée en pleine partie.
+      this.player.flashlight.shadow.needsUpdate = true;
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(this.scene, this.camera);
+      for (const object of hidden) object.visible = false;
+      for (const object of culled) object.frustumCulled = true;
     }
-    this.renderer.setRenderTarget(null);
+    renderer.setRenderTarget(null);
     this.#showOnly(current);
+    this.warmUpMs = performance.now() - started;
   }
 
   /**
    * Affiche l'étage `floor` seul, avec les seules pièces que voit `eye` (l'œil du joueur, à
-   * défaut), et l'éclaire pour lui. `changed` : quelque chose a changé dans le décor sans
-   * qu'on sache où, toutes les ombres des lampes sont à refaire.
+   * défaut), et l'éclaire pour lui, torche comprise. `changed` : quelque chose a changé dans le
+   * décor sans qu'on sache où, toutes les ombres des lampes sont à refaire. À appeler avant
+   * chaque rendu de la scène : une image peut en compter deux, d'étages différents (l'écran de
+   * surveillance), et l'ombre de la torche se refait à chacun.
    */
   #showOnly(floor, eye = this.camera.position, changed = true) {
     for (const f of this.floors) f.group.visible = f === floor;
     const roomsChanged = cullRooms(floor, eye);
     illuminate(floor, eye, this.#motionOf(floor, changed || roomsChanged));
+    this.player.requestFlashlightShadow();
   }
 
   /**
@@ -610,6 +642,7 @@ export class Game {
     // Une animation du scénario bouge on ne sait quoi : toutes les ombres sont à refaire.
     const changed = this.#sceneChanged || this.tweens.length > 0;
     this.#sceneChanged = false;
+    this.gpuTimer.begin();
     if (this.state === 'camera') {
       this.#renderSecurityView(null, window.innerWidth / window.innerHeight, changed);
     } else {
@@ -619,13 +652,18 @@ export class Game {
       this.#showOnly(this.floor, this.camera.position, changed);
       this.post.render(this.camera);
     }
+    this.gpuTimer.end();
     this.#regulate(elapsed);
   }
 
-  /** Le régulateur de résolution compte les images où le monde vit, et peut changer de cran. */
+  /**
+   * Le régulateur de résolution compte les images où le monde vit, avec le temps de la carte
+   * graphique quand il arrive, et peut changer de cran.
+   */
   #regulate(elapsed) {
+    const gpuSeconds = this.gpuTimer.read();
     if (!ACTIVE_STATES.has(this.state)) this.regulator.idle();
-    else if (this.regulator.update(elapsed)) this.#resize();
+    else if (this.regulator.update(elapsed, gpuSeconds)) this.#resize();
   }
 
   /**
@@ -807,7 +845,12 @@ export class Game {
     this.emitNoise(this.player.position, GAIT[gait].noise * pace, { fromPlayer: true });
   }
 
-  /** Premier objet interactif sous le réticule, sans traverser les murs ni les vitres. */
+  /**
+   * Premier objet interactif sous le réticule, sans traverser les murs ni les vitres. Le rayon
+   * lit les matrices du monde, que les groupes cachés ne tiennent pas (`SleepingGroup` de
+   * world.js) : celles d'un objet d'une pièce fermée datent de son dernier rendu, au pire du
+   * préchauffage (`#warmUp`), et la porte fermée arrête le rayon avant lui.
+   */
   #findInteractable() {
     const { interactables, occluders } = this.floor;
     this.raycaster.setFromCamera(SCREEN_CENTER, this.camera);

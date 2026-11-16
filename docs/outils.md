@@ -16,6 +16,8 @@ vérifient ne tient pas, ou quand ils ne peuvent pas conclure.
 | Rendu censé ne rien changer à l'image (optimisation, refonte) | `node tools/comparer-rendu.mjs`, puis `node tools/mesurer-rendu.mjs` |
 | Rendu qui change l'image (réglage, matière, lumière) | `node tools/capturer.mjs`, ou `comparer-rendu.mjs` pour voir où ; puis `mesurer-rendu.mjs` |
 | Tout ce qui touche au coût d'une image | `node tools/mesurer-rendu.mjs --json …` avant et après |
+| Moteur de son (`src/audio.js`) censé ne rien changer à l'oreille | `node tools/comparer-son.mjs`, puis `node tools/mesurer-son.mjs` |
+| Tout ce qui touche au coût du son | `node tools/mesurer-son.mjs` |
 | Nouveau modèle 3D | `node tools/mesurer-modeles.mjs <identifiant>`, puis `verifier-niveaux.mjs` |
 | Répliques (`src/lines.json`) | `./tools/generer-voix.sh` |
 
@@ -33,6 +35,14 @@ vérifient ne tient pas, ou quand ils ne peuvent pas conclure.
   défaut) ; `torche` allume la lampe, `secours` laisse l'hôtel sans courant (sinon il est
   rétabli). En argument : `<nom>=<vue>`, ou le nom d'une vue de référence.
 - `tools/png.mjs` : lecture et écriture de PNG et écart entre deux images, dans Node (zlib).
+- `tools/revision.mjs` : le commit que désigne une révision git, et son export dans un dossier
+  (`git archive`), pour les outils qui comparent la copie de travail à une révision.
+- `tools/son.mjs` : le moteur de son du jeu (`AudioEngine`) branché sur un
+  `OfflineAudioContext`, pour `mesurer-son.mjs` et `comparer-son.mjs`. On remplace
+  `window.AudioContext` le temps de son `start`, son horloge (`now`) est celle de la partition,
+  le hasard est à graine fixe, et la partition se joue image par image (60 par seconde) en
+  suspendant le rendu. Ni carte graphique ni jeu chargé : la page ouverte est un fichier
+  quelconque du dépôt servi, où l'on importe `audio.js`.
 - Le jeu : par défaut, les outils servent eux-mêmes le dépôt. `--url http://localhost:8765`
   (ou la variable `PORT`) vise un serveur déjà lancé, comme `./jouer.sh`.
 - Le rendu : SwiftShader (logiciel) pour les captures, reproductible ; la carte graphique
@@ -125,9 +135,10 @@ console d'une des deux versions relève une erreur (la capture n'est alors pas s
 Deux choix :
 
 - **Le hasard à graine fixe** : `Math.random` est remplacé avant tout script de la page
-  (`Page.addScriptToEvaluateOnNewDocument`), sans toucher au jeu. three.js et `vendor/` tirent
-  sur un flux à part (un identifiant à chaque objet créé), décidé par l'appelant direct : une
-  version qui crée plus d'objets que l'autre garde les mêmes taches et les mêmes dalles.
+  (`Page.addScriptToEvaluateOnNewDocument`), sans toucher au jeu. three.js tire sur un flux à
+  part (un identifiant à chaque objet créé), ses modules d'exemple de `vendor/addons/` sur un
+  troisième (le bruit de l'occlusion ambiante), décidé par l'appelant direct : une version qui
+  crée plus d'objets que l'autre garde les mêmes taches, les mêmes dalles et la même occlusion.
 - **La comparaison se fait dans Node**, sur les PNG de Chrome (`png.mjs`, une centaine de
   lignes autour de zlib) : elle porte sur l'image telle qu'elle sort, HUD compris, ne dépend
   pas de la version du jeu comparée (la page n'a rien à exécuter), et marche sur deux
@@ -173,6 +184,87 @@ qui dessine : un onglet de Chrome qui fait tourner le jeu, une génération de v
 outil en cours doublent les temps (vu : couloir à 25 ms au calme relatif, 55 ms pendant une
 génération de voix). L'outil affiche la charge moyenne de la machine et prévient au-dessus de
 2 ; il ne voit pas ce qui occupe la carte. Mesurer au calme, et deux fois.
+
+## `mesurer-son.mjs` : ce que le son coûte au fil audio
+
+`node tools/mesurer-son.mjs [--budget <pourcent>] [--json <fichier>] [--url <adresse>]`
+
+Après tout ce qui touche au coût du son : un son de plus, un nœud de plus dans une chaîne, une
+spatialisation, un réglage d'`AUDIO`. Une demi-minute, sans carte graphique ni carte son. Le
+moteur du jeu rend sa partition hors temps réel (`tools/son.mjs`), le plus vite possible : le
+temps mis, rapporté à la durée rendue, est la part d'un cœur que le graphe demande au fil
+audio. Chaque charge est la plus faible de trois essais (la machine occupée ne fait que
+ralentir un essai).
+
+Lecture, quatre mesures :
+
+- **moteur seul**, l'auditeur qui marche et tourne à chaque image ;
+- **croisière**, « un étage qui vit » : trois souffles de monstre mis à jour à chaque image,
+  trois pas de monstre par seconde, le cœur et le néon (`update`). C'est la charge ordinaire
+  du jeu, celle que vise `--budget` ;
+- **les restes** : le coût du silence de 5 à 19 s après 400 pas de monstre joués dans les deux
+  premières secondes, à côté du même silence sans rien avoir joué. Un moteur qui ne débranche
+  pas ses sons finis les paie à chaque échantillon, pour toujours. Échec au-delà du double du
+  silence plus un point ;
+- **la tension continue** : la moyenne du signal de sortie sur les deux dernières secondes d'une
+  partition qui a joué les sons saturés (grognement, porte défoncée, retour du courant,
+  répliques à l'interphone). Une saturation dissymétrique laisse une moyenne non nulle, qui
+  décale toute la sortie. Échec au-delà de 0,001 en valeur
+  absolue (le bourdon d'ambiance seul donne 1e-4).
+
+Sortie 1 si la croisière dépasse `--budget`, si les restes ou la tension continue dépassent leur
+seuil (constantes commentées en tête de l'outil), ou si la console relève une erreur. `--json`
+écrit les chiffres pour comparer avant et après.
+
+Repère (novembre 2026, ce portable, charge autour de 2,5) : moteur seul 1,2 à 1,5 %,
+croisière de 5 à 10 % d'une exécution à l'autre, silence 0,6 %, restes 0,6 à 0,7 % ; tension
+continue 1e-4. La croisière varie plus que le reste : la comparer avant et après sur deux ou
+trois exécutions, pas sur une. Le moteur d'avant le débranchement des sons finis laissait 21 à
+27 % d'un cœur de restes et -0,02 de tension continue.
+
+Limites : un rendu hors temps réel ne dit rien des échéances ratées du vrai fil audio, qui
+dépendent de la machine, de sa charge et du tampon demandé (`AUDIO.latency`) : il dit combien
+le graphe coûte, pas si le son saute. Seul le contexte du navigateur (Chrome sans interface)
+compte, sans le reste du jeu qui partage le processeur. La croisière est une partition type,
+pas une partie : un étage plus peuplé coûte davantage.
+
+## `comparer-son.mjs` : deux moteurs de son, échantillon par échantillon
+
+`node tools/comparer-son.mjs [--ref <révision>] [--tolerance <dB>]`
+
+Le pendant de `comparer-rendu.mjs` pour l'oreille : après une refonte de `src/audio.js` censée
+ne rien changer à ce qu'on entend. Exporte `src/` de la révision (`HEAD` par défaut) par
+`git archive` dans un dossier temporaire, à côté d'un lien vers le dépôt, servis ensemble ; les
+deux moteurs y rendent la même partition de 34 s, hors temps réel, dans la même page, avec le
+même hasard. La partition joue chaque son du moteur au moins une fois, assez espacés pour
+qu'on les distingue, pendant que l'auditeur marche, s'arrête, repart, que trois monstres
+respirent (l'un chasse un moment), que le cœur bat et que les bruits lointains passent. Le
+dossier temporaire est effacé à la fin. Une dizaine de secondes.
+
+Lecture : le niveau du signal (crête, efficace), l'écart maximal et l'instant où il tombe,
+l'écart efficace (en dB pleine échelle). Au-delà de la tolérance (-70 dB par défaut), le
+détail seconde par seconde : crête, écart maximal, écart efficace, tension continue de chaque
+version, une étoile devant les secondes en cause. La partition étant connue (`RENDER` dans
+l'outil), la seconde désigne le son.
+
+Sortie 1 si l'écart efficace dépasse la tolérance, si la console relève une erreur, si la
+partition ne joue pas une méthode publique du moteur de la copie (toutes passent par une
+enveloppe qui note leur appel : une méthode qui n'est pas un son se déclare dans `NOT_SOUNDS`),
+ou si la révision de référence n'a pas une méthode que la partition joue (l'outil le dit ;
+comparer alors à une révision plus récente).
+
+Repères : un moteur comparé à lui-même donne de -135 à -160 dB (le rendu de Chrome n'est pas
+reproductible au dernier bit près). Débrancher chaque son à sa fin, sans effet audible, donnait
+-77 dB : il coupe la traîne de quelques millisecondes d'un son coupé net (la sonnerie du
+téléphone). Le moteur de novembre 2026 contre son prédécesseur (tension continue corrigée)
+donne -41 dB, et le détail montre la tension de la référence qui s'installe après chaque son
+saturé (-0,02 après le retour du courant).
+
+Limites : il ne vaut que pour la partition jouée (un son joué dans un autre contexte, une autre
+position, un autre enchaînement, peut changer sans qu'il le voie) ; une réplique y est une
+sinusoïde de synthèse, pas un enregistrement ; hors temps réel, comme `mesurer-son.mjs`. Il
+compare des moteurs, pas le reste du jeu : ce que `game.js` ou `monster-view.js` demandent au
+son, et quand, n'y passe pas.
 
 ## `jouer-partie.mjs` : un robot joue le scénario
 

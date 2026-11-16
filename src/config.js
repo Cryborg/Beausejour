@@ -38,11 +38,19 @@ export const MAX_PIXEL_RATIO = 2;
  * portée), sur des cartes de `size` px de côté par face ; leur ombre s'efface entre `fade[0]`
  * et `fade[1]` m de l'œil.
  * `resolution` (resolution.js) : le rendu compte au plus `pixels` pixels (1080p), sans
- * dépasser MAX_PIXEL_RATIO ni la densité de l'écran. Un régulateur suit le temps d'image lissé
- * (sur `smoothing` s, images de plus de `ignoreAbove` s ignorées) pendant que le monde vit :
- * sous `lower.fps` images par seconde pendant `lower.seconds` s, il descend d'un cran de
- * `steps` (fraction du rapport de pixels permis) ; à `raise.fps` tenues `raise.seconds` s, il
- * remonte d'un cran, sauf si ce cran a échoué il y a moins de `retryAfter` s de jeu.
+ * dépasser MAX_PIXEL_RATIO ni la densité de l'écran. Un régulateur tient la cadence `target`
+ * (images par seconde) pendant que le monde vit, en choisissant un cran de `steps` (fraction
+ * du rapport de pixels permis). Il juge par fenêtres de `window` s de jeu (images de plus de
+ * `ignoreAbove` s ignorées) :
+ * - `lower` : sous `below` fois la cadence visée `windows` fenêtres de suite, il descend d'un
+ *   cran. Si ce cran ne rapporte pas `gain` fois plus d'images, ce n'est pas la résolution qui
+ *   limite (écran à 50 Hz, navigateur bridé à 30 images par seconde, processeur) : il remonte,
+ *   et tient la cadence atteinte pour le plafond de la machine jusqu'à la tentative suivante ;
+ * - `raise` : à `above` fois la cadence visée `windows` fenêtres de suite, il remonte d'un cran,
+ *   si le temps que la carte graphique passe sur une image (quand le navigateur le mesure),
+ *   rapporté aux pixels du cran du dessus, tient dans `headroom` fois le temps d'une image ;
+ * - `retryAfter` : secondes de jeu avant de retenter un mouvement qui a échoué (un cran trop
+ *   lourd, une descente qui n'a rien rapporté) ; le délai double à chaque nouvel échec.
  */
 export const RENDER = {
   samples: 4,
@@ -55,14 +63,23 @@ export const RENDER = {
   resolution: {
     pixels: 2.2e6,
     steps: [1, 0.85, 0.7, 0.6, 0.5],
-    lower: { fps: 48, seconds: 1 },
-    raise: { fps: 57, seconds: 4 },
+    target: 60,
+    window: 1,
+    lower: { below: 0.95, windows: 2, gain: 1.04 },
+    raise: { above: 0.985, windows: 4, headroom: 0.8 },
     retryAfter: 60,
-    smoothing: 0.25,
     // Assez haut pour qu'une machine sous 10 images par seconde soit mesurée, et baisse.
     ignoreAbove: 0.25,
   },
 };
+
+/**
+ * Son (audio.js). `latency` : tampon de sortie demandé au navigateur, en secondes. Le fil
+ * audio de Chrome n'a pas de priorité temps réel sous Linux : avec le tampon par défaut
+ * (10 ms), il rate ses échéances dès que la machine est occupée, et le son saute. Un tampon
+ * plus long les lui laisse ; au-delà de 60 ms, un pas s'entendrait en retard sur l'image.
+ */
+export const AUDIO = { latency: 0.05 };
 
 /**
  * Nombre de lumières ponctuelles de la scène, que se partagent les lampes de l'étage affiché

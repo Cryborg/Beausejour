@@ -142,6 +142,28 @@ export function drawAlarmDial() {
   clockDials.alarm.draw(ALARM_TIME);
 }
 
+/**
+ * Groupe qui, caché, ne tient pas les matrices de ses objets : three.js recompose sinon à
+ * chaque rendu celles de tous les objets de la scène, cachés ou non (8 600 objets pour les
+ * sept étages, un quart du temps du fil principal). À son réveil, il refait tout son
+ * sous-arbre, qui a pu bouger pendant qu'il dormait. Qui lit `matrixWorld` d'un de ses objets
+ * sans passer par `getWorldPosition` ou `updateWorldMatrix` (qui remontent les parents
+ * eux-mêmes) lit donc la matrice de son dernier rendu visible : `Game.#warmUp` les calcule
+ * toutes une fois avant la partie.
+ */
+class SleepingGroup extends THREE.Group {
+  #asleep = false;
+
+  updateMatrixWorld(force) {
+    if (!this.visible) {
+      this.#asleep = true;
+      return;
+    }
+    super.updateMatrixWorld(force || this.#asleep);
+    this.#asleep = false;
+  }
+}
+
 /** Pluie qui ruisselle derrière les fenêtres : texture partagée, défilement commun. */
 const rainTexture = T.rainTexture();
 
@@ -158,7 +180,7 @@ export function buildFloor(level, models, { grids, labels, index }) {
   const floor = {
     grid,
     level,
-    group: new THREE.Group(),
+    group: new SleepingGroup(),
     occluders: [],
     props: new Map(),
     doors: [],
@@ -205,7 +227,7 @@ export function buildFloor(level, models, { grids, labels, index }) {
  */
 function enclose(floor, room) {
   const { grid } = floor;
-  room.group = new THREE.Group();
+  room.group = new SleepingGroup();
   room.group.name = `pièce ${room.number ?? room.name ?? room.layout}`;
   floor.group.add(room.group);
   const touches = (door) => room.cells.some(([x, z]) => Math.abs(x - door.cell[0]) + Math.abs(z - door.cell[1]) === 1);
@@ -377,6 +399,19 @@ function carpetBorders(grid, styleOf) {
   return borders;
 }
 
+/**
+ * Matériaux d'ombre des murs, à eux seuls, réglés comme ceux que three.js partage entre tous
+ * les objets (profondeur pour la torche, distance pour les lampes). Les murs sont les seuls
+ * maillages instanciés : dessinés avec le matériau partagé, ils lui feraient changer de
+ * programme deux fois par passe d'ombre (de l'objet ordinaire au mur, puis retour), avec à
+ * chaque fois le calcul de sa clé, et une compilation en pleine partie quand le programme
+ * quitté n'était plus tenu par aucun matériau (three.js le détruit).
+ */
+const WALL_SHADOW = {
+  depth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }),
+  distance: new THREE.MeshDistanceMaterial(),
+};
+
 function addWalls(floor, index) {
   const { grid, group, occluders, level } = floor;
   const make = level.style === 'parking'
@@ -400,6 +435,8 @@ function addWalls(floor, index) {
     });
     walls.castShadow = true;
     walls.receiveShadow = true;
+    walls.customDepthMaterial = WALL_SHADOW.depth;
+    walls.customDistanceMaterial = WALL_SHADOW.distance;
     group.add(walls);
     occluders.push(walls);
   });

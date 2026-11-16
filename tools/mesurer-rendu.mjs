@@ -77,7 +77,7 @@ const SETUP = `
 
 /**
  * Dans la page, la vue déjà montrée : le rendu d'une image comme le fait Game.#frame pour la
- * vue du joueur (pièces visibles, lampes de l'étage, post-traitement), en séries de `frames`
+ * vue du joueur (pièces visibles, lampes de l'étage, ombre de la torche, post-traitement), en séries de `frames`
  * rendus terminées par la lecture d'un pixel. Le temps du JavaScript est celui des appels, la
  * carte encore au travail ; celui de l'image attend qu'elle ait fini. Puis chaque poste du
  * post-traitement à part, par les passes de PostProcess, dans l'ordre de PostProcess.render.
@@ -97,6 +97,8 @@ const MEASURE = `
   const frame = () => {
     cullRooms(floor, camera.position);
     illuminate(floor, camera.position, motion);
+    // Comme Game.#showOnly : allumée, la torche refait son ombre à chaque rendu.
+    hotel.player.requestFlashlightShadow();
     post.render(camera);
   };
   // Préchauffage : ombres calculées une fois, programmes et cibles prêts.
@@ -130,6 +132,7 @@ const MEASURE = `
   };
   const whole = series(frame);
   const sceneOnly = () => {
+    hotel.player.requestFlashlightShadow();
     renderer.shadowMap.needsUpdate = true;
     renderer.setRenderTarget(post.sceneTarget);
     renderer.render(scene, camera);

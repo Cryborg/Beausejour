@@ -54,8 +54,20 @@ comme « des boîtes bien tapissées ».
   la fenêtre n'est pas devant), ni un navigateur sans interface (rendu logiciel).
 - **Vérifier quelle carte sert** avant de conclure quoi que ce soit
   (`WEBGL_debug_renderer_info`).
+- **Mesurer aussi la vraie boucle**, joueur qui marche, et pas seulement une vue immobile :
+  c'est là que se voient les images en retard, les textures envoyées et les shaders compilés
+  au premier regard, et ce que le fil principal recalcule pour rien. Le chantier de la cadence
+  (`docs/graphismes.md`, « Troisième passage ») n'a rien trouvé d'autre dans les vues
+  immobiles que ce qu'on savait déjà.
 - **Garder le régulateur de résolution** (`resolution.js`) et son budget de pixels : c'est lui
-  qui rend le jeu jouable sur une machine qu'on n'a pas testée.
+  qui rend le jeu jouable sur une machine qu'on n'a pas testée. Il vise la cadence, pas un
+  seuil de confort en dessous : un jeu qui tourne à 50 images par seconde sur un écran à 60
+  saccade en permanence.
+- **Tout préparer au chargement** (`Game.#warmUp`) : compiler, envoyer les textures, calculer
+  les matrices avant la partie, par un vrai rendu de tout ce que le jeu peut montrer.
+- **Le son a son budget lui aussi**, sur un fil qui n'a pas la priorité du rendu : un son se
+  débranche à sa fin, un son continu n'existe que s'il s'entend, et le graphe se mesure hors
+  temps réel dès le premier son (`docs/son.md`, `node tools/mesurer-son.mjs`).
 - La mesure est un outil versionné : `node tools/mesurer-rendu.mjs` (la méthode ci-dessus, sur
   la vraie carte, `--budget` et `--json` pour comparer deux chantiers ; voir `docs/outils.md`).
   Ce qui manque encore à cette base : un réglage de qualité en jeu.
@@ -191,7 +203,11 @@ premier.
 - La lumière d'une lampe ne passe pas par une porte ouverte (le masque des zones l'arrête).
 - Un monstre immobile qui remue garde une ombre figée ; une caméra de surveillance qui
   pivote aussi.
-- Près du moniteur de surveillance, les ombres sont refaites deux fois par image.
+- Près du moniteur de surveillance, les ombres sont refaites deux fois par image ; quand il
+  filme un autre étage, les matrices de deux étages sont recalculées à chaque image.
+- Sur une puce graphique intégrée, 60 images par seconde tiennent à 70 % de la résolution
+  permise : l'occlusion ambiante et l'anticrénelage pèsent le tiers d'une image. La sonde qui
+  a mesuré la vraie boucle n'est pas encore un outil du dépôt.
 - La passe d'occlusion de three r170 plante si on lui passe la profondeur au constructeur
   (contournement dans `postprocess.js`, à revoir à la prochaine version de three.js).
 - Rien n'est prévu pour mobile.

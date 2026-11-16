@@ -159,8 +159,9 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
   relief tiré des textures). `src/trim.js` : boiseries et moulures le long des murs. `src/lighting.js` : chaque lampe n'éclaire que sa pièce, les plus
   proches projettent des ombres, refaites seulement quand quelque chose bouge à leur portée.
   `src/postprocess.js` : occlusion ambiante, bloom, hautes lumières comprimées.
-  `src/resolution.js` : la résolution du rendu, bornée par un budget de pixels et baissée d'un
-  cran quand la machine ne suit pas. `src/atmosphere.js` : la poussière en suspension dans la lumière ; halos
+  `src/resolution.js` : la résolution du rendu, bornée par un budget de pixels et réglée cran
+  par cran pour tenir 60 images par seconde (`src/gpu-timer.js` lui donne le temps que la carte
+  graphique passe sur une image). `src/atmosphere.js` : la poussière en suspension dans la lumière ; halos
   des ampoules, lampes qui grésillent au passage d'un monstre et souffle complètent l'ambiance.
   Les normes graphiques et leurs réglages : `docs/graphismes.md`.
 - `tools/` : les outils de vérification, en Node sans dépendance, qui font tourner le jeu dans
@@ -168,6 +169,8 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
   `tools/vues.json`). `capturer.mjs` prend des captures de vues choisies ; `comparer-rendu.mjs`
   compare pixel à pixel le rendu de la copie de travail à celui d'une révision git, à hasard
   fixe ; `mesurer-rendu.mjs` mesure le temps d'image sur la vraie carte graphique ;
+  `comparer-son.mjs` compare échantillon par échantillon ce que rendent deux versions du moteur
+  de son, `mesurer-son.mjs` mesure ce que son graphe coûte au fil audio ;
   `jouer-partie.mjs` est un robot qui joue la partie du réveil à la sortie. `monde.mjs` fait
   vivre les monstres d'un étage dans Node, sans rendu, pour les tests de `tests/`
   (`node --test`), qui prouvent les règles de `CLAUDE.md`. Quand les lancer et comment les
@@ -178,7 +181,8 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
   dimensions.
 - `src/audio.js` : tout le son est procédural (Web Audio, spatialisé, étouffé par les murs).
   De temps en temps, un bruit lointain de l'hôtel (plancher, gonds, pas à l'étage du dessus,
-  tuyauterie, porte qui claque, charpente qui gémit) que les monstres n'entendent pas.
+  tuyauterie, porte qui claque, charpente qui gémit) que les monstres n'entendent pas. Ses
+  normes et leurs mesures : `docs/son.md`.
 - `src/monster.js`, `walker.js`, `resting.js` : IA des monstres aveugles (errance, ronde ou
   garde, démarche, repos au lit ou sur un siège), sans rendu ni son : elle tourne aussi dans
   Node. `src/monster-view.js` : ce qu'on en voit et entend (corps, animation, souffle, cris).

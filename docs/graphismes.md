@@ -219,13 +219,12 @@ seconde).
   voir porte fermée n'a pas sa place dans un gabarit d'aménagement.
 - **Résolution adaptée** (`src/resolution.js`) : le rendu compte au plus
   `RENDER.resolution.pixels` pixels (1080p), sans dépasser `MAX_PIXEL_RATIO` ni la densité
-  de l'écran. Un régulateur suit le temps d'image lissé pendant que le monde vit et descend
-  d'un cran (`steps` : 1 ; 0,85 ; 0,7 ; 0,6 ; 0,5 du rapport permis) sous 48 images par
-  seconde tenues 1 s ; il remonte à 57 tenues 4 s, sauf si ce cran a échoué il y a moins de
-  60 s de jeu. Une image de plus de `ignoreAbove` (0,25 s) n'est pas comptée (onglet en
-  arrière-plan, compilation) : à 0,1 s, une machine sous 10 images par seconde voyait toutes
-  ses images ignorées et ne baissait jamais. Une taille en pixels (les grains de poussière)
-  se rapporte à la hauteur du canvas, qui suit le cran.
+  de l'écran, et un régulateur choisit un cran (`steps` : 1 ; 0,85 ; 0,7 ; 0,6 ; 0,5 du
+  rapport permis) pendant que le monde vit. Une image de plus de `ignoreAbove` (0,25 s)
+  n'est pas comptée (onglet en arrière-plan, compilation) : à 0,1 s, une machine sous 10
+  images par seconde voyait toutes ses images ignorées et ne baissait jamais. Une taille en
+  pixels (les grains de poussière) se rapporte à la hauteur du canvas, qui suit le cran. Ses
+  règles ont été refaites au troisième passage, plus bas.
 
 **Mesures après ces changements** (novembre 2026, même machine, canvas de 1907 × 1153, soit
 2,2 millions de pixels) : une image coûte 21 à 24 ms au lieu de 52 à 65, le JavaScript 3 à
@@ -244,6 +243,65 @@ mélange de l'occlusion 1,9 ms, bloom 3,1 ms, sortie 0,4 ms. D'où un second pas
 couloir tombe à 12,7 ms ; deux crans (0,7), à 9 ms. La vraie boucle du jeu, monde vivant,
 coûte autant : 15 à 18 ms.
 
+**Troisième passage : tenir 60 images par seconde** (novembre 2026). Les mesures ci-dessus
+sont celles d'une vue immobile. Dans la vraie boucle, joueur qui marche, le jeu restait entre
+46 et 58 images par seconde, avec des à-coups. Ce que la mesure de la boucle a montré, et la
+réponse :
+
+- **Le régulateur ne visait pas 60.** Une image coûte 16 à 21 ms à la carte en mouvement à
+  pleine résolution, et il ne descendait que sous 48 images par seconde : le jeu restait
+  juste au-dessus, saccadé. Il vise maintenant `target` (60) et juge par fenêtres d'une
+  seconde : sous 95 % deux fenêtres de suite, un cran plus bas ; à 98,5 % quatre fenêtres de
+  suite, un cran plus haut. Deux garde-fous. Une descente doit rapporter 4 % d'images en
+  plus, sinon la résolution n'y est pour rien (écran à 50 Hz, navigateur bridé à 30 images
+  par seconde, processeur) : il remonte, tient la cadence atteinte pour le plafond de la
+  machine et n'y revient pas avant un délai. Et il ne remonte
+  que si la carte tiendrait le cran du dessus avec 20 % de marge : `src/gpu-timer.js` mesure
+  le temps qu'elle passe sur une image (extension `EXT_disjoint_timer_query_webgl2`), qu'il
+  rapporte aux pixels de ce cran. Sans cette mesure, il retente à l'aveugle, après un délai
+  qui double à chaque échec (60 s, 120 s, 240 s...).
+- **Les matrices de sept étages à chaque image.** three.js recompose à chaque rendu la
+  matrice de tous les objets de la scène, cachés ou non : 8 600 objets, 17 à 22 % du temps du
+  fil principal (`updateMatrixWorld`). Le groupe d'un étage ou d'une pièce cachés ne les
+  tient plus (`SleepingGroup` de `world.js`) : 3 %.
+- **Des compilations et des envois en pleine partie.** `renderer.compile` ne parcourt que ce
+  qui est visible, n'envoie aucune texture et ignore les passes d'ombre : en arrivant sur un
+  étage ou en ouvrant une pièce, des dizaines de textures partaient à la carte (des images de
+  40 à 50 ms, suivies de 100 ms d'attente), et un programme d'ombre se compilait en jeu
+  (30 à 40 ms). `Game.#warmUp` rend chaque étage en entier une fois au chargement, tout ce
+  qui est caché rendu visible, test du champ de vision suspendu, ombres comprises. Il prend
+  3,5 s sur la puce Intel (`hotel.warmUpMs`) : le chargement passe de 4,7 à 5,5 s, ce que la
+  partie ne paie plus.
+- **Les ombres des murs.** Les murs sont les seuls maillages instanciés, et three.js dessine
+  toutes les ombres avec un matériau partagé : il changeait de programme en passant des murs
+  au reste, deux fois par passe, et en recompilait en jeu quand le programme quitté n'était
+  plus tenu. Les murs ont leurs matériaux d'ombre (`WALL_SHADOW`).
+- **L'ombre de la torche éteinte.** Elle était refaite à chaque image, intensité nulle
+  comprise. Elle se demande maintenant (`Player.requestFlashlightShadow`).
+
+**Mesures dans la vraie boucle** (novembre 2026, puce Intel, fenêtre de 1920 × 1080, joueur
+qui marche vingt secondes par étage, machine au calme, avant et après dos à dos) :
+
+| | avant | après |
+|---|---|---|
+| Cadence | 57 à 59 images/s, cran 1 | 60,0 images/s, cran 2 |
+| Images en retard (plus de 17,5 ms) | 13 à 30 % | 0 % une fois le cran trouvé |
+| Pire image | 63 à 97 ms | 17,2 ms |
+| Calcul du fil principal par image | 5,6 à 6,7 ms | 3,7 à 4,2 ms |
+| Textures envoyées, programmes compilés en jeu | des dizaines, un | aucun |
+
+Sur cette puce, 60 images par seconde tiennent au cran 2 (70 % du rapport permis, soit
+1344 × 756 pour une fenêtre de 1920 × 1080) : au cran 1, la carte passe 11 à 12 ms sur une
+image, 15 ms pour une sur vingt, et une image sur cinq arrive en retard.
+
+**Ce que coûte chaque poste dans la vraie boucle** (couloir du 2e sous courant, canvas de
+1977 × 1112, machine occupée : image de 21 ms). Mesuré en alternant « avec » et « sans »
+plusieurs fois de suite, cadence sans plafond, et en comparant les médianes, pour que la
+dérive de la machine s'annule : occlusion ambiante 4,7 ms ; anticrénelage à 4 échantillons
+3,0 ms (1,4 ms de plus qu'à 2) ; poussière 0,6 ms ; bloom 0,5 ms ; un cran de résolution
+5 ms. Le vignettage et l'interface, dessinés par la page au-dessus du canvas, ne coûtent rien
+de mesurable, même quand la peur fait varier le vignettage à chaque image.
+
 **Comment mesurer** : pas avec `requestAnimationFrame`, que le navigateur bride dès que la
 fenêtre n'est pas au premier plan. Arrêter la boucle (`renderer.setAnimationLoop(null)`),
 exécuter trente rendus à la suite, puis forcer la carte graphique à finir par une lecture
@@ -251,9 +309,19 @@ d'un pixel (`gl.readPixels`) : le temps écoulé divisé par trente est le coût
 `gl.finish()` seul ne suffit pas dans Chrome. Vérifier d'abord quelle carte sert
 (`WEBGL_debug_renderer_info`) : sur un portable à deux cartes, Chrome prend l'intégrée.
 
-**Leviers restants**, pour un appareil plus modeste encore, dans l'ordre : `lampShadows.count`
-à 0, `occlusion.intensity` à 0, `samples` à 0, un dernier cran de résolution plus bas. Il n'y
-a pas encore de réglage de qualité en jeu.
+Une vue immobile ne dit pas tout : la cadence se juge dans la vraie boucle, joueur qui
+marche, en relevant image par image l'intervalle, le temps de calcul, le temps de la carte
+(`hotel.gpuTimer.last`), ce qui se compile et s'envoie (`renderer.info.programs`,
+`renderer.info.memory.textures`), et un profil du fil principal (protocole de débogage,
+domaine `Profiler`). Une machine partagée fausse tout : mesurer deux versions dos à dos, et
+alterner pour chiffrer un poste.
+
+**Leviers restants**, pour remonter d'un cran sur une puce intégrée ou pour un appareil plus
+modeste encore, par gain décroissant : l'occlusion ambiante (4,7 ms : `occlusion.intensity` à
+0, ou une occlusion moins chère), l'anticrénelage (`samples` à 2 : 1,4 ms), `lampShadows.count`
+à 0, un dernier cran de résolution plus bas. Il n'y a pas encore de réglage de qualité en
+jeu. Le régulateur repart de la pleine résolution à chaque chargement et met quelques
+secondes à trouver son cran : retenir le dernier cran tenu sur la machine les épargnerait.
 
 ## Pistes
 

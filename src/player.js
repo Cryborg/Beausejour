@@ -27,7 +27,10 @@ export class Player {
     this.flashlight = new THREE.SpotLight(0xfff1d6, 0, 20, 0.45, 0.55, 1.4);
     this.flashlight.position.set(0.2, -0.15, 0.1);
     this.flashlight.target.position.set(0.05, -0.1, -1);
+    // Toujours projetée (changer `castShadow` recompilerait tous les shaders), mais refaite à
+    // la demande seulement (`requestFlashlightShadow`).
     this.flashlight.castShadow = true;
+    this.flashlight.shadow.autoUpdate = false;
     this.flashlight.shadow.mapSize.set(512, 512);
     this.flashlight.shadow.camera.near = 0.1;
     this.flashlight.shadow.camera.far = 20;
@@ -64,6 +67,14 @@ export class Player {
   setFlashlight(on) {
     this.flashlightOn = on && this.battery > 0;
     this.#lightBeam();
+  }
+
+  /**
+   * Demande l'ombre de la torche au prochain rendu de la scène, si elle éclaire : éteinte, son
+   * ombre ne se voit pas, et la refaire coûterait un rendu de l'étage pour rien.
+   */
+  requestFlashlightShadow() {
+    if (this.flashlight.intensity > 0) this.flashlight.shadow.needsUpdate = true;
   }
 
   /**

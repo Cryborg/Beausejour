@@ -1,7 +1,7 @@
 // Socle des outils qui font tourner le jeu dans Chrome : un serveur statique, un Chrome piloté
 // par son protocole de débogage (sans interface, en WebGL logiciel ou matériel), les vues de
 // référence et ce qu'il faut exécuter dans la page pour en montrer une.
-// Servi à capturer.mjs, comparer-rendu.mjs, mesurer-rendu.mjs et jouer-partie.mjs.
+// Servi à capturer.mjs, comparer-rendu.mjs, mesurer-rendu.mjs, jouer-partie.mjs et son.mjs.
 import { spawn } from 'node:child_process';
 import { createReadStream, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
@@ -121,16 +121,17 @@ export const RENDERER_NAME = `(() => {
  * Un Chrome sans interface piloté par le protocole de débogage, sur un profil temporaire effacé à
  * la fermeture. `graphics` : rendu WebGL (voir GRAPHICS). `seed` : `Math.random` à graine fixe
  * dans la page (voir SEEDED_RANDOM), null pour le vrai hasard. La page mesure `width` × `height`
- * pixels CSS, à la densité `scale`. La console de la page est relevée dans `console`.
+ * pixels CSS, à la densité `scale`. `flags` : drapeaux de Chrome en plus (une cadence sans
+ * plafond, par exemple). La console de la page est relevée dans `console`.
  */
 export class Chrome {
-  static async launch({ width = 1280, height = 720, scale = 1, graphics = 'software', seed = null } = {}) {
+  static async launch({ width = 1280, height = 720, scale = 1, graphics = 'software', seed = null, flags = [] } = {}) {
     if (!GRAPHICS[graphics]) throw new Error(`rendu inconnu : ${graphics} (${Object.keys(GRAPHICS).join(', ')})`);
     const { args: graphicsArgs, env } = GRAPHICS[graphics];
     const profile = mkdtempSync(join(tmpdir(), 'beausejour-chrome-'));
     const args = [
       '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-      ...graphicsArgs,
+      ...graphicsArgs, ...flags,
       `--window-size=${width},${height}`,
       // Le son du jeu démarre sans geste du joueur ; il ne sort sur aucun haut-parleur.
       '--autoplay-policy=no-user-gesture-required', '--mute-audio',
@@ -287,10 +288,11 @@ export class Chrome {
 }
 
 /**
- * Remplace `Math.random` par deux générateurs à graine fixe (mulberry32), avant tout script de
- * la page. three.js et les modules de `vendor/` tirent sur un flux à part (identifiants des
- * objets, à chaque création) : le jeu garde ainsi les mêmes tirages d'une version à l'autre même
- * si l'une crée plus d'objets que l'autre. C'est l'appelant direct de Math.random qui décide.
+ * Remplace `Math.random` par trois générateurs à graine fixe (mulberry32), avant tout script de
+ * la page. three.js tire sur un flux à part (un identifiant à chaque objet créé), ses modules
+ * d'exemple de `vendor/addons/` sur un troisième (le bruit de l'occlusion ambiante) : le jeu
+ * garde ainsi les mêmes tirages, et l'occlusion le même bruit, d'une version à l'autre même si
+ * l'une crée plus d'objets que l'autre. C'est l'appelant direct de Math.random qui décide.
  */
 export const SEEDED_RANDOM = (seed) => `(() => {
   const generator = (seed) => () => {
@@ -301,12 +303,14 @@ export const SEEDED_RANDOM = (seed) => `(() => {
   };
   const game = generator(${Number(seed) | 0});
   const vendor = generator(${(Number(seed) | 0) ^ 0x5bd1e995});
+  const addons = generator(${(Number(seed) | 0) ^ 0x27d4eb2f});
   Math.random = () => {
     const limit = Error.stackTraceLimit;
     Error.stackTraceLimit = 2;
     const stack = new Error().stack;
     Error.stackTraceLimit = limit;
-    return stack.split('\\n')[2]?.includes('/vendor/') ? vendor() : game();
+    const caller = stack.split('\\n')[2] ?? '';
+    return caller.includes('/vendor/addons/') ? addons() : caller.includes('/vendor/') ? vendor() : game();
   };
 })();`;
 

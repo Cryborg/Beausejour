@@ -13,7 +13,6 @@
 // (reproductible), avec le même hasard. Pour chaque vue : écart maximal, écart moyen, part des
 // pixels au-delà de la tolérance, et une image des différences. Sortie 1 si une vue dépasse la
 // tolérance ou si la console d'une version relève une erreur (la capture n'est alors pas sûre).
-import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -21,6 +20,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Chrome, ROOT, captureView, consoleErrors, openForViews, serve, viewsFrom } from './chrome.mjs';
 import { comparePngs, decodePng, encodePng } from './png.mjs';
+import { exportCommit, resolveCommit } from './revision.mjs';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -35,9 +35,7 @@ const tolerance = Number(values.tolerance);
 if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error(`--tolerance : nombre attendu, pas « ${values.tolerance} »`);
 const views = viewsFrom(positionals);
 
-const revision = spawnSync('git', ['-C', ROOT, 'rev-parse', '--verify', '--quiet', `${values.ref}^{commit}`], { encoding: 'utf8' });
-if (revision.status !== 0) throw new Error(`révision git inconnue : ${values.ref}`);
-const commit = revision.stdout.trim();
+const commit = resolveCommit(values.ref);
 
 const out = values.sortie ?? mkdtempSync(join(tmpdir(), 'beausejour-comparer-'));
 const source = join(out, 'source-ref');
@@ -47,15 +45,6 @@ const sides = [
 ];
 for (const dir of [source, ...sides.map((side) => side.captures), join(out, 'ecarts')]) mkdirSync(dir, { recursive: true });
 console.log(`Dossier de travail : ${out}`);
-
-/** Exporte la révision dans `dir` : `git archive <commit> | tar -x`. */
-async function exportRevision(dir) {
-  const archive = spawn('git', ['-C', ROOT, 'archive', commit], { stdio: ['ignore', 'pipe', 'inherit'] });
-  const tar = spawn('tar', ['-x', '-C', dir], { stdio: ['pipe', 'inherit', 'inherit'] });
-  archive.stdout.pipe(tar.stdin);
-  const codes = await Promise.all([archive, tar].map((child) => new Promise((done) => child.on('close', done))));
-  if (codes.some((code) => code !== 0)) throw new Error(`export de ${values.ref} impossible (git archive | tar)`);
-}
 
 /**
  * Capture toutes les vues d'une version, écrites dans son dossier et gardées dans `side.pngs` ;
@@ -80,7 +69,7 @@ async function captureSide(chrome, side) {
 
 const format = (n, digits) => n.toFixed(digits).replace('.', ',');
 let failed = false;
-await exportRevision(source);
+await exportCommit(commit, source);
 const chrome = await Chrome.launch({ seed: values.graine });
 try {
   for (const side of sides) {

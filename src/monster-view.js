@@ -79,8 +79,21 @@ export class MonsterView {
       this.body.root.rotation.y = monster.walker.yaw;
     }
 
+    this.#breathe(state);
+  }
+
+  /**
+   * Un souffle coûte au fil audio même muet : seul un monstre qu'on entend en a un. Les autres
+   * le perdent, et le retrouvent quand le joueur arrive sur leur étage.
+   */
+  #breathe(state) {
+    if (!this.audible) {
+      this.breath?.stop();
+      this.breath = null;
+      return;
+    }
     this.breath ??= this.audio.createBreath();
     const [rate, level] = BREATH[state];
-    this.breath.update(this.soundPosition, rate, this.audible ? level : 0);
+    this.breath.update(this.soundPosition, rate, level);
   }
 }

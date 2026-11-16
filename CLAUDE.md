@@ -212,7 +212,9 @@ d'images et mesure, monde découpé en pièces, matières déclarées, modèles)
   `sceneTarget`, multi-échantillonnée (chaque rendu de plus y refait la résolution de tous
   ses échantillons) : les effets travaillent dans `post.workTarget`, sans anticrénelage.
   Réglages dans `RENDER` de `config.js`.
-- **Ombres** : la torche, et les `RENDER.lampShadows.count` lampes les plus proches de l'œil.
+- **Ombres** : la torche quand elle éclaire (`Player.requestFlashlightShadow`, demandée avant
+  chaque rendu par `Game.#showOnly` ; éteinte, son ombre n'est pas refaite), et les
+  `RENDER.lampShadows.count` lampes les plus proches de l'œil.
   Le moteur ne les calcule qu'une fois par rendu (`shadowMap.autoUpdate` coupé : tout nouveau
   rendu de la scène qui en a besoin pose `shadowMap.needsUpdate`), et une ombre de lampe n'est
   refaite que si sa lumière change de lampe ou si quelque chose bouge à sa portée
@@ -220,10 +222,23 @@ d'images et mesure, monde découpé en pièces, matières déclarées, modèles)
   s'est déplacé, son ombre reste figée quand il remue sur place). Tout nouvel objet qui bouge
   seul s'y déclare ; une animation du scénario passe par `game.tween` (pendant une animation,
   toutes les ombres sont refaites).
-- **Résolution** (`resolution.js`) : le rendu compte au plus `RENDER.resolution.pixels`
-  pixels, sans dépasser `MAX_PIXEL_RATIO` ni la densité de l'écran, et un régulateur la baisse
-  d'un cran quand la machine ne suit pas, puis la remonte. Une seule fonction redimensionne
-  (`Game.#resize`). Une taille en pixels du rendu se rapporte à la hauteur du canvas.
+- **Cadence et résolution** (`resolution.js`) : le jeu tient `RENDER.resolution.target` images
+  par seconde (60), quitte à rendre moins de pixels. Le rendu compte au plus
+  `RENDER.resolution.pixels` pixels, sans dépasser `MAX_PIXEL_RATIO` ni la densité de l'écran,
+  et un régulateur choisit un cran de `steps`. Il juge par fenêtres d'une seconde de jeu : trop
+  lent deux fenêtres de suite, il descend d'un cran, et remonte aussitôt si la descente n'a
+  pas rapporté d'images (écran à 50 Hz, navigateur bridé, processeur : la résolution n'y est
+  pour rien, et la cadence atteinte devient le plafond qu'il vise) ; il ne remonte d'un cran que si la carte graphique y tiendrait avec de la marge
+  (`gpu-timer.js` mesure son temps par image quand le navigateur le permet), et un mouvement
+  qui a échoué n'est retenté qu'après un délai qui double. Logique pure, prouvée par
+  `tests/regulateur.test.mjs`. Une seule fonction redimensionne (`Game.#resize`). Une taille
+  en pixels du rendu se rapporte à la hauteur du canvas.
+- **Rien ne se prépare en pleine partie** : `Game.#warmUp` rend chaque étage en entier une
+  fois au chargement, pièces fermées, objets cachés et ombres compris. Chaque programme est
+  compilé, chaque texture et chaque géométrie est sur la carte, chaque matrice est calculée
+  avant la partie : sinon ces coûts tombent au premier regard (des images de 40 à 100 ms).
+  Un objet que le scénario montre plus tard se construit donc au chargement, caché dans son
+  étage ; ce qui naît en cours de partie (objet lancé, débris) reprend des matériaux partagés.
 - Un shader écrit à la main (la poussière) écrit dans une image linéaire, pas dans l'écran.
 - **Architecture** : ce qui a une épaisseur est un volume, pas un dessin sur le mur. `trim.js`
   pose plinthe, lambris, cimaise et corniche (chemin de câbles au parking) le long de chaque
@@ -243,6 +258,14 @@ d'images et mesure, monde découpé en pièces, matières déclarées, modèles)
   projecteur) échappe au masque.
 - Allumer ou éteindre une lampe se fait par son intensité (`Lamp.intensity`), jamais en
   ajoutant ou retirant une lumière de la scène : leur nombre est fixe.
+- Un groupe caché ne tient pas les matrices de ses objets (`SleepingGroup` de `world.js` :
+  le groupe de chaque étage et de chaque pièce), sinon three.js recompose à chaque rendu
+  celles des objets des sept étages. La position d'un objet dans le monde se lit donc par
+  `getWorldPosition`, qui remonte les parents, jamais dans `matrixWorld` s'il peut être caché.
+- Les murs, seuls maillages instanciés, ont leurs propres matériaux d'ombre (`WALL_SHADOW` de
+  `world.js`). Avec celui que three.js partage entre tous les objets, chaque passe d'ombre
+  changeait de programme en passant des murs au reste, et en recompilait en pleine partie. Un
+  autre maillage instancié qui projette une ombre doit avoir les siens.
 - Le correctif de la boucle des lumières ponctuelles (`LIGHTS_BEGIN` de `lighting.js`) saute
   une lumière d'une autre zone ou hors de portée (ni ombre ni modèle physique). Si three.js
   change ce code, `patch` fait échouer le démarrage : on adapte le correctif, on ne le retire pas.
@@ -339,6 +362,24 @@ d'images et mesure, monde découpé en pièces, matières déclarées, modèles)
   Plus largement, un objet que le scénario attend (accessoire avec `id`) et qui manque doit
   planter, pas être ignoré.
 
+## Son : les normes
+
+Le fil audio du navigateur n'a ni la priorité ni le budget du rendu : un graphe qui grossit
+s'entend (le son saute). Les mesures et la méthode : `docs/son.md`.
+
+- **Un son ponctuel se débranche quand il s'est tu.** Toute source passe par `launch`
+  d'`audio.js`, toute chaîne partagée par plusieurs sources (sortie placée, saturation, bus)
+  par `chain` : la dernière source finie, la chaîne se débranche. Jamais de `source.start()`
+  nu : laissé branché, un son fini coûte au fil audio jusqu'au passage du ramasse-miettes.
+- **Un souffle par monstre qu'on entend**, pas plus (`MonsterView.#breathe`) : un son continu
+  coûte autant muet qu'audible. Tout nouveau son continu suit la même règle.
+- **Une saturation rend zéro pour zéro** (`distortionCurve` : courbe impaire, nombre impair de
+  points). Sinon le nœud émet une tension continue même sans entrée, qui s'ajoute à chaque son.
+- **On n'écrit dans un AudioParam que ce qui change** (souffles, auditeur, néon), pas à chaque
+  image.
+- **Tampon de sortie** : `AUDIO.latency` de `config.js`, plus long que celui par défaut, parce
+  que le fil audio de Chrome n'a pas de priorité temps réel sous Linux.
+
 ## Voix
 
 La méthode et ses mesures : `docs/voix.md` (retour d'expérience de Crunch).
@@ -382,6 +423,10 @@ clair, quand ce qu'il vérifie ne tient pas ou qu'il ne peut pas conclure. Aprè
 - le scénario, une interaction, une énigme, un objectif (`story.js`, `puzzle.js`, `game.js`) :
   `node tools/jouer-partie.mjs`, le robot qui joue la partie du réveil à la sortie (« Partie
   gagnée ») ;
+- le moteur de son (`audio.js`) : `node tools/comparer-son.mjs` (copie de travail contre
+  `HEAD`, la même partition rendue hors temps réel et comparée échantillon par échantillon),
+  puis `node tools/mesurer-son.mjs` (ce que le graphe coûte au fil audio, ce que laissent les
+  sons finis, la tension continue) ;
 - un changement de rendu censé ne rien changer à l'image : `node tools/comparer-rendu.mjs`
   (copie de travail contre `HEAD`, pixel à pixel, hasard à graine fixe : écart 0 attendu) ;
 - tout changement de rendu, et avant de conclure sur la fluidité : `node tools/mesurer-rendu.mjs`

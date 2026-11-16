@@ -1,8 +1,67 @@
 // Moteur audio entièrement procédural (Web Audio) : l'horreur passe par le son.
 // Les sons placés dans l'espace sont spatialisés (HRTF) et étouffés par les murs.
-import { DISTANT_SOUNDS, HANDSET, WALL_DAMPING, WALL_HEIGHT } from './config.js';
+// Un son ponctuel se débranche quand il s'est tu (`launch`), avec les chaînes qu'il alimentait.
+import { AUDIO, DISTANT_SOUNDS, HANDSET, WALL_DAMPING, WALL_HEIGHT } from './config.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
+
+const sameVector = (a, b) => a.x === b?.x && a.y === b?.y && a.z === b?.z;
+
+/** Débranche les sorties de `nodes` ; sans effet sur un nœud déjà débranché. */
+function unplug(nodes) {
+  for (const node of nodes) node.disconnect();
+}
+
+/**
+ * Chaîne de nœuds par où passent des sons ponctuels (la sortie placée d'un bruit, une gorge
+ * distordue, un bus...), branchée tant qu'une source y joue encore, puis débranchée. Laissées
+ * branchées jusqu'au ramasse-miettes, ces chaînes muettes s'accumulaient par milliers (plus de
+ * 2 000 nœuds après 40 s de jeu) et le fil audio les traversait toutes à chaque bloc.
+ * `parent` : la chaîne où celle-ci se jette, tenue tant que celle-ci l'est.
+ */
+class Patch {
+  constructor(nodes, parent) {
+    this.nodes = nodes;
+    this.parent = parent;
+    this.playing = 0;
+  }
+
+  hold() {
+    if (this.playing++ === 0) this.parent?.hold();
+  }
+
+  release() {
+    if (--this.playing > 0) return;
+    unplug(this.nodes);
+    this.parent?.release();
+  }
+}
+
+/**
+ * Chaîne de chaque nœud d'entrée, pour qu'une source branchée sur une destination retrouve
+ * celle qu'elle doit tenir. Les bus permanents (`sfx`, `reverbSend`...) n'en ont pas.
+ */
+const patches = new WeakMap();
+
+/** Fait de `nodes` une chaîne qui se jette dans `destination` ; renvoie son entrée, `nodes[0]`. */
+function chain(nodes, destination) {
+  patches.set(nodes[0], new Patch(nodes, patches.get(destination)));
+  return nodes[0];
+}
+
+/**
+ * Seul point de départ d'une source ponctuelle : `source.start(...start)`, puis `source.stop(stop)`
+ * s'il le faut. Elle tient la chaîne de `destination` tant qu'elle joue ; quand elle s'est tue
+ * (fin naturelle ou `stop()`), ses propres `nodes` (elle comprise) se débranchent et la chaîne
+ * est relâchée. `addEventListener` et non `onended`, que l'appelant peut poser (voice.js).
+ */
+function launch(source, nodes, destination, start = [], stop = null) {
+  const patch = new Patch(nodes, patches.get(destination));
+  patch.hold();
+  source.addEventListener('ended', () => patch.release(), { once: true });
+  source.start(...start);
+  if (stop !== null) source.stop(stop);
+}
 
 /** Volume restant derrière `walls` murs : la même règle que pour l'ouïe des monstres. */
 const wallGain = (walls) => WALL_DAMPING ** walls;
@@ -60,10 +119,18 @@ function stickSlip(ctx, seconds, rate, strength, jitter) {
   return buffer;
 }
 
+/**
+ * Courbe de saturation, d'autant plus dure qu'`amount` est grand. Elle est impaire et passe par
+ * zéro : un nombre impair de points, celui du milieu pour une entrée nulle. Décalée d'un
+ * demi-point, elle sortirait une tension continue même sans rien à l'entrée, que chaque son
+ * saturé (grognement, porte défoncée, réplique) ajouterait au mixage jusqu'à faire pomper le
+ * compresseur.
+ */
 function distortionCurve(amount) {
-  const curve = new Float32Array(256);
+  const half = 128;
+  const curve = new Float32Array(2 * half + 1);
   for (let i = 0; i < curve.length; i++) {
-    const x = (i * 2) / curve.length - 1;
+    const x = i / half - 1;
     curve[i] = ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
   }
   return curve;
@@ -110,7 +177,12 @@ export class AudioEngine {
     this.ctx = null;
     /** Nombre de murs entre l'auditeur et un point ; fourni par le jeu. */
     this.occlusion = () => 0;
+    /** Position de l'auditeur, la dernière écrite (celle par défaut du contexte au départ). */
     this.listener = { x: 0, y: 0, z: 0 };
+    /** Direction du regard, la dernière écrite. */
+    this.facing = null;
+    /** Volume visé du bourdonnement des néons, le dernier écrit. */
+    this.humLevel = null;
     this.heartIn = 0;
     this.distantIn = rand(...DISTANT_SOUNDS.interval);
     this.lastDistant = null;
@@ -118,8 +190,16 @@ export class AudioEngine {
 
   start() {
     if (this.ctx) return this.ctx.resume();
-    const ctx = new AudioContext();
+    // Le tampon par défaut (10 ms) laisse le fil audio, sans priorité temps réel sous Linux,
+    // rater ses échéances dès que la machine est occupée.
+    const ctx = new AudioContext({ latencyHint: AUDIO.latency });
     this.ctx = ctx;
+    // La tête reste droite : écrit une fois (l'ancienne API le reprend dans `setOrientation`).
+    if (ctx.listener.upX) {
+      ctx.listener.upX.value = 0;
+      ctx.listener.upY.value = 1;
+      ctx.listener.upZ.value = 0;
+    }
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.value = -14;
     compressor.ratio.value = 4;
@@ -176,21 +256,26 @@ export class AudioEngine {
 
   get now() { return this.ctx.currentTime; }
 
+  /**
+   * Place l'auditeur à chaque image ; n'écrit que ce qui a bougé depuis la dernière fois (à
+   * l'arrêt, rien), chaque écriture étant une commande de plus pour le fil audio.
+   */
   setListener(camera, forward) {
     const l = this.ctx.listener;
     const p = camera.position;
-    this.listener = { x: p.x, y: p.y, z: p.z };
-    if (l.positionX) {
+    if (!sameVector(p, this.listener)) {
+      this.listener = { x: p.x, y: p.y, z: p.z };
       setPosition(l, p);
-      l.forwardX.value = forward.x;
-      l.forwardY.value = forward.y;
-      l.forwardZ.value = forward.z;
-      l.upX.value = 0;
-      l.upY.value = 1;
-      l.upZ.value = 0;
-    } else {
-      l.setPosition(p.x, p.y, p.z);
-      l.setOrientation(forward.x, forward.y, forward.z, 0, 1, 0);
+    }
+    if (!sameVector(forward, this.facing)) {
+      this.facing = { x: forward.x, y: forward.y, z: forward.z };
+      if (l.forwardX) {
+        l.forwardX.value = forward.x;
+        l.forwardY.value = forward.y;
+        l.forwardZ.value = forward.z;
+      } else {
+        l.setOrientation(forward.x, forward.y, forward.z, 0, 1, 0);
+      }
     }
   }
 
@@ -200,18 +285,20 @@ export class AudioEngine {
     const walls = this.occlusion(pos);
     const muffle = makeFilter(this.ctx, 'lowpass', muffleFrequency(walls));
     const panner = makePanner(this.ctx, pos);
-    muffle.connect(makeGain(this.ctx, wallGain(walls))).connect(panner);
+    const damping = makeGain(this.ctx, wallGain(walls));
+    muffle.connect(damping).connect(panner);
     panner.connect(this.sfx);
     panner.connect(this.reverbSend);
-    return muffle;
+    return chain([muffle, damping, panner]);
   }
 
   #noise(t, duration, destination, type, frequency, q = 1) {
     const source = this.ctx.createBufferSource();
     source.buffer = this.noiseBuffer;
     const amp = makeGain(this.ctx, 0, destination);
-    source.connect(makeFilter(this.ctx, type, frequency, q)).connect(amp);
-    source.start(t, rand(0, 2), duration + 0.05);
+    const filter = makeFilter(this.ctx, type, frequency, q);
+    source.connect(filter).connect(amp);
+    launch(source, [source, filter, amp], destination, [t, rand(0, 2), duration + 0.05]);
     return amp;
   }
 
@@ -221,8 +308,7 @@ export class AudioEngine {
     osc.frequency.setValueAtTime(frequency, t);
     const amp = makeGain(this.ctx, 0, destination);
     osc.connect(amp);
-    osc.start(t);
-    osc.stop(t + duration + 0.05);
+    launch(osc, [osc, amp], destination, [t], t + duration + 0.05);
     return { osc, amp };
   }
 
@@ -231,7 +317,7 @@ export class AudioEngine {
     shaper.curve = this.distortion;
     const filter = makeFilter(this.ctx, type, frequency, q);
     shaper.connect(filter).connect(destination);
-    return shaper;
+    return chain([shaper, filter], destination);
   }
 
   // --- Joueur -------------------------------------------------------------
@@ -258,7 +344,7 @@ export class AudioEngine {
     const amp = makeGain(this.ctx, 0, this.sfx);
     source.connect(filter).connect(amp);
     envelope(amp.gain, t, 0.05, 0.15, 0.25);
-    source.start(t, 0, 0.4);
+    launch(source, [source, filter, amp], this.sfx, [t, 0, 0.4]);
   }
 
   pickup() {
@@ -277,7 +363,7 @@ export class AudioEngine {
     const t = this.now;
     const filter = makeFilter(this.ctx, 'lowpass', 900);
     filter.connect(this.sfx);
-    envelope(this.#tone(t, 'sawtooth', 110, 0.4, filter).amp.gain, t, 0.01, 0.2, 0.35);
+    envelope(this.#tone(t, 'sawtooth', 110, 0.4, chain([filter], this.sfx)).amp.gain, t, 0.01, 0.2, 0.35);
   }
 
   scream() {
@@ -343,7 +429,7 @@ export class AudioEngine {
   #growl(out, level) {
     const t = this.now;
     const throat = this.#distorted(out, 'lowpass', 600, 1);
-    const amp = makeGain(this.ctx, 0, throat);
+    const amp = chain([makeGain(this.ctx, 0, throat)], throat);
     for (const base of [62, 64.5]) {
       const osc = this.ctx.createOscillator();
       osc.type = 'sawtooth';
@@ -351,8 +437,7 @@ export class AudioEngine {
       osc.frequency.linearRampToValueAtTime(base * 1.3, t + 0.5);
       osc.frequency.linearRampToValueAtTime(base * 0.8, t + 1.4);
       osc.connect(amp);
-      osc.start(t);
-      osc.stop(t + 1.6);
+      launch(osc, [osc], amp, [t], t + 1.6);
     }
     envelope(amp.gain, t, 0.2, level, 1.3);
   }
@@ -361,7 +446,7 @@ export class AudioEngine {
     const t = this.now;
     const out = this.#output(pos);
     const throat = this.#distorted(out, 'bandpass', 1600, 0.8);
-    const amp = makeGain(this.ctx, 0, throat);
+    const amp = chain([makeGain(this.ctx, 0, throat)], throat);
     for (const [type, detune] of [['sawtooth', 1], ['square', 1.02]]) {
       const osc = this.ctx.createOscillator();
       osc.type = type;
@@ -369,14 +454,16 @@ export class AudioEngine {
       osc.frequency.exponentialRampToValueAtTime(1500 * detune, t + 0.35);
       osc.frequency.exponentialRampToValueAtTime(900 * detune, t + 1.2);
       osc.connect(amp);
-      osc.start(t);
-      osc.stop(t + 1.4);
+      launch(osc, [osc], amp, [t], t + 1.4);
     }
     envelope(amp.gain, t, 0.03, 0.8, 1.3);
     envelope(this.#noise(t, 0.9, out, 'highpass', 2500).gain, t, 0.01, 0.4, 0.8);
   }
 
-  /** Respiration continue d'un monstre ; `update` la replace et la module chaque image. */
+  /**
+   * Respiration continue d'un monstre ; `update` la replace et la module chaque image. Elle
+   * coûte au fil audio même muette : on ne la garde que pour un monstre qu'on entend.
+   */
   createBreath() {
     const ctx = this.ctx;
     const source = ctx.createBufferSource();
@@ -389,33 +476,49 @@ export class AudioEngine {
     lfo.connect(depth).connect(amp.gain);
     const muffle = makeFilter(ctx, 'lowpass', 18000);
     const panner = makePanner(ctx, { x: 0, y: 0, z: 0 });
-    source.connect(makeFilter(ctx, 'bandpass', 650, 1.8)).connect(amp).connect(muffle).connect(panner);
+    const band = makeFilter(ctx, 'bandpass', 650, 1.8);
+    source.connect(band).connect(amp).connect(muffle).connect(panner);
     panner.connect(this.breathBus);
     panner.connect(this.breathSend);
     source.start();
     lfo.start();
+    /**
+     * Dernières valeurs écrites (position, `rate`, `level`, murs) : une mise à jour n'écrit que
+     * ce qui a changé. Relancer un `setTargetAtTime` vers la même cible redonnerait la même courbe.
+     */
+    let last = null;
     const breath = {
-      /** Se tait d'un coup (fin de partie), jusqu'à la prochaine mise à jour. */
+      /** Se tait d'un coup (fin de partie), jusqu'à la prochaine mise à jour, qui réécrit tout. */
       silence: () => {
         amp.gain.cancelScheduledValues(this.now);
         amp.gain.setValueAtTime(0, this.now);
         depth.gain.cancelScheduledValues(this.now);
         depth.gain.setValueAtTime(0, this.now);
+        last = null;
       },
       update: (pos, rate, level) => {
         const t = this.now;
-        setPosition(panner, pos);
-        lfo.frequency.setTargetAtTime(rate, t, 0.3);
+        if (!sameVector(pos, last)) setPosition(panner, pos);
+        if (rate !== last?.rate) lfo.frequency.setTargetAtTime(rate, t, 0.3);
         const walls = this.occlusion(pos);
-        amp.gain.setTargetAtTime(level * wallGain(walls), t, 0.2);
-        depth.gain.setTargetAtTime(level * wallGain(walls), t, 0.2);
-        muffle.frequency.setTargetAtTime(muffleFrequency(walls), t, 0.1);
+        if (level !== last?.level || walls !== last?.walls) {
+          amp.gain.setTargetAtTime(level * wallGain(walls), t, 0.2);
+          depth.gain.setTargetAtTime(level * wallGain(walls), t, 0.2);
+        }
+        if (walls !== last?.walls) muffle.frequency.setTargetAtTime(muffleFrequency(walls), t, 0.1);
+        last = { x: pos.x, y: pos.y, z: pos.z, rate, level, walls };
       },
-      /** Coupe définitivement la respiration (monstre retiré du jeu). */
+      /**
+       * Coupe définitivement la respiration : un fondu bref (le gain et sa modulation, sinon
+       * le LFO battrait seul), puis les sources s'arrêtent et toute la chaîne se débranche.
+       */
       stop: () => {
-        source.stop();
-        lfo.stop();
-        panner.disconnect();
+        const t = this.now;
+        amp.gain.setTargetAtTime(0, t, 0.05);
+        depth.gain.setTargetAtTime(0, t, 0.05);
+        source.addEventListener('ended', () => unplug([source, band, amp, lfo, depth, muffle, panner]), { once: true });
+        source.stop(t + 0.3);
+        lfo.stop(t + 0.3);
         this.breaths.delete(breath);
       },
     };
@@ -500,7 +603,7 @@ export class AudioEngine {
 
   motor(seconds) {
     const t = this.now;
-    const amp = makeGain(this.ctx, 0, this.sfx);
+    const amp = chain([makeGain(this.ctx, 0, this.sfx)], this.sfx);
     const filter = makeFilter(this.ctx, 'lowpass', 160);
     filter.connect(amp);
     const osc = this.ctx.createOscillator();
@@ -510,15 +613,14 @@ export class AudioEngine {
     const rumble = this.ctx.createBufferSource();
     rumble.buffer = this.noiseBuffer;
     rumble.loop = true;
-    rumble.connect(makeFilter(this.ctx, 'lowpass', 120)).connect(amp);
+    const rumbleFilter = makeFilter(this.ctx, 'lowpass', 120);
+    rumble.connect(rumbleFilter).connect(amp);
     amp.gain.setValueAtTime(0, t);
     amp.gain.linearRampToValueAtTime(0.35, t + 0.6);
     amp.gain.setValueAtTime(0.35, t + seconds - 0.6);
     amp.gain.linearRampToValueAtTime(0, t + seconds);
-    osc.start(t);
-    osc.stop(t + seconds + 0.1);
-    rumble.start(t);
-    rumble.stop(t + seconds + 0.1);
+    launch(osc, [osc, filter], amp, [t], t + seconds + 0.1);
+    launch(rumble, [rumble, rumbleFilter], amp, [t], t + seconds + 0.1);
     for (const at of [t + 0.3, t + seconds - 0.4]) {
       envelope(this.#noise(at, 0.3, this.sfx, 'lowpass', 300).gain, at, 0.005, 0.5, 0.2);
     }
@@ -533,18 +635,20 @@ export class AudioEngine {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const out = makeGain(ctx, intercom ? 1.3 : 1, this.sfx);
-    out.connect(makeGain(ctx, intercom ? 0.6 : 0.25, this.reverbSend));
+    const send = makeGain(ctx, intercom ? 0.6 : 0.25, this.reverbSend);
+    out.connect(send);
+    const nodes = [source, out, send];
     if (intercom) {
       const speaker = ctx.createWaveShaper();
       speaker.curve = distortionCurve(6);
-      source.connect(makeFilter(ctx, 'highpass', 380, 0.7))
-        .connect(makeFilter(ctx, 'lowpass', 3400, 0.9))
-        .connect(speaker)
-        .connect(out);
+      const highpass = makeFilter(ctx, 'highpass', 380, 0.7);
+      const lowpass = makeFilter(ctx, 'lowpass', 3400, 0.9);
+      source.connect(highpass).connect(lowpass).connect(speaker).connect(out);
+      nodes.push(highpass, lowpass, speaker);
     } else {
       source.connect(out);
     }
-    source.start();
+    launch(source, nodes, this.sfx);
     return source;
   }
 
@@ -557,7 +661,7 @@ export class AudioEngine {
   /** Carillon des haut-parleurs de l'hôtel, avant chaque annonce du gérant. */
   chime() {
     const t = this.now;
-    const bus = makeGain(this.ctx, 1, this.sfx);
+    const bus = chain([makeGain(this.ctx, 1, this.sfx)], this.sfx);
     bus.connect(this.reverbSend);
     [784, 659.3, 523.3].forEach((frequency, i) => {
       envelope(this.#tone(t + i * 0.32, 'sine', frequency, 1, bus).amp.gain, t + i * 0.32, 0.01, 0.14, 0.9);
@@ -576,9 +680,9 @@ export class AudioEngine {
         const { osc, amp } = this.#tone(t, 'square', frequency, 0.4, out);
         const trill = this.ctx.createOscillator();
         trill.frequency.value = 22;
-        trill.connect(makeGain(this.ctx, 0.07, amp.gain));
-        trill.start(t);
-        trill.stop(t + 0.45);
+        const depth = makeGain(this.ctx, 0.07, amp.gain);
+        trill.connect(depth);
+        launch(trill, [trill, depth], amp.gain, [t], t + 0.45);
         envelope(amp.gain, t, 0.005, 0.07, 0.38);
         osc.detune.value = rand(-10, 10);
       }
@@ -619,10 +723,11 @@ export class AudioEngine {
   #earpiece() {
     const shaper = this.ctx.createWaveShaper();
     shaper.curve = this.lineDistortion;
-    shaper.connect(makeFilter(this.ctx, 'highpass', 350, 0.7))
-      .connect(makeFilter(this.ctx, 'lowpass', 3000, 0.7))
-      .connect(makeGain(this.ctx, HANDSET.level, this.sfx));
-    return shaper;
+    const highpass = makeFilter(this.ctx, 'highpass', 350, 0.7);
+    const lowpass = makeFilter(this.ctx, 'lowpass', 3000, 0.7);
+    const level = makeGain(this.ctx, HANDSET.level, this.sfx);
+    shaper.connect(highpass).connect(lowpass).connect(level);
+    return chain([shaper, highpass, lowpass, level], this.sfx);
   }
 
   /** Bip de touche (fréquences doubles, comme un vrai clavier de téléphone). */
@@ -649,12 +754,12 @@ export class AudioEngine {
   /** Le courant revient : gros claquement de contacteur, puis le bourdonnement qui monte. */
   powerUp() {
     const t = this.now;
-    const bus = makeGain(this.ctx, 1, this.sfx);
+    const bus = chain([makeGain(this.ctx, 1, this.sfx)], this.sfx);
     bus.connect(this.reverbSend);
     envelope(this.#noise(t, 0.4, this.#distorted(bus, 'lowpass', 1500, 0.8), 'lowpass', 2000).gain, t, 0.001, 1.4, 0.35);
     const hum = makeFilter(this.ctx, 'lowpass', 400);
     hum.connect(bus);
-    const { osc, amp } = this.#tone(t + 0.2, 'sawtooth', 50, 3.5, hum);
+    const { osc, amp } = this.#tone(t + 0.2, 'sawtooth', 50, 3.5, chain([hum], bus));
     osc.frequency.linearRampToValueAtTime(100, t + 2.5);
     envelope(amp.gain, t + 0.2, 1.2, 0.25, 2.2);
   }
@@ -707,9 +812,11 @@ export class AudioEngine {
     const panner = makePanner(this.ctx, pos);
     panner.rolloffFactor = 0;
     input.connect(panner);
-    panner.connect(makeGain(this.ctx, 0.5 * DISTANT_SOUNDS.volume, this.sfx));
-    panner.connect(makeGain(this.ctx, 0.9 * DISTANT_SOUNDS.volume, this.reverbSend));
-    return input;
+    const dry = makeGain(this.ctx, 0.5 * DISTANT_SOUNDS.volume, this.sfx);
+    const wet = makeGain(this.ctx, 0.9 * DISTANT_SOUNDS.volume, this.reverbSend);
+    panner.connect(dry);
+    panner.connect(wet);
+    return chain([input, panner, dry, wet]);
   }
 
   /** Point dans une direction au hasard autour du joueur, à `height` m au-dessus de son oreille. */
@@ -724,10 +831,14 @@ export class AudioEngine {
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     const amp = makeGain(this.ctx, level, out);
-    for (const [frequency, q, gain] of modes) {
-      source.connect(makeFilter(this.ctx, 'bandpass', frequency, q)).connect(makeGain(this.ctx, gain, amp));
+    const nodes = [source, amp];
+    for (const [frequency, q, weight] of modes) {
+      const filter = makeFilter(this.ctx, 'bandpass', frequency, q);
+      const gain = makeGain(this.ctx, weight, amp);
+      source.connect(filter).connect(gain);
+      nodes.push(filter, gain);
     }
-    source.start(t);
+    launch(source, nodes, out, [t]);
   }
 
   /** Latte de plancher qui cède sous un poids, parfois deux fois (on change d'appui). */
@@ -776,12 +887,12 @@ export class AudioEngine {
     const seconds = rand(1, 1.8);
     const groan = makeFilter(this.ctx, 'bandpass', rand(250, 350), 5);
     groan.connect(out);
-    const { osc, amp } = this.#tone(t, 'sawtooth', rand(70, 110), seconds, groan);
+    const { osc, amp } = this.#tone(t, 'sawtooth', rand(70, 110), seconds, chain([groan], out));
     const vibrato = this.ctx.createOscillator();
     vibrato.frequency.value = rand(4, 7);
-    vibrato.connect(makeGain(this.ctx, 3, osc.frequency));
-    vibrato.start(t);
-    vibrato.stop(t + seconds + 0.05);
+    const depth = makeGain(this.ctx, 3, osc.frequency);
+    vibrato.connect(depth);
+    launch(vibrato, [vibrato, depth], osc.frequency, [t], t + seconds + 0.05);
     envelope(amp.gain, t, seconds * 0.4, 0.15, seconds * 0.6);
     const knocks = 2 + Math.floor(Math.random() * 3);
     for (let i = 0, at = t + seconds * rand(0.6, 0.9); i < knocks; i++, at += rand(0.12, 0.45)) {
@@ -855,7 +966,11 @@ export class AudioEngine {
    * si le moment se prête à un bruit lointain (en jeu, personne ne parle), sinon il attend.
    */
   update(dt, { fear, hum, distant }) {
-    this.hum.gain.setTargetAtTime(0.012 + hum * 0.06, this.now, 0.2);
+    const humLevel = 0.012 + hum * 0.06;
+    if (humLevel !== this.humLevel) {
+      this.hum.gain.setTargetAtTime(humLevel, this.now, 0.2);
+      this.humLevel = humLevel;
+    }
     this.heartIn -= dt;
     if (fear > 0.05 && this.heartIn <= 0) {
       this.heartbeat(fear);
