@@ -87,6 +87,15 @@ bruit par 3, sans l'arrêter (sauf une sonnerie de téléphone). Une porte s'ouv
 défonce que s'il accourt vers un bruit qu'elle lui cache. Un objet lancé (clic droit ou G) se brise
 et attire les monstres ailleurs.
 
+La lampe de poche a une batterie : allumée, elle tient trois minutes, faiblit et vacille sous
+20 %, puis s'éteint. Elle se recharge sur les prises de courant (un voyant vert les signale dans
+le noir) : une dans chaque chambre et chaque local, d'autres dans le hall, au bar, au PC
+sécurité, à la bagagerie et au parking, dont plusieurs sur la ronde d'un monstre ou à deux pas
+d'un client assis. Aucune dans les couloirs : aux étages, il faut entrer dans une chambre. Branchée (E sur la prise), la lampe est éteinte et
+passe de 0 à 100 % en vingt secondes, tant qu'on reste à moins de 2,2 m ; s'éloigner, ou
+appuyer sur F, la débranche. Une jauge « Lampe » le dit à l'écran. Réglages : `FLASHLIGHT` de
+`config.js`.
+
 Tous les monstres ne marchent pas pareil : le boiteux traîne une jambe raide (lent, et on entend
 son pied racler), le rampant se hisse sur ses longs bras au ras du sol (à peine audible ; quand il
 entend du bruit tout près, il hurle et se cabre un instant avant de bondir, plus vite qu'on ne
@@ -94,7 +103,11 @@ marche, moins vite qu'on ne court), le saccadé se fige net puis bondit. Leur d�
 Le client de la 208 dort sur son lit, juste à côté du radio-réveil (`asleep`) : endormi, il
 n'entend qu'à 40 % de la portée normale. Accroupi, on passe ; en marchant tout près, il remue
 deux secondes, se lève sans se presser et va voir. Après 20 s sans rien entendre, il regagne
-son lit et se recouche (`SLEEPER` de `config.js`).
+son lit et se recouche. Trois clients sont restés assis au rez-de-chaussée (`seated`) : sur le
+canapé du salon, dans un fauteuil près de l'ascenseur, sur un tabouret du bar. Ils ne dorment
+pas et entendent comme les autres ; au premier bruit, ils relèvent la tête, se lèvent en une
+seconde et demie et vont voir, puis reviennent s'asseoir après 30 s de calme (`RESTING` de
+`config.js`).
 
 Inventaire : une barre en bas de l'écran. À gauche, à part, les objets du scénario (lampe,
 clés, fusible, bip) : on ne les choisit pas, ils servent d'eux-mêmes (une clé reste dans sa
@@ -123,7 +136,7 @@ joue ; un emplacement libre accueille un nouveau joueur, qui se nomme avant d'en
 manette, il garde le nom proposé). Un profil se renomme ou se supprime depuis l'écran titre.
 
 Sauvegarde : automatique à chaque arrivée sur un étage, ou depuis l'écran de pause (Échap),
-dans le profil qui joue. À l'écran titre, ce profil propose alors de continuer la partie ou d'en
+dans le profil qui joue (la charge de la lampe en fait partie). À l'écran titre, ce profil propose alors de continuer la partie ou d'en
 commencer une nouvelle ; les codes tirés au hasard sont gardés avec la partie. Une partie qui ne
 se relit pas (format d'une autre version, données abîmées) est signalée à l'écran titre.
 
@@ -131,7 +144,7 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
 
 - `src/levels.js` : seule source du niveau. Cartes ASCII des sept niveaux, chambres et leur
   aménagement (`ROOM_LAYOUTS`, décrit une fois dans le repère de la pièce), meubles
-  (`FURNITURE` : modèle et échelle), accessoires, lumières, monstres, caméras.
+  (`FURNITURE` : modèle et échelle), accessoires, prises de courant, lumières, monstres, caméras.
   `node tools/verifier-niveaux.mjs` vérifie que tout reste accessible à pied, que la cage
   d'escalier et la gaine sont bien empilées, que les meubles ne bouchent rien ni ne mordent sur
   les murs, et que ce qui est posé en hauteur a un meuble dessous.
@@ -162,7 +175,8 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
 - `src/audio.js` : tout le son est procédural (Web Audio, spatialisé, étouffé par les murs).
   De temps en temps, un bruit lointain de l'hôtel (plancher, gonds, pas à l'étage du dessus,
   tuyauterie, porte qui claque, charpente qui gémit) que les monstres n'entendent pas.
-- `src/monster.js`, `walker.js` : IA des monstres aveugles (errance, ronde ou garde, démarche).
+- `src/monster.js`, `walker.js` : IA des monstres aveugles (errance, ronde ou garde, démarche,
+  repos au lit ou sur un siège).
 - `src/story.js` : interactions, énigmes, appels. `src/puzzle.js` : les codes tirés à chaque
   partie. `src/inventory.js` : objets portés. `src/save.js` : profils et sauvegardes (`localStorage`). `src/title-menu.js` : choix du
   joueur à l'écran titre. `src/lines.json` : les répliques. `src/game.js` : boucle, états, étages.

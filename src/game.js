@@ -3,7 +3,7 @@
 // même temps (leurs monstres rôdent et entendent les téléphones) ; seul celui du joueur
 // est dessiné et s'entend.
 import * as THREE from 'three';
-import { ATMOSPHERE, GAIT, INVENTORY, MONSTER, NOISE, PHONE, PLAYER, RENDER, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
+import { ATMOSPHERE, FLASHLIGHT, GAIT, INVENTORY, MONSTER, NOISE, PHONE, PLAYER, RENDER, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
 import { Dust } from './atmosphere.js';
 import { ITEMS, Inventory } from './inventory.js';
 import { LEVELS, START_FLOOR } from './levels.js';
@@ -114,6 +114,13 @@ export class Game {
     /** Animations en cours (`tween`). */
     this.tweens = [];
     this.noiseLevel = 0;
+    /**
+     * La lampe en charge : `{ socket, wasOn }`, la prise où elle est branchée (un objet de
+     * `floor.sockets`) et si elle était allumée avant ; null quand elle ne charge pas.
+     */
+    this.charging = null;
+    /** Vrai une fois le joueur prévenu que la batterie faiblit, jusqu'à la prochaine recharge. */
+    this.lowBatteryWarned = false;
     this.powered = false;
     this.stats = { deaths: 0, thrown: 0, startedAt: 0 };
     /** Emplacement du profil qui joue (save.js), choisi à l'écran titre ; null sans stockage. */
@@ -139,7 +146,7 @@ export class Game {
     floor.occluders.push(...floor.elevator.occluders);
     floor.passable = (cx, cz) =>
       floor.grid.walkable(cx, cz) && (floor.elevator.isOpen || !floor.elevator.containsCell(cx, cz));
-    const shared = { grid: floor.grid, passable: floor.passable, beds: floor.beds, audio: this.audio, group: floor.group };
+    const shared = { grid: floor.grid, passable: floor.passable, beds: floor.beds, seats: floor.seats, audio: this.audio, group: floor.group };
     floor.monsters = level.monsters.map((def) => new Monster({ ...def, ...shared }));
     floor.zones = buildZoneMap(floor.grid, level.darkRooms);
     /** Tout ce qui éclaire l'étage (lighting.js) : ses plafonniers et la cabine de l'ascenseur. */
@@ -282,6 +289,78 @@ export class Game {
     this.emitNoise(door.position, NOISE.door, { fromPlayer: true });
   }
 
+  /**
+   * Branche la lampe sur la prise `socket` (un objet de `floor.sockets`) : éteinte, elle se
+   * recharge tant que le joueur reste à portée du cordon (FLASHLIGHT.cord). Le clic s'entend
+   * un peu, comme celui de l'interrupteur.
+   */
+  plugFlashlight(socket) {
+    this.#stopCharging();
+    this.charging = { socket, wasOn: this.player.flashlightOn };
+    this.player.setFlashlight(false);
+    this.#clickFlashlight(socket.position);
+  }
+
+  /** Débranche la lampe, qui se rallume si elle était allumée quand on l'a branchée. */
+  unplugFlashlight() {
+    const { position } = this.charging.socket;
+    this.#stopCharging();
+    this.#clickFlashlight(position);
+  }
+
+  /** Fin de la charge, sans un bruit : la lampe redevient ce qu'elle était avant d'être branchée. */
+  #stopCharging() {
+    if (!this.charging) return;
+    const { wasOn } = this.charging;
+    this.charging = null;
+    this.player.setFlashlight(wasOn);
+  }
+
+  /** Le clic de la lampe (interrupteur, prise), au point `at`. */
+  #clickFlashlight(at) {
+    this.audio.click();
+    this.emitNoise(at, NOISE.flashlight, { fromPlayer: true });
+  }
+
+  /** Allume ou éteint la lampe ; en charge, la débranche allumée ; à plat, il n'y a que le clic. */
+  #toggleFlashlight() {
+    const { player } = this;
+    if (this.charging) {
+      this.charging.wasOn = true;
+      this.unplugFlashlight();
+      return;
+    }
+    if (player.battery === 0) this.hud.toast('La batterie de la lampe est à plat. Recharge-la sur une prise de courant.', 4);
+    else player.setFlashlight(!player.flashlightOn);
+    this.#clickFlashlight(player.position);
+  }
+
+  /**
+   * La lampe s'use allumée et se recharge branchée ; pleine, ou le joueur parti trop loin de
+   * la prise, elle se débranche.
+   */
+  #updateFlashlight(dt, time) {
+    const { player, hud } = this;
+    if (this.charging) {
+      const { x, z } = this.charging.socket.position;
+      if (Math.hypot(player.position.x - x, player.position.z - z) > FLASHLIGHT.cord) {
+        this.unplugFlashlight();
+        hud.toast('Tu t\'éloignes de la prise : la lampe se débranche.', 3);
+      } else if (player.chargeFlashlight(dt)) {
+        this.unplugFlashlight();
+        hud.toast('La lampe est chargée.', 3);
+      }
+      if (player.battery > FLASHLIGHT.low) this.lowBatteryWarned = false;
+      return;
+    }
+    if (player.drainFlashlight(dt, time)) {
+      hud.toast('La lampe s\'éteint : batterie à plat. Recharge-la sur une prise de courant.', 5);
+    } else if (player.flashlightOn && player.battery < FLASHLIGHT.low && !this.lowBatteryWarned) {
+      this.lowBatteryWarned = true;
+      hud.toast('La lampe faiblit. Recharge-la sur une prise de courant : il y en a dans chaque chambre.', 5);
+    }
+  }
+
   /** Prend la main sur les caméras de l'hôtel depuis la console, sur la dernière consultée. */
   enterCamera() {
     this.state = 'camera';
@@ -421,7 +500,7 @@ export class Game {
   // --- Sauvegarde ---------------------------------------------------------------
 
   /**
-   * Enregistre la partie là où se tient le joueur : étage, position, inventaire, portes,
+   * Enregistre la partie là où se tient le joueur : étage, position, inventaire, lampe, portes,
    * courant, rideau, avancement du scénario et codes tirés pour cette partie. Les monstres
    * n'y sont pas : à la reprise, ils retournent à leur poste. Renvoie un message d'erreur, ou null.
    */
@@ -434,6 +513,8 @@ export class Game {
         floor: this.floor.index,
         player: { x, z, yaw: this.player.yaw },
         inventory: this.inventory.save(),
+        // Sauvée en charge, la lampe se retrouve débranchée, dans l'état d'avant.
+        lamp: { battery: this.player.battery, on: this.charging ? this.charging.wasOn : this.player.flashlightOn },
         doors: this.floors.map((floor) => floor.doors.map((door) => ({ closed: !door.isOpen, locked: door.locked }))),
         powered: this.powered,
         shutters: this.floors.map((floor) => Boolean(floor.shutter?.opening)),
@@ -465,7 +546,10 @@ export class Game {
     this.player.teleport(x, z, yaw, floor.grid.heightAt(x, z));
     this.#saveCheckpoint();
     this.inventory.restore(data.inventory);
-    this.player.setFlashlight(this.inventory.has(ITEMS.flashlight.id));
+    const { battery, on } = data.lamp ?? {};
+    if (!(battery >= 0 && battery <= 1)) throw new Error('charge de la lampe illisible dans la sauvegarde');
+    this.player.battery = battery;
+    this.player.setFlashlight(on === true && this.inventory.has(ITEMS.flashlight.id));
     data.doors.forEach((doors, i) => {
       if (doors.length !== this.floors[i].doors.length) throw new Error(`sauvegarde faite sur un autre plan du ${LEVELS[i].name}`);
       doors.forEach((state, j) => this.floors[i].doors[j].restore(state));
@@ -609,6 +693,7 @@ export class Game {
         this.#bashDoors(f);
       }
       this.#updatePhones(dt, time);
+      this.#updateFlashlight(dt, time);
       this.#updateProjectiles(dt);
       this.#checkTriggers();
       this.story.update(dt);
@@ -626,6 +711,7 @@ export class Game {
     this.hud.setNoise(this.noiseLevel);
     this.hud.setObjective(this.story.objective());
     this.hud.setInventory(this.inventory);
+    this.hud.setBattery(this.inventory.has(ITEMS.flashlight.id) ? this.player.battery : null, this.charging !== null, FLASHLIGHT.low);
   }
 
   #updatePlayer(dt, look) {
@@ -635,11 +721,7 @@ export class Game {
     this.player.look(look);
     this.player.update(dt, input, grid, elevator.blockers(), (gait, pace) => this.#footstep(gait, pace));
     this.#takeStairs(before);
-    if (input.consumePressed('KeyF', 'PadX') && this.inventory.has(ITEMS.flashlight.id)) {
-      this.player.setFlashlight(!this.player.flashlightOn);
-      this.audio.click();
-      this.emitNoise(this.player.position, NOISE.flashlight, { fromPlayer: true });
-    }
+    if (input.consumePressed('KeyF', 'PadX') && this.inventory.has(ITEMS.flashlight.id)) this.#toggleFlashlight();
     this.#browseInventory();
     if (input.consumePressed('Mouse2', 'KeyG', 'PadRT')) this.#throw();
     if (input.consumePressed('KeyH', 'PadY')) this.hud.toggleHelp();
@@ -992,6 +1074,7 @@ export class Game {
 
   async #die(monster) {
     this.state = 'dead';
+    this.#stopCharging();
     this.#leaveCamera();
     this.overlay = null;
     this.hud.hideOverlays();
@@ -1025,6 +1108,8 @@ export class Game {
 
   #setFloor(floor) {
     this.floor = floor;
+    // La prise où chargeait la lampe est restée sur l'étage qu'on quitte.
+    this.#stopCharging();
     // Toutes les ombres de l'étage seront refaites au prochain rendu (`changed` par défaut).
     this.#showOnly(floor);
     this.#clearProjectiles();

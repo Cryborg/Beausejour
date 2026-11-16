@@ -44,8 +44,10 @@ vérifient ne tient pas, ou quand ils ne peuvent pas conclure.
 `node tools/verifier-niveaux.mjs`, sans navigateur. Après toute modification de carte,
 d'aménagement, de meuble ou d'accessoire. Il vérifie que la cage d'escalier et la gaine sont
 empilées, que les meubles existent et ne mordent pas sur les murs, que ce qui est posé en
-hauteur a un meuble dessous, que tout ce que le joueur doit atteindre l'est à pied (toutes
-portes ouvertes), que les monstres atteignent leurs rondes et les téléphones.
+hauteur a un meuble dessous, que tout ce que le joueur doit atteindre (prises de courant
+comprises) l'est à pied, toutes portes ouvertes, que les monstres atteignent leurs rondes et
+les téléphones. Il ne vérifie pas qu'un dormeur ou un client assis se lève dans sa case : c'est
+le jeu qui le refuse au démarrage, donc le robot ou une capture qui échouent.
 
 Lecture : « Tout est accessible. » et sortie 0, sinon la liste des fautes. Limites : il ne
 connaît des meubles que leur boîte englobante, pas leur vrai plateau ; il raisonne toutes portes
@@ -55,7 +57,8 @@ ouvertes, sans l'ordre du scénario (c'est le travail du robot).
 
 `node tools/capturer.mjs <dossier> [--graine <n>] [vue...]` : une capture `<dossier>/<nom>.png`
 par vue (toutes les vues de référence sans argument), en 1280 × 720, WebGL logiciel. La partie
-n'est pas lancée : écran titre masqué, monstres posés à leur poste, rien ne bouge.
+n'est pas lancée : écran titre masqué, monstres posés à leur poste (couchés ou assis pour ceux
+qui se reposent), rien ne bouge.
 `--graine` fixe `Math.random` (sinon les taches, dalles et teintes changent d'une capture à
 l'autre). Les erreurs de la console sont affichées.
 
@@ -136,8 +139,9 @@ génération de voix). L'outil affiche la charge moyenne de la machine et prévi
 Joue la partie du réveil à la sortie du parking : entrée par l'écran titre (nouveau joueur),
 téléphone de la 304, lampe, escalier jusqu'au rez-de-chaussée, mot de Nina, registre, clé
 307, sac à dos, appel de Nina, post-it, radio-réveil, tableau et coffre de la 208, clé 105,
-bip de la 105, fusible de la 307, clés 410 et de manœuvre, digicode, fusible et levier du 5e,
-ascenseur jusqu'au parking, rideau, sortie.
+bip de la 105, fusible de la 307, recharge de la lampe sur la prise la plus proche (sa batterie
+a baissé depuis qu'il l'a prise ; il attend qu'elle soit pleine et se rallume), clés 410 et de
+manœuvre, digicode, fusible et levier du 5e, ascenseur jusqu'au parking, rideau, sortie.
 
 Il pilote le jeu par `window.hotel` (`?debug`), mais agit comme un joueur : il se place
 devant un objet, le vise, attend que l'invite à l'écran le propose (`[E] Prendre la lampe de

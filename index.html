@@ -29,8 +29,11 @@
     <div id="subtitle"></div>
     <div id="hotbar"><div id="hotbar-name"></div><div id="hotbar-bar"><div id="hotbar-quest"></div><div id="hotbar-slots"></div></div></div>
     <aside id="help" hidden><h3>Commandes</h3></aside>
-    <div id="help-hint"><span data-device="keyboard">H</span><span data-device="pad"><span data-pad-button="PadY"></span></span> : commandes</div>
-    <div id="noise"><span>Bruit</span><div class="bar"><div id="noise-fill"></div></div></div>
+    <div id="gauges">
+      <div id="help-hint"><span data-device="keyboard">H</span><span data-device="pad"><span data-pad-button="PadY"></span></span> : commandes</div>
+      <div id="battery" class="gauge" hidden><span>Lampe</span><div class="bar"><div id="battery-fill"></div></div></div>
+      <div id="noise" class="gauge"><span>Bruit</span><div class="bar"><div id="noise-fill"></div></div></div>
+    </div>
   </div>
 
   <div id="camera-view" hidden>
@@ -80,7 +83,7 @@
       <li><b>Maj</b> courir (bruyant)</li>
       <li><b>C</b> s'accroupir ou se relever (silencieux)</li>
       <li><b>E</b> interagir</li>
-      <li><b>F</b> lampe torche</li>
+      <li><b>F</b> lampe torche (se recharge sur les prises)</li>
       <li><b>Clic droit / G</b> lancer un objet (diversion)</li>
       <li><b>Molette · 1 à 0</b> choisir un objet de l'inventaire</li>
       <li><b>H</b> afficher ou cacher les commandes</li>
@@ -92,7 +95,7 @@
       <li><b><span data-pad-button="PadLT"></span> (maintenue)</b> courir (bruyant)</li>
       <li><b><span data-pad-button="PadB"></span></b> s'accroupir ou se relever (silencieux)</li>
       <li><b><span data-pad-button="PadA"></span></b> interagir</li>
-      <li><b><span data-pad-button="PadX"></span></b> lampe torche</li>
+      <li><b><span data-pad-button="PadX"></span></b> lampe torche (se recharge sur les prises)</li>
       <li><b><span data-pad-button="PadRT"></span></b> lancer un objet (diversion)</li>
       <li><b><span data-pad-button="PadLB"></span> / <span data-pad-button="PadRB"></span> · croix</b> choisir un objet de l'inventaire</li>
       <li><b><span data-pad-button="PadY"></span></b> afficher ou cacher les commandes</li>

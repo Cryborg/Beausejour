@@ -55,13 +55,13 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 - **`game.js` fait la mécanique, `story.js` raconte.** Interactions, répliques, énigmes et
   objectifs se branchent dans `story.js` via l'API de `Game` (`addInteractable`, `addTrigger`,
   `emitNoise`, `openNote`, `openKeypad`, `openChoice`, `tween`, `ringPhone`, `answerPhone`, `carry`, `enterCamera`,
-  `ride`, `restorePower`, `openShutter`, `escape`).
+  `plugFlashlight`, `unplugFlashlight`, `ride`, `restorePower`, `openShutter`, `escape`).
 - **Mort et reprise** : le joueur reprend là où il est arrivé sur l'étage (escalier ou
   ascenseur, `#saveCheckpoint`), avec ce qu'il porte ; les monstres de l'étage retournent à leur
   poste. Les étages ne sont pas reconstruits : portes ouvertes et objets pris le restent.
 - **Sauvegarde** (`save.js`, `Game.saveGame`) : automatique à l'arrivée sur un étage, ou depuis
-  la pause. Elle tient en données simples : étage et position, inventaire, état des portes,
-  courant, rideaux, et ce que `story.js` déclare (`save` / `restore` : drapeaux, objets pris,
+  la pause. Elle tient en données simples : étage et position, inventaire, lampe (charge,
+  allumée ou non), état des portes, courant, rideaux, et ce que `story.js` déclare (`save` / `restore` : drapeaux, objets pris,
   par nom stable `rang:libellé`). Tout nouvel état du scénario passe par là, sinon il se perd
   au rechargement. Une sauvegarde illisible est signalée à l'écran titre, jamais ignorée.
   Jusqu'à `PROFILE_COUNT` profils de joueur, chacun son nom et sa partie : l'écran titre
@@ -70,6 +70,14 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   à gauche de la barre, jamais choisis ni limités : ils servent d'eux-mêmes, et celui qu'on
   utilise pour de bon (clé dans sa serrure, fusible) sort de l'inventaire. Les objets à lancer
   ont `INVENTORY.slots` cases (`bagSlots` avec le sac à dos) ; on lance celui de la case choisie.
+- **Lampe torche** : sa batterie vit dans `Player` (`battery`, de 0 à 1), ses réglages dans
+  `FLASHLIGHT` de `config.js`. Elle s'use allumée, dans `ACTIVE_STATES`, et se recharge sur une
+  prise de courant : `Game.charging` dit sur laquelle elle est branchée, éteinte, tant que le
+  joueur reste à portée du cordon. Les prises se déclarent dans `levels.js` (`roomSocket` dans
+  un gabarit de chambre, `socket` sur un mur de l'étage, toutes à `SOCKET_HEIGHT`) et se
+  retrouvent dans `floor.sockets` ; une dans chaque chambre et chaque local, les autres là où
+  passent les monstres (hall, bar, parking). Pas de prise dans un couloir ni sur le palier de
+  l'ascenseur : Franck ne trouve pas ça logique. Le vérificateur exige qu'on les atteigne à pied.
 - **Machine à états de `Game`** : `title`, `play`, `overlay` (note, clavier, choix), `camera`,
   `cutscene`, `paused`, `dead`, `won`. Le monde vit dans `ACTIVE_STATES` uniquement.
   Perdre la capture de la souris dans un de ces états met en pause.
@@ -142,6 +150,16 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 5. Une seule réplique parle à la fois : `voice.js` attend la fin réelle de la lecture. Une
    réplique `essential` (le code de Nina) n'est jamais abandonnée : coupée, elle reprend
    depuis son début.
+6. Un monstre au repos (`asleep` dans un lit, `seated` sur un siège ; `RESTING` de `config.js`,
+   états `rest`, `stir`, `rise`, `settle` de `monster.js`) se repose sur le meuble le plus
+   proche de sa case : un lit (`bed` de `FURNITURE`) ou un siège (`seat` : `front`, il s'en
+   lève par devant ; `side`, il en descend sur le côté, comme d'un tabouret de bar). Il se met
+   debout à 35 cm du bord du meuble, et ce point doit tomber dans sa case, qui doit rester
+   franchissable (son centre à plus de `WALKER_RADIUS` de tout meuble) : le bord avant d'un
+   canapé s'arrête donc à 30 cm au moins du centre de la case où l'on se lève, et la table
+   basse aussi. Sinon le jeu refuse de démarrer, le nom du monstre dans le message. Assis, il a
+   les pieds au sol : la pente de ses cuisses se règle sur la hauteur de l'assise, mesurée sur
+   le modèle là où il pose le bassin (`topAt` de `world.js`, `edgePose` de `characters.js`).
 
 ## Rendu : les normes
 
@@ -287,6 +305,8 @@ d'images et mesure, monde découpé en pièces, matières déclarées, modèles)
   d'une déclaration s'y ajoute (un tapis, une télé sur un bureau).
 - Un objet posé en hauteur (`y` entre 0,3 et 1,3 m, sans `face`) doit avoir un meuble dessous,
   et un objet à lancer posé au sol ne touche aucun meuble : le vérificateur contrôle les deux.
+  Un objet de chambre fixé au mur à ces hauteurs (une prise) se déclare dans `WALL_MOUNTED`
+  du vérificateur.
   Pour poser un objet sur un meuble, viser son plateau (`node tools/mesurer-modeles.mjs` donne
   la hauteur ; `y` = hauteur × échelle) ; un objet posé (`y` ou `offset`) n'est pas éparpillé
   au hasard (`THROW.scatter`).
@@ -354,12 +374,14 @@ Les outils servent le dépôt eux-mêmes ; `--url http://localhost:8765` vise `.
 - Pour afficher un autre étage depuis la console : changer `hotel.floor` et la visibilité des
   groupes (`f.group.visible`). Le jeu éclaire `hotel.floor` de lui-même à chaque image.
 - Un monstre ne prend son poste qu'à sa première mise à jour, qui demande le son : hors
-  partie, il reste invisible à l'origine. `capturer.mjs` pose son corps lui-même.
+  partie, il reste invisible à l'origine. `capturer.mjs` pose son corps lui-même (couché ou
+  assis pour un monstre au repos).
 - Vérifier la syntaxe sans navigateur : `node --input-type=module --check < src/fichier.js`.
 
 ## État et pistes
 
 Jouable de bout en bout (réveil, réception, appel de Nina, clés, coffre, courant, ascenseur,
-parking), non équilibré au-delà de parties de test. Pistes : équilibrage des rondes,
+parking), non équilibré au-delà de parties de test (autonomie de la lampe et clients assis du
+rez-de-chaussée compris). Pistes : équilibrage des rondes,
 compatibilité mobile, d'autres appels du gérant, une fin alternative (sauver
 Nina).

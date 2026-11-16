@@ -26,6 +26,8 @@ export class Hud {
       hotbarSlots: $('hotbar-slots'),
       hotbarName: $('hotbar-name'),
       noiseFill: $('noise-fill'),
+      battery: $('battery'),
+      batteryFill: $('battery-fill'),
       note: $('note'),
       noteTitle: $('note-title'),
       noteBody: $('note-body'),
@@ -148,6 +150,23 @@ export class Hud {
     this.cache.set('noise', width);
     this.el.noiseFill.style.width = width;
     this.el.noiseFill.classList.toggle('loud', level > 0.6);
+  }
+
+  /**
+   * Jauge de la lampe : `level` de 0 à 1, la charge de sa batterie, ou null tant que le joueur
+   * n'a pas la lampe (jauge masquée) ; rouge quand elle faiblit (sous `low`), verte et
+   * battante quand elle est en charge (`charging`).
+   */
+  setBattery(level, charging, low) {
+    const signature = level === null ? '' : `${Math.round(level * 100)}|${charging}`;
+    if (this.cache.get('battery') === signature) return;
+    this.cache.set('battery', signature);
+    const { battery, batteryFill } = this.el;
+    battery.hidden = level === null;
+    if (level === null) return;
+    batteryFill.style.width = `${Math.round(level * 100)}%`;
+    batteryFill.classList.toggle('charging', charging);
+    batteryFill.classList.toggle('low', !charging && level < low);
   }
 
   /** `fear` de 0 à 1 : resserre le vignettage quand un monstre approche. */

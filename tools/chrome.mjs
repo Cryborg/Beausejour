@@ -385,8 +385,14 @@ export const SHOW_VIEW = ({ floor, cx, cz, yaw, pitch, torch, backup }) => `
   for (const f of hotel.floors) f.group.visible = f === floor;
   hotel.floor = floor;
   // Les monstres ne prennent leur poste qu'à leur première mise à jour, qui demande le son
-  // (pas démarré ici) : on y pose leur corps, debout, sans pose de marche.
+  // (pas démarré ici) : on y pose leur corps, debout, sans pose de marche ; couché ou assis
+  // pour ceux qui se reposent (dormeur, client assis).
+  const { poseAtRest } = await import('/src/characters.js');
   for (const monster of floor.monsters) {
+    if (monster.perch) {
+      poseAtRest(monster.body, 1, monster.perch, { time: 0 });
+      continue;
+    }
     const { x, z } = monster.position;
     monster.body.root.position.set(x, floor.grid.heightAt(x, z), z);
   }

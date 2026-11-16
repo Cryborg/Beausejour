@@ -222,6 +222,31 @@ export function installStory(game) {
     });
   }
 
+  /** Prises de courant : on y branche la lampe pour la recharger, on l'en débranche. */
+  function installSockets(floor) {
+    for (const socket of floor.sockets) {
+      const pluggedHere = () => game.charging?.socket === socket;
+      game.addInteractable(floor, socket, {
+        label: () => {
+          if (!holds(ITEMS.flashlight.id)) return 'Prise de courant';
+          if (pluggedHere()) return 'Débrancher la lampe';
+          return game.player.battery < 1 ? 'Recharger la lampe' : 'Prise de courant (la lampe est chargée)';
+        },
+        use: () => {
+          if (!holds(ITEMS.flashlight.id)) game.hud.toast('Une prise de courant. Tu n\'as rien à y brancher.', 3);
+          else if (pluggedHere()) game.unplugFlashlight();
+          else if (game.player.battery === 1) game.hud.toast('La batterie de la lampe est déjà pleine.', 3);
+          else {
+            game.plugFlashlight(socket);
+            if (spoken.has('chargeTip')) return;
+            spoken.add('chargeTip');
+            game.hud.toast(`La lampe charge, éteinte : reste près de la prise. ${game.input.label('interact')} ou ${game.input.label('flashlight')} pour la débrancher.`, 6);
+          }
+        },
+      });
+    }
+  }
+
   /** Téléphones : décrocher quand ça sonne, sinon composer un numéro. */
   function installPhones(floor) {
     for (const phone of floor.phones) {
@@ -409,7 +434,7 @@ export function installStory(game) {
     pickup(floor, prop(floor, 'flashlight'), 'Prendre la lampe de poche', ITEMS.flashlight, () => {
       game.player.setFlashlight(true);
       const { input } = game;
-      game.hud.toast(`${input.label('flashlight')} : allumer ou éteindre la lampe (un léger clic). ${input.label('browse')} : parcourir ce que tu portes.`, 5);
+      game.hud.toast(`${input.label('flashlight')} : allumer ou éteindre la lampe (un léger clic). Sa batterie s'use : elle se recharge sur les prises de courant, il y en a une dans chaque chambre. ${input.label('browse')} : parcourir ce que tu portes.`, 9);
     });
     pickup(floor, prop(floor, 'fuse'), 'Prendre le fusible de l\'ascenseur', ITEMS.fuse, () => once('fuse'));
   }
@@ -580,6 +605,7 @@ export function installStory(game) {
     installDoors(floor);
     installThrowables(floor);
     installPhones(floor);
+    installSockets(floor);
     installElevator(floor);
     FLOOR_STORIES[LEVELS[floor.index].label]?.(floor);
     for (const monster of floor.monsters) {

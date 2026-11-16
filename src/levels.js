@@ -30,7 +30,8 @@
 // défaut (boiteux `limp`, rampant `crawl`, saccadé `jerky` ; voir MONSTER_GAITS de config.js).
 // `asleep` : il dort, couché dans le lit qui borde sa case ; il s'en lève de ce côté-là. Un
 // bruit tout près le réveille ; il se lève, va voir, et se recouche après un moment de calme
-// (SLEEPER de config.js).
+// (RESTING de config.js). `seated` : un client assis sur le siège qui borde sa case (`seat` de
+// FURNITURE) ; un bruit le fait se lever et aller voir, puis il revient s'asseoir.
 //
 // `darkRooms` : rectangles de cases (bornes comprises) où la lumière d'ambiance ne porte pas :
 // seule la lampe torche, ou une lampe allumée dans la pièce, y éclaire (voir lighting.js).
@@ -41,12 +42,19 @@
 // (`f`), qui donne le modèle et son échelle. `angle` (degrés) les fait pivoter, `tint`
 // (couleur multipliée) les assombrit. Posés, ils bloquent le passage par leur empreinte au sol,
 // sauf `solid: false` (tapis, rideaux, lustre), sans jamais arrêter le son ni la vue.
+//
+// Prises de courant (`socket`, `roomSocket` dans un gabarit de chambre) : on y recharge la lampe
+// torche. Il y en a une dans chaque chambre et chaque local, et d'autres sur les murs du hall,
+// du restaurant et du parking, dont certaines sur la ronde d'un monstre ou près d'un client
+// assis. Jamais dans un couloir : Franck ne trouve pas ça logique.
 
 /**
  * Mobilier tiré des modèles 3D : fichier, échelle qui le ramène à sa taille réelle, et
  * `turn` (degrés) qui tourne sa face avant vers +z (vers la porte, dans une chambre).
  * `solid: false` : il ne bloque rien (posé à plat, ou suspendu). `bed` : un lit, où un dormeur
- * peut se coucher (sa face avant est le pied du lit).
+ * peut se coucher (sa face avant est le pied du lit). `seat` : un siège, où un client peut
+ * s'asseoir, tourné vers sa face avant ; il s'en lève par devant (`front`) ou en descend sur
+ * le côté, vers le +x du meuble (`side` : un tabouret devant son comptoir).
  */
 export const FURNITURE = {
   // Les modèles de 3dassets.dev sont à leur taille réelle, la face avant vers +z : échelle
@@ -60,8 +68,8 @@ export const FURNITURE = {
   dresser: { model: 'dresser', scale: 1, turn: 0 },
   desk: { model: 'writing-desk', scale: 1, turn: 0 },
   chair: { model: 'dining-chair', scale: 1, turn: 0 },
-  wingChair: { model: 'armchair', scale: 1.15, turn: 0 },
-  armchair: { model: 'armchair-lounge', scale: 1, turn: 0 },
+  wingChair: { model: 'armchair', scale: 1.15, turn: 0, seat: 'front' },
+  armchair: { model: 'armchair-lounge', scale: 1, turn: 0, seat: 'front' },
   lamp: { model: 'floor-lamp', scale: 1.1, turn: 0 },
   tv: { model: 'crt-tv', scale: 0.9, turn: 0, solid: false },
   rug: { model: 'rug-wool', scale: 1, turn: 90, solid: false },
@@ -72,14 +80,14 @@ export const FURNITURE = {
   duffel: { model: 'duffel-bag', scale: 0.85, turn: 0 },
   backpack: { model: 'backpack', scale: 1.1, turn: 0 },
   curtains: { model: 'curtains-rail', scale: 1.2, turn: 0, solid: false },
-  sofa: { model: 'sofa-lobby', scale: 1, turn: 0 },
-  sofaBlue: { model: 'sofa-three-seat', scale: 0.85, turn: 0 },
+  sofa: { model: 'sofa-lobby', scale: 1, turn: 0, seat: 'front' },
+  sofaBlue: { model: 'sofa-three-seat', scale: 0.85, turn: 0, seat: 'front' },
   /** Module de comptoir de 1,2 m : on en aligne deux. Son plateau couvre le côté client (+z). */
   counter: { model: 'bar-counter', scale: 1, turn: 0 },
   chandelier: { model: 'chandelier', scale: 1.4, turn: 0, solid: false },
   clockTall: { model: 'grandfather-clock', scale: 1.5, turn: 0 },
   tableRound: { model: 'table-round', scale: 1, turn: 0 },
-  barStool: { model: 'bar-stool', scale: 1, turn: 0 },
+  barStool: { model: 'bar-stool', scale: 1, turn: 0, seat: 'side' },
   tableLong: { model: 'table-dining', scale: 1, turn: 90 },
   fridge: { model: 'fridge', scale: 1.1, turn: 0 },
   washer: { model: 'washer', scale: 1.1, turn: 0 },
@@ -102,6 +110,18 @@ export const FURNITURE = {
   candle: { model: 'candle', scale: 1, turn: 0, solid: false },
 };
 
+/** Hauteur (m) des prises de courant : au-dessus de la cimaise, à portée de main. */
+const SOCKET_HEIGHT = 1.15;
+
+/**
+ * Prise de courant d'une pièce, dans son repère (ROOM_LAYOUTS) : à 2 cm du mur qui la porte,
+ * tournée de `angle` vers l'intérieur.
+ */
+const roomSocket = (u, v, angle) => ({ type: 'socket', u, v, y: SOCKET_HEIGHT, angle });
+
+/** Prise de courant d'un étage, sur la face `face` (N, S, E, W) d'une case mur. */
+const socket = (cell, face, along = 0) => ({ type: 'socket', cell, face, y: SOCKET_HEIGHT, along });
+
 /**
  * Aménagements des chambres, dans le repère de la pièce vu depuis sa porte : `u` (m) court
  * le long du mur du couloir depuis le mur latéral côté porte, `v` (m) part du mur extérieur
@@ -115,6 +135,7 @@ export const ROOM_LAYOUTS = {
   double: {
     size: [2, 3],
     items: [
+      roomSocket(0.02, 2.2, 90),
       { f: 'bed', u: 3.0, v: 1.22 },
       { f: 'nightstand', u: 1.6, v: 0.33 },
       { type: 'phone', u: 1.49, v: 0.3, y: 0.55 },
@@ -147,6 +168,7 @@ export const ROOM_LAYOUTS = {
       { f: 'duffel', u: 3.2, v: 1.2, y: 0.72, angle: 20, solid: false },
       // Au-dessus du second lit, loin de la fenêtre (u de 0 à 2).
       { type: 'painting', u: 3.1, v: 0.03, y: 1.75, angle: 0 },
+      roomSocket(0.02, 3.0, 90),
     ],
   },
   /** Une chambre qu'on a mise à sac : lit de travers, meubles renversés, taches au sol. */
@@ -164,6 +186,7 @@ export const ROOM_LAYOUTS = {
       { type: 'stain', u: 1.8, v: 3.4, size: 1.4 },
       { type: 'stain', u: 2.8, v: 4.9, size: 0.9 },
       { type: 'scratches', u: 3.97, v: 3.0, y: 1.4, angle: -90 },
+      roomSocket(0.02, 1.7, 90),
     ],
   },
   /** Chambre où l'on se réveille (la 304) : la lampe de poche est un accessoire de l'étage, sur le bureau. */
@@ -182,6 +205,7 @@ export const ROOM_LAYOUTS = {
       { f: 'rug', u: 2.0, v: 3.1, y: 0.025 },
       { f: 'suitcase', u: 0.32, v: 2.9, angle: 90 },
       { type: 'painting', u: 3.97, v: 1.3, y: 1.65, angle: -90 },
+      roomSocket(0.02, 2.2, 90),
     ],
   },
   /**
@@ -206,6 +230,7 @@ export const ROOM_LAYOUTS = {
       { f: 'plantTall', u: 3.65, v: 4.45 },
       { f: 'curtains', u: 1.0, v: 0.14, y: 0.25 },
       { type: 'painting', u: 0.03, v: 3.0, y: 1.75, angle: 90 },
+      roomSocket(0.02, 1.6, 90),
     ],
   },
   /**
@@ -227,6 +252,8 @@ export const ROOM_LAYOUTS = {
       { f: 'rugRound', u: 2.6, v: 1.6, y: 0.025 },
       { f: 'curtains', u: 0.14, v: 3.0, y: 0.25, angle: 90 },
       { type: 'painting', u: 5.97, v: 1.1, y: 1.65, angle: -90 },
+      // Sur le mur de la porte du salon, entre elle et la table de chevet.
+      roomSocket(4.9, 3.98, 180),
     ],
   },
   /** Lingerie d'étage : rayonnages de draps, machines, chariot de ménage. Pas de téléphone. */
@@ -241,6 +268,7 @@ export const ROOM_LAYOUTS = {
       { f: 'washer', u: 4.65, v: 0.5 },
       { f: 'linen', u: 5.2, v: 3.2, angle: 30 },
       { f: 'housekeepingTrolley', u: 2.6, v: 1.4, angle: 70 },
+      roomSocket(5.98, 2.0, -90),
     ],
   },
   /** Local technique du 5e : l'armoire électrique est un accessoire de l'étage (`panel`). */
@@ -251,6 +279,7 @@ export const ROOM_LAYOUTS = {
     items: [
       { f: 'linenShelves', u: 0.3, v: 4.2, angle: 90 },
       { f: 'ladder', u: 5.5, v: 4.5, angle: 90 },
+      roomSocket(5.98, 2.0, -90),
     ],
   },
 };
@@ -327,6 +356,10 @@ export const LEVELS = [
       { type: 'liftSign', cell: [24, 6], face: 'W', y: 1.7 },
       { type: 'sign', text: 'SORTIE VÉHICULES', cell: [13, 10], face: 'N', y: 2.5 },
       { type: 'shutterBox', id: 'shutterBox', cell: [17, 10], face: 'N', y: 1.35 },
+      // Prises : deux le long de la ronde du voiturier (murs ouest et est), une au fond.
+      socket([5, 7], 'E'),
+      socket([21, 8], 'W'),
+      socket([12, 0], 'S'),
       // Les meubles dévalés de l'escalier du rez-de-chaussée bouchent la volée.
       { f: 'tableLong', cell: [2, 4], angle: 80, offset: [0.4, 0] },
       { f: 'chair', cell: [3, 4], angle: 140 },
@@ -406,6 +439,13 @@ export const LEVELS = [
       { type: 'sign', text: 'BAGAGERIE', cell: [10, 4], face: 'S', y: 2.2 },
       { type: 'sign', text: 'RESTAURANT', cell: [8, 6], face: 'N', y: 2.2 },
       { type: 'hotelSign', cell: [16, 0], face: 'S', y: 2.35 },
+      // Prises : derrière la réception, près de l'ascenseur (sur la ronde du groom, à deux pas
+      // du client du fauteuil), au bar, au PC sécurité et à la bagagerie. Aucune dans le couloir.
+      socket([20, 0], 'S'),
+      socket([24, 4], 'W'),
+      socket([5, 8], 'E'),
+      socket([8, 3], 'W'),
+      socket([12, 3], 'W'),
       // Réception : deux comptoirs de deux modules, tableau des clés, registre. Ce qu'on y pose
       // l'est sur le plateau, côté hall (à 18 cm de l'axe du comptoir).
       { f: 'counter', cell: [15, 2], offset: [-0.6, 0.3] },
@@ -418,11 +458,16 @@ export const LEVELS = [
       { type: 'phone', id: 'receptionPhone', cell: [18, 2], offset: [0.5, 0.48], y: 1.05, number: '0' },
       { type: 'bell', id: 'bell', cell: [15, 2], offset: [-0.5, 0.48], y: 1.05 },
       // Salon du hall.
-      // Le canapé regarde le salon (la table basse, au nord), le dos à la vitrine.
-      { f: 'sofa', cell: [15, 8], angle: 180, offset: [0, 0.4] },
-      { f: 'wingChair', cell: [13, 7], angle: 120 },
-      { f: 'tableRound', cell: [15, 7], offset: [0, -0.2] },
-      { f: 'rugRound', cell: [15, 7], y: 0.025 },
+      // Le canapé regarde le salon (la table basse, au nord), le dos à la vitrine. Une cliente
+      // y est assise : son bord avant s'arrête à 30 cm de la case [15, 8], où elle se lève, et
+      // la table laisse libre l'axe de cette case.
+      { f: 'sofa', cell: [15, 9], angle: 180, offset: [0, -0.26] },
+      { f: 'wingChair', cell: [13, 8], angle: 110, offset: [0.3, -0.9] },
+      { f: 'tableRound', cell: [15, 8], offset: [0, -0.9] },
+      { f: 'rugRound', cell: [15, 8], offset: [0, -0.9], y: 0.025 },
+      // Coin lecture, entre la réception et l'ascenseur : un client dans le fauteuil, face au hall.
+      { f: 'wingChair', cell: [22, 1], offset: [0, 0.4] },
+      { f: 'lamp', cell: [22, 1], offset: [-0.75, -0.7] },
       { f: 'chandelier', cell: [16, 5], y: 2.05 },
       { f: 'clockTall', cell: [13, 1], offset: [-0.6, -0.6] },
       { f: 'plantTall', cell: [13, 9], offset: [-0.5, 0.5] },
@@ -486,13 +531,17 @@ export const LEVELS = [
       { cell: [7, 9], type: 'bottle', y: 1.05, offset: [0, 0.12] },
       { cell: [7, 9], type: 'bottle', y: 1.05, offset: [0.65, 0.12] },
       { cell: [10, 7], type: 'vase', y: 0.72 },
-      { cell: [15, 7], type: 'vase', y: 0.72, offset: [0.25, -0.35] },
+      { cell: [15, 8], type: 'vase', y: 0.72, offset: [0.25, -1.25] },
       { cell: [18, 2], type: 'mug', y: 1.05, offset: [0, 0.5] },
     ],
     darkRooms: [{ x: [9, 11], z: [1, 3] }],
     monsters: [
       { look: 'groom', name: 'le groom', cell: [18, 5], route: [[14, 4], [22, 5], [19, 9], [14, 8]] },
       { look: 'chef', name: 'le cuisinier', cell: [9, 8], sensitivity: 1.1 },
+      // Les clients restés là où la nuit les a pris : assis, ils se lèvent au premier bruit.
+      { look: 'tourist', name: 'la cliente du salon', cell: [15, 8], seated: true },
+      { look: 'bather', name: 'le client du fauteuil', cell: [22, 2], seated: true },
+      { look: 'tourist', name: 'le client du bar', cell: [7, 8], seated: true },
     ],
     securityCameras: [
       { place: 'HALL', cell: [24, 2], face: 'W', y: 2.6, from: [13, 1], to: [13, 9] },

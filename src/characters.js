@@ -122,6 +122,9 @@ export function buildCharacter(lookName, gait) {
     pants: material({ map: T.clothTexture(look.pants, monster) }),
   };
   const legLength = H * 0.46;
+  // La jambe : cuisse, tibia, et hauteur de la cheville au-dessus de la semelle.
+  const leg = { thigh: legLength * 0.5, foot: H * 0.035 };
+  leg.shin = legLength - leg.thigh - leg.foot;
   const torsoLength = H * 0.3;
   const headRadius = H * 0.075;
   const armLength = H * look.arm;
@@ -137,7 +140,7 @@ export function buildCharacter(lookName, gait) {
   trunk(shoulder * 0.8, shoulder * 0.74, H * 0.08, 0.62, mat.pants, hips, 0);
   trunk(shoulder * 0.82, shoulder * 0.82, H * 0.016, 0.64, DARK, hips, waist);
 
-  const legs = [-1, 1].map((side) => buildLeg(hips, side, H, legLength, build, mat.pants));
+  const legs = [-1, 1].map((side) => buildLeg(hips, side, H, leg, build, mat.pants));
 
   const torso = joint(hips, 0, waist, 0);
   // Thorax sur sa propre articulation : la respiration le gonfle sans déformer le reste.
@@ -175,8 +178,8 @@ export function buildCharacter(lookName, gait) {
     look,
     gait,
     // Cotes dont l'animation a besoin. `spine` : du bassin aux épaules ; `lowerArm` : du
-    // coude au bout des doigts recourbés.
-    size: { H, legLength, spine: waist + shoulderHeight, upperArm, lowerArm: foreArm + palm + H * 0.05 },
+    // coude au bout des doigts recourbés ; `leg` : cuisse, tibia, cheville (voir plus haut).
+    size: { H, legLength, leg, spine: waist + shoulderHeight, upperArm, lowerArm: foreArm + palm + H * 0.05 },
     seed: Math.random() * 100, // désynchronise les tics d'un monstre à l'autre
     parts: {
       hips, torso, chest, jaw,
@@ -207,10 +210,7 @@ function mergeRigidParts(root) {
   }
 }
 
-function buildLeg(hips, side, H, legLength, build, pants) {
-  const footHeight = H * 0.035;
-  const thigh = legLength * 0.5;
-  const shin = legLength - thigh - footHeight;
+function buildLeg(hips, side, H, { thigh, shin, foot: footHeight }, build, pants) {
   const leg = joint(hips, side * H * 0.052, 0, 0);
   segment(leg, thigh, H * 0.042 * build, H * 0.03 * build, pants);
   const knee = joint(leg, 0, -thigh, 0);
@@ -442,7 +442,7 @@ function walkPose({ parts: p, look, size }, { phase, stride, lean, t }, limp) {
   p.kneeR.rotation.x = kneeR;
   p.ankleL.rotation.x = -(thighL + kneeL) * 0.8;
   p.ankleR.rotation.x = -(thighR + kneeR) * 0.8;
-  // Tout est posé, pas seulement ce qui bouge en marchant : poseInBed déplace le reste.
+  // Tout est posé, pas seulement ce qui bouge en marchant : poseAtRest déplace le reste.
   p.hips.position.set(0, size.legLength * Math.cos(crouch) + (Math.abs(c) * 0.035 - limp * 0.06 * Math.max(0, s)) * stride, 0);
   p.hips.rotation.set(0, s * 0.08 * stride, limp * 0.12 * stride * s);
 
@@ -546,7 +546,7 @@ function aim(arm, hand, pole, upper, lower) {
 
 // --- Au lit ---------------------------------------------------------------------------------
 
-/** Articulations que le lever d'un dormeur fait bouger (voir poseInBed). */
+/** Articulations que le lever d'un dormeur ou d'un client assis fait bouger (voir poseAtRest). */
 const BED_JOINTS = ['hips', 'torso', 'legL', 'legR', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'armL', 'armR', 'elbowL', 'elbowR', 'head'];
 
 /** Écart d'angle de `from` à `to`, ramené entre -π et π. */
@@ -586,17 +586,37 @@ const sittingPose = ({ look }) => ({
   head: [-0.2, 0, look.tilt],
 });
 
-/** Assis au bord du lit, jambes pendantes, les mains sur les genoux. */
-const edgePose = ({ look }) => ({
-  at: [0, 0.08, 0],
-  hips: [0, 0, 0],
-  torso: [0.4, 0, 0],
-  legL: [-Math.PI / 2 + 0.15, 0, -0.1], kneeL: [Math.PI / 2 - 0.1, 0, 0], ankleL: [0, 0, 0],
-  legR: [-Math.PI / 2 + 0.15, 0, 0.1], kneeR: [Math.PI / 2 - 0.1, 0, 0], ankleR: [0, 0, 0],
-  armL: [-0.2, 0, -look.spread - 0.1], elbowL: [-0.5, 0, 0],
-  armR: [-0.2, 0, look.spread + 0.1], elbowR: [-0.5, 0, 0],
-  head: [-0.3, 0, look.tilt],
-});
+/** Assis, ses hanches sont à tant de mètres au-dessus de l'assise : il s'y enfonce un peu. */
+const HIPS_ABOVE_SEAT = 0.04;
+/**
+ * Pente des cuisses d'un personnage assis (rad sous l'horizontale), bornée : genoux un peu
+ * relevés sur un siège bas ; sur un siège trop haut (un tabouret de bar), les jambes pendent.
+ */
+const THIGH_SLOPE = [-0.4, 0.85];
+
+/**
+ * Assis au bord du lit, ou sur un siège dont l'assise est à `seatHeight` m du sol : les pieds
+ * à plat par terre, tibias d'aplomb (les cuisses descendent de ce qu'il faut pour ça), voûté,
+ * les mains sur les genoux. Il se balance à peine et sa tête va lentement d'un côté à l'autre ;
+ * `stir` (0 à 1) la lui fait relever d'un coup, par saccades : il a entendu quelque chose.
+ */
+function edgePose({ look, size }, seatHeight, stir, t) {
+  const { thigh, shin, foot } = size.leg;
+  const drop = seatHeight + HIPS_ABOVE_SEAT - shin - foot;
+  const slope = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(drop / thigh, -1, 1)), ...THIGH_SLOPE);
+  const leg = -Math.PI / 2 + slope;
+  const knee = Math.PI / 2 - slope;
+  return {
+    at: [0, HIPS_ABOVE_SEAT, 0],
+    hips: [0, 0, 0],
+    torso: [0.4 + Math.sin(t * 0.5) * 0.03 - stir * 0.15, 0, 0],
+    legL: [leg, 0, -0.1], kneeL: [knee, 0, 0], ankleL: [0, 0, 0],
+    legR: [leg, 0, 0.1], kneeR: [knee, 0, 0], ankleR: [0, 0, 0],
+    armL: [-0.2, 0, -look.spread - 0.1], elbowL: [-0.5, 0, 0],
+    armR: [-0.2, 0, look.spread + 0.1], elbowR: [-0.5, 0, 0],
+    head: [-0.3 - stir * 0.25, Math.sin(t * 0.45) * 0.18 + Math.sin(t * 9) * 0.3 * stir, look.tilt],
+  };
+}
 
 /** La pose que la démarche vient de donner (animateCharacter), debout. */
 function currentPose({ parts: p }) {
@@ -616,23 +636,28 @@ const between = (a, b, w) => ({
 });
 
 /**
- * Pose un dormeur dans son lit, ou en train d'en sortir. `rest` va de 1 (couché sur le dos) à 0
- * (debout, dans la pose que animateCharacter vient de lui donner) ; en chemin, l'une après
- * l'autre, trois étapes d'égale durée : il s'assoit dans le lit, pivote les jambes hors du lit
- * en glissant jusqu'au bord, puis se met debout. Pour se recoucher, il les refait à l'envers.
- * `anchors` : où se tient sa racine (ses pieds) couché, assis au bord et debout, { x, y, z, yaw }.
- * `stir` (0 à 1) le fait remuer, couché.
+ * Pose un monstre à sa place de repos, ou en train de la quitter. `rest` va de 1 (au repos) à 0
+ * (debout, dans la pose que animateCharacter vient de lui donner).
+ * Un dormeur (`anchors.lying`) est couché sur le dos ; en chemin, l'une après l'autre, trois
+ * étapes d'égale durée : il s'assoit dans le lit, pivote les jambes hors du lit en glissant
+ * jusqu'au bord, puis se met debout. Un client assis n'a que la dernière à faire : il est déjà
+ * au bord de son siège. Pour se réinstaller, ils les refont à l'envers.
+ * `anchors` : où se tient sa racine (ses pieds) couché (`lying`, le dormeur seul), assis
+ * (`seat`) et debout (`stand`), { x, y, z, yaw }. `stir` (0 à 1) le fait remuer, au repos.
  */
-export function poseInBed(character, rest, anchors, { stir = 0, time }) {
+export function poseAtRest(character, rest, anchors, { stir = 0, time }) {
   const t = time + character.seed;
   const u = 1 - rest;
-  const [sit, swing, stand] = [0, 1, 2].map((i) => THREE.MathUtils.smoothstep(u * 3 - i, 0, 1));
+  const stages = anchors.lying ? 3 : 1;
+  // Les étapes qu'il n'a pas à faire sont déjà faites (1).
+  const [sit, swing, stand] = [2, 1, 0].map((left) => THREE.MathUtils.smoothstep(u * stages - (stages - 1 - left), 0, 1));
+  const seatHeight = anchors.seat.y - anchors.stand.y;
   let at;
-  if (stand > 0) {
-    blendPose(character, edgePose(character), currentPose(character), stand);
+  if (swing === 1) {
+    blendPose(character, edgePose(character, seatHeight, stir, t), currentPose(character), stand);
     at = between(anchors.seat, anchors.stand, stand);
   } else if (swing > 0) {
-    blendPose(character, sittingPose(character), edgePose(character), swing);
+    blendPose(character, sittingPose(character), edgePose(character, seatHeight, 0, t), swing);
     at = between(anchors.lying, anchors.seat, swing);
   } else {
     blendPose(character, lyingPose(character, stir, t), sittingPose(character), sit);

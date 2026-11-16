@@ -453,6 +453,20 @@ export function buildWallBox(kind) {
   return addHitbox(box, 0.4, 0.5, 0.3);
 }
 
+/**
+ * Prise de courant murale : plaque blanche, puits sombre et voyant vert, qui la fait repérer
+ * dans le noir. Face vers +z, le dos au mur. Trop mince pour porter une ombre.
+ */
+export function buildSocket() {
+  const parts = new THREE.Group();
+  parts.add(block(0.086, 0.086, 0.012, MAT.ceramic, 0, 0, -0.014));
+  parts.add(turned(new THREE.CylinderGeometry(0.021, 0.021, 0.004, 16).rotateX(Math.PI / 2), MAT.black, 0, -0.004, -0.007));
+  parts.add(block(0.012, 0.012, 0.004, LED_GREEN, 0.028, 0.028, -0.007));
+  const socket = mergeByMaterial(parts);
+  for (const mesh of socket.children) mesh.castShadow = false;
+  return addHitbox(socket, 0.3, 0.3, 0.2);
+}
+
 /** Rideau métallique en tôle ondulée (`width` × `height`), son coffre en haut. */
 export function buildShutter(width, height) {
   const shutter = new THREE.Group();

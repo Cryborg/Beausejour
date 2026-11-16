@@ -164,6 +164,13 @@ const INSTALL_HELPERS = `
       return { x: c.x, y: c.y, z: c.z };
     },
 
+    /** La prise de courant de l'étage affiché la plus proche du joueur. */
+    nearestSocket() {
+      const { x, z } = hotel.player.position;
+      const distance = (socket) => Math.hypot(socket.position.x - x, socket.position.z - z);
+      return hotel.floor.sockets.toSorted((a, b) => distance(a) - distance(b))[0];
+    },
+
     /** Portes fermées du chemin (voir path), chacune avec la case d'où l'ouvrir. */
     closedDoors(cells) {
       const { grid, doors } = hotel.floor;
@@ -424,6 +431,17 @@ const STEPS = [
   ['Monter au 3e', false, () => takeStairs(true)],
   ['Ouvrir la 307 avec sa clé', false, () => use('Ouvrir la chambre 307 avec sa clé')],
   ['Prendre le fusible', true, () => use('Prendre le fusible de l\'ascenseur')],
+  ['Recharger la lampe sur la prise la plus proche', false, async () => {
+    // La lampe est allumée depuis qu'on l'a prise : sa batterie a baissé.
+    const before = await page('robot.socket = robot.nearestSocket(); return hotel.player.battery;');
+    if (!(before < 1)) fail(`la batterie de la lampe n'a pas baissé depuis qu'on l'a prise (${before})`);
+    await use('Recharger la lampe', { object: 'robot.socket' });
+    await waitFor('hotel.charging !== null && !hotel.player.flashlightOn', 1, 'la lampe se branche et s\'éteint');
+    console.log(`      batterie à ${Math.round(before * 100)} % : en charge`);
+    // Débranchée, elle se rallume et s'use déjà : pleine à un rien près.
+    await waitFor('hotel.charging === null && hotel.player.battery > 0.98', 25, 'la lampe finit de charger et se débranche');
+    if (!await page('return hotel.player.flashlightOn;')) fail('la lampe ne s\'est pas rallumée une fois chargée');
+  }],
   ['Monter au 4e', false, () => takeStairs(true)],
   ['Prendre la clé 410 à la lingerie', false, () => use('Prendre la clé 410')],
   ['Ouvrir la 410 avec sa clé', false, () => use('Ouvrir la chambre 410 avec sa clé')],

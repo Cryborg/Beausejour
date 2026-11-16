@@ -17,10 +17,10 @@ const gameKey = (slot) => `beausejour.partie.${slot}`;
 const LEGACY_KEY = 'beausejour.partie';
 /**
  * À augmenter quand le format change ou qu'une partie sauvée ne se relit plus telle quelle
- * (portes d'un étage ajoutées ou retirées) : une sauvegarde d'un autre format est refusée,
- * pas devinée.
+ * (portes d'un étage ajoutées ou retirées, charge de la lampe) : une sauvegarde d'un autre
+ * format est refusée, pas devinée.
  */
-const VERSION = 2;
+const VERSION = 3;
 
 /** Nom proposé pour l'emplacement `slot`, et pris si le joueur n'en donne pas. */
 export const defaultName = (slot) => `Joueur ${slot}`;

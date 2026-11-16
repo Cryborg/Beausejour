@@ -147,7 +147,8 @@ const rainTexture = T.rainTexture();
 /**
  * Renvoie tout ce dont le jeu a besoin pour un étage : la grille, le groupe 3D, les objets
  * qui masquent la visée (`occluders`), les accessoires nommés (`props`), les portes, les
- * chambres, les téléphones, les objets à lancer, les lumières, le rideau du parking.
+ * chambres, les téléphones, les prises de courant, les objets à lancer, les lits et les
+ * sièges, les lumières, le rideau du parking.
  * `models` : modèles 3D chargés par models.js ; `grids`, `labels`, `index` : tous les
  * étages et le rang de celui-ci (la cage d'escalier les dessine).
  */
@@ -163,8 +164,11 @@ export function buildFloor(level, models, { grids, labels, index }) {
     rooms: [],
     phones: [],
     throwables: [],
-    /** Lits où un dormeur peut se coucher (bedOf). */
+    /** Lits où un dormeur peut se coucher (bedOf), sièges où un client peut s'asseoir (seatOf). */
     beds: [],
+    seats: [],
+    /** Prises de courant (leur objet, posé en coordonnées du monde), où recharger la lampe. */
+    sockets: [],
     outOfOrder: [],
     shutter: null,
     models,
@@ -580,25 +584,36 @@ function placeModel(floor, def, { x, z, y = null, yaw = 0 }, parent = floor.grou
   // Posé sur sa base, où que soit l'origine du fichier (au milieu pour un sac, sous le sol pour une voiture).
   object.position.y += object.position.y - box.min.y;
   if (preset.solid !== false && def.solid !== false) block(floor, object);
-  if (preset.bed) floor.beds.push(bedOf(object, x, z, yaw, def));
+  if (preset.bed) floor.beds.push(restingPlace(object, x, z, yaw, def));
+  if (preset.seat) floor.seats.push({ ...restingPlace(object, x, z, yaw, def), exit: seatExit(preset.seat, def) });
   return object;
 }
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const RAY = new THREE.Raycaster();
-/** Le matelas se mesure à tant de mètres du milieu du lit, vers le pied (loin de l'oreiller). */
-const MATTRESS_PROBE = 0.4;
+/** Côtés par où l'on quitte un siège (`seat` de FURNITURE). */
+const SEAT_EXITS = new Set(['front', 'side']);
 
 /**
- * Lit où un dormeur peut se coucher (Monster) : milieu, orientation (le pied du lit vers le +z
- * de `yaw`), hauteur du dessus du matelas (mesurée sur le modèle) et empreinte au sol.
+ * Meuble où un monstre se repose (Monster) : un lit où se coucher, un siège où s'asseoir. Son
+ * milieu, son orientation (sa face avant, le pied d'un lit, vers le +z de `yaw`), son
+ * empreinte au sol, et `topAt(x, z)` : la hauteur de son dessus (matelas, assise) à la
+ * verticale d'un point, mesurée sur le modèle, là où le monstre se pose.
  */
-function bedOf(object, x, z, yaw, def) {
+function restingPlace(object, x, z, yaw, def) {
   const { min, max } = new THREE.Box3().setFromObject(object);
-  RAY.set(new THREE.Vector3(x + Math.sin(yaw) * MATTRESS_PROBE, max.y + 1, z + Math.cos(yaw) * MATTRESS_PROBE), DOWN);
-  const [hit] = RAY.intersectObject(object, true);
-  if (!hit) throw new Error(`Lit « ${def.f} » : aucun matelas sous le rayon qui le mesure`);
-  return { x, z, yaw, top: hit.point.y, box: { minX: min.x, maxX: max.x, minZ: min.z, maxZ: max.z } };
+  const topAt = (px, pz) => {
+    RAY.set(new THREE.Vector3(px, max.y + 1, pz), DOWN);
+    const [hit] = RAY.intersectObject(object, true);
+    if (!hit) throw new Error(`Meuble « ${def.f} » : rien à la verticale de (${px.toFixed(2)}, ${pz.toFixed(2)}), où l'on devait s'y reposer`);
+    return hit.point.y;
+  };
+  return { x, z, yaw, topAt, box: { minX: min.x, maxX: max.x, minZ: min.z, maxZ: max.z } };
+}
+
+function seatExit(exit, def) {
+  if (!SEAT_EXITS.has(exit)) throw new Error(`Siège « ${def.f} » : côté inconnu (${exit})`);
+  return exit;
 }
 
 /** L'objet bloque désormais le passage par son empreinte au sol (boîte englobante). */
@@ -648,6 +663,7 @@ function makeRoomItem(floor, room, item) {
     }
     case 'painting': return P.buildPainting(paintingIndex++);
     case 'mirrorFrame': return P.buildMirror(mirrorIndex++);
+    case 'socket': return addSocket(floor);
     case 'stain': return P.decal(T.stainTexture(), item.size, item.size);
     case 'scratches': return P.plaque(T.scratchesTexture(), 0.7, 0.7, { transparent: true });
     default: throw new Error(`Objet de chambre inconnu : ${item.type}`);
@@ -655,6 +671,13 @@ function makeRoomItem(floor, room, item) {
 }
 
 const layoutHasNoPhone = (room) => room.layoutDef.phone === false || !room.number;
+
+/** Prise de courant de l'étage : l'appelant la pose sur son mur. */
+function addSocket(floor) {
+  const socket = P.buildSocket();
+  floor.sockets.push(socket);
+  return socket;
+}
 
 // --- Accessoires de l'étage ----------------------------------------------------------------
 
@@ -668,8 +691,9 @@ function posed(floor, def) {
 }
 
 /** Objets plaqués sur une face murale (`face`, `y`, `along`). */
-function makeWallProp(def) {
+function makeWallProp(floor, def) {
   switch (def.type) {
+    case 'socket': return addSocket(floor);
     case 'exit': return P.buildExitSign();
     case 'sign':
     case 'roomRange': return P.plaque(T.signTexture(def.text), 0.9, 0.22);
@@ -728,7 +752,7 @@ function addProp(floor, def) {
     default: break;
   }
   if (!object && def.face) {
-    object = makeWallProp(def);
+    object = makeWallProp(floor, def);
     if (!object) throw new Error(`Accessoire mural inconnu : ${def.type}`);
     const f = wallFace(...def.cell, def.face, def.along ?? 0);
     object.position.set(f.x, def.y, f.z);

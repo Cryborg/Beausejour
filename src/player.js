@@ -1,8 +1,6 @@
 // Joueur à la première personne : déplacement, allure, foulées et lampe torche.
 import * as THREE from 'three';
-import { ATMOSPHERE, GAIT, PLAYER } from './config.js';
-
-const FLASHLIGHT_INTENSITY = 18;
+import { ATMOSPHERE, FLASHLIGHT, GAIT, PLAYER } from './config.js';
 
 export class Player {
   constructor(camera) {
@@ -36,6 +34,8 @@ export class Player {
     this.flashlight.shadow.bias = -0.002;
     camera.add(this.flashlight, this.flashlight.target);
     this.flashlightOn = false;
+    /** Charge de la batterie de la lampe, de 0 (à plat) à 1. */
+    this.battery = 1;
   }
 
   teleport(x, z, yaw = this.yaw, ground = 0) {
@@ -60,9 +60,43 @@ export class Player {
     this.syncCamera();
   }
 
+  /** Allume ou éteint la lampe ; à plat, elle reste éteinte. */
   setFlashlight(on) {
-    this.flashlightOn = on;
-    this.flashlight.intensity = on ? FLASHLIGHT_INTENSITY : 0;
+    this.flashlightOn = on && this.battery > 0;
+    this.#lightBeam();
+  }
+
+  /**
+   * Allumée, la lampe use sa batterie pendant `dt` s (`time` : l'horloge du jeu, qui rythme le
+   * vacillement d'une batterie faible). Renvoie vrai à l'instant où elle s'éteint, à plat.
+   */
+  drainFlashlight(dt, time) {
+    if (!this.flashlightOn) return false;
+    this.battery = Math.max(0, this.battery - dt / FLASHLIGHT.autonomy);
+    this.flashlightOn = this.battery > 0;
+    this.#lightBeam(time);
+    return !this.flashlightOn;
+  }
+
+  /** Recharge la batterie pendant `dt` s (sur une prise). Renvoie vrai quand elle est pleine. */
+  chargeFlashlight(dt) {
+    this.battery = Math.min(1, this.battery + dt / FLASHLIGHT.charge);
+    return this.battery === 1;
+  }
+
+  /**
+   * Force du faisceau : pleine, puis, sous FLASHLIGHT.low, de plus en plus faible, avec des
+   * baisses brèves de plus en plus fréquentes à mesure que la batterie se vide.
+   */
+  #lightBeam(time = 0) {
+    const { intensity, low, dim } = FLASHLIGHT;
+    if (!this.flashlightOn) {
+      this.flashlight.intensity = 0;
+      return;
+    }
+    const strength = Math.min(1, this.battery / low);
+    const dip = strength < 1 && Math.sin(time * 31) * Math.sin(time * 4.3) > 0.55 + 0.4 * strength;
+    this.flashlight.intensity = intensity * THREE.MathUtils.lerp(dim, 1, strength) * (dip ? 0.45 : 1);
   }
 
   /**

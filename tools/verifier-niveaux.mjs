@@ -6,8 +6,8 @@
 //   et chaque volée montante débouche sur le palier intermédiaire de l'étage du dessus.
 // - Les meubles existent, leurs fichiers aussi, et aucun n'est posé dans un mur.
 // - Un objet posé en hauteur (sur une table, un comptoir) a bien un meuble dessous.
-// - Tout ce que le joueur doit atteindre (téléphones, objets du scénario, objets à lancer)
-//   l'est à pied depuis l'escalier ou l'ascenseur, une fois toutes les portes ouvertes,
+// - Tout ce que le joueur doit atteindre (téléphones, prises de courant, objets du scénario,
+//   objets à lancer) l'est à pied depuis l'escalier ou l'ascenseur, une fois toutes les portes ouvertes,
 //   sauf derrière la porte de la 508, qui ne s'ouvre jamais.
 // - Chaque chambre a au moins une case où se tenir, les monstres atteignent leurs rondes, et
 //   un monstre qui accourt vers un téléphone qui sonne trouve un chemin jusqu'à lui.
@@ -90,6 +90,8 @@ let raised = [];
 /** Hauteurs où un objet sans `face` ne peut que reposer sur un meuble (au-dessus, il est accroché). */
 const TABLETOP = { min: 0.3, max: 1.3, slack: 0.06 };
 const raise = (what, x, z, y) => { if (y >= TABLETOP.min && y <= TABLETOP.max) raised.push({ what, x, z, y }); };
+/** Objets de chambre fixés au mur à ces hauteurs (un gabarit ne dit pas `face`) : rien dessous. */
+const WALL_MOUNTED = new Set(['socket']);
 
 /** Empreinte d'un accessoire fait maison, qui sert aussi de plateau à hauteur `top`. */
 function square(name, yaw, x, z) {
@@ -126,8 +128,9 @@ LEVELS.forEach((level, index) => {
       const homemade = HOMEMADE[item.type];
       const box = item.f ? placeFurniture(level, item, x, z, yaw) : homemade ? square(item.type, yaw, x, z) : null;
       if (box) grid.addObstacle(box);
-      if (item.y !== undefined) raise(`${item.f ?? item.type} de la ${room.number ?? room.name}`, x, z, item.y);
+      if (item.y !== undefined && !WALL_MOUNTED.has(item.type)) raise(`${item.f ?? item.type} de la ${room.number ?? room.name}`, x, z, item.y);
       if (item.type === 'phone' && layout.phone !== false && room.number && !sealed) add(`téléphone de la ${room.number}`, x, z);
+      if (item.type === 'socket' && !sealed) add(`prise de la ${room.number ?? room.name}`, x, z);
     }
   }
 
@@ -157,6 +160,7 @@ LEVELS.forEach((level, index) => {
       grid.addObstacle(square(def.type, yaw, x, z));
     }
     if (def.id) add(def.id, x, z);
+    if (def.type === 'socket') add(`prise en [${def.cell}]`, x, z);
     if (!def.face && def.y !== undefined) raise(`${def.f ?? def.type} en [${def.cell}]`, x, z, def.y);
   }
   for (const def of level.throwables) {
@@ -220,8 +224,7 @@ LEVELS.forEach((level, index) => {
     if (!MONSTER_GAITS[monster.gait ?? 'walk']) report(level, `${monster.name} : démarche inconnue (${monster.gait})`);
     for (const cell of [monster.cell, ...(monster.route ?? [])]) {
       if (!reached.has(grid.key(...cell))) report(level, `${monster.name} : case [${cell}] hors d'atteinte`);
-    }
-  }
+    }  }
 });
 
 /** La cage d'escalier et la gaine d'ascenseur sont empilées : mêmes cases à chaque étage. */

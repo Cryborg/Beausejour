@@ -110,6 +110,15 @@ export const PLAYER = {
 };
 
 /**
+ * Lampe torche (player.js). `intensity` : force du faisceau à pleine charge. Allumée, sa
+ * batterie se vide en `autonomy` s. Sous `low` (part de la charge), le faisceau faiblit, jusqu'à
+ * `dim` fois sa force à plat, et vacille ; à plat, la lampe s'éteint. Branchée sur une prise de
+ * courant, elle est éteinte et se recharge de 0 à 100 % en `charge` s, tant que le joueur reste
+ * à moins de `cord` m de la prise (à plat).
+ */
+export const FLASHLIGHT = { intensity: 18, autonomy: 180, low: 0.2, dim: 0.35, charge: 20, cord: 2.2 };
+
+/**
  * Manette (input.js), disposition standard de la Gamepad API. `deadzone` : part de la course
  * d'un stick ignorée au repos (l'usure le fait dériver). `look` : vitesse de rotation de la vue
  * stick à fond (rad/s) ; `lookCurve` : exposant qui adoucit les petites poussées, pour viser
@@ -136,6 +145,7 @@ export const GAIT = {
 
 /**
  * Rayons de bruit (m) des événements sonores.
+ * `flashlight` : le clic de la lampe qu'on allume, qu'on éteint, qu'on branche ou débranche.
  * `door` : le joueur ouvre ou ferme une porte (un monstre, lui, la défonce sans prévenir).
  * `ding` : l'ascenseur arrive. `power` : le courant revient, tout l'étage l'entend.
  * `shutter` : le rideau métallique du parking qui se lève.
@@ -226,13 +236,19 @@ export const MONSTER = {
 };
 
 /**
- * Dormeur (monstre `asleep` de levels.js), couché dans le lit voisin de sa case. Endormi, il
- * n'entend qu'à `hearing` fois sa portée : il faut marcher tout près (à moins de 2 m environ)
- * ou courir dans sa chambre pour le réveiller, accroupi on passe. Réveillé, il remue `stir` s,
- * se lève en `rise` s, puis va voir le bruit et vit comme les autres. Sans rien entendre
- * pendant `backToBed` s, il regagne son lit et s'y recouche (aussi en `rise` s).
+ * Monstres au repos (levels.js) : le dormeur (`asleep`), couché dans le lit voisin de sa case,
+ * et le client assis (`seated`) sur le siège voisin de la sienne. Au repos, il n'entend qu'à
+ * `hearing` fois sa portée. Un bruit le tire de là : il remue `stir` s, se lève en `rise` s,
+ * puis va voir le bruit et vit comme les autres. Sans rien entendre pendant `calm` s, il
+ * regagne sa place et s'y réinstalle (aussi en `rise` s).
+ * Le dormeur : il faut marcher tout près (à moins de 2 m environ) ou courir dans sa chambre
+ * pour le réveiller, accroupi on passe. Le client assis ne dort pas : il entend comme les
+ * autres, mais le temps qu'il se lève laisse un instant pour filer.
  */
-export const SLEEPER = { hearing: 0.4, stir: 2, rise: 3.5, backToBed: 20 };
+export const RESTING = {
+  asleep: { hearing: 0.4, stir: 2, rise: 3.5, calm: 20 },
+  seated: { hearing: 1, stir: 0.7, rise: 1.4, calm: 30 },
+};
 
 /**
  * Démarches des monstres (`gait` de leur déclaration dans levels.js, `walk` sans précision).
