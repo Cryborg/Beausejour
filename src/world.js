@@ -11,6 +11,7 @@ import { instantiate } from './models.js';
 import { buildStairTower } from './stairs.js';
 import { buildTrim } from './trim.js';
 import { findRooms, region } from './rooms.js';
+import { SEAT_EXITS } from './resting.js';
 import * as P from './props.js';
 import * as T from './textures.js';
 
@@ -591,8 +592,6 @@ function placeModel(floor, def, { x, z, y = null, yaw = 0 }, parent = floor.grou
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const RAY = new THREE.Raycaster();
-/** Côtés par où l'on quitte un siège (`seat` de FURNITURE). */
-const SEAT_EXITS = new Set(['front', 'side']);
 
 /**
  * Meuble où un monstre se repose (Monster) : un lit où se coucher, un siège où s'asseoir. Son

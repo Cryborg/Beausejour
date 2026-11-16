@@ -17,6 +17,8 @@ const CUSHION_DEPTH = 0.2;
 const MATTRESS_PROBE = 0.4;
 /** Debout à côté du lit ou du siège, il s'en tient à tant de mètres de plus que son rayon. */
 const BEDSIDE_GAP = 0.05;
+/** Côtés par où l'on quitte un siège (`seat` de FURNITURE) : par devant, ou sur le côté. */
+export const SEAT_EXITS = new Set(['front', 'side']);
 
 /** Écart d'angle de `from` à `to`, ramené entre -π et π. */
 const angleTo = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));

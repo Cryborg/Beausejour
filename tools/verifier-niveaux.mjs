@@ -12,63 +12,20 @@
 // - Chaque chambre a au moins une case où se tenir, les monstres atteignent leurs rondes, et
 //   un monstre qui accourt vers un téléphone qui sonne trouve un chemin jusqu'à lui.
 // Les empreintes des meubles viennent de leurs fichiers GLB, comme en jeu ; celles des
-// accessoires faits maison sont approchées par leurs cotes.
-import { existsSync } from 'node:fs';
+// accessoires faits maison sont approchées par leurs cotes (empreintes.mjs).
 import { fileURLToPath } from 'node:url';
-import { glbBounds } from './glb.mjs';
+import { furnishings } from './empreintes.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const { LEVELS, FURNITURE, ROOM_LAYOUTS } = await import(`${root}/src/levels.js`);
-const { FULL_HEIGHT, Grid, cellCenter, toCell, wallFace } = await import(`${root}/src/grid.js`);
+const { LEVELS, ROOM_LAYOUTS } = await import(`${root}/src/levels.js`);
+const { FULL_HEIGHT, Grid, cellCenter, toCell } = await import(`${root}/src/grid.js`);
 const { findRooms } = await import(`${root}/src/rooms.js`);
 const { CELL, DOOR_HEIGHT, MONSTER_GAITS, PLAYER, THROW } = await import(`${root}/src/config.js`);
 
-const deg = (d) => (d * Math.PI) / 180;
-/**
- * Accessoires faits maison qui bloquent le passage : emprise au sol (largeur, profondeur) et
- * hauteur de ce sur quoi on pose un objet (le plateau du bureau de la console).
- */
-const HOMEMADE = {
-  pillar: [0.72, 0.72, 3], column: [0.7, 0.7, 3], roofGate: [0.1, 1.98, 2.2], monitor: [1.6, 0.75, 0.76],
-};
 const NEVER_OPENED = new Set(['508']);
 
 let problems = 0;
 const report = (level, message) => { problems++; console.log(`${level.name} : ${message}`); };
-const boundsCache = new Map();
-function modelBounds(slug) {
-  if (!boundsCache.has(slug)) boundsCache.set(slug, glbBounds(`${root}/assets/modeles/${slug}.glb`));
-  return boundsCache.get(slug);
-}
-
-/** Boîte au sol, alignée sur les axes, d'un rectangle local [x0, x1] × [z0, z1] tourné de `yaw` et posé en (px, pz). */
-function footprint([x0, x1], [z0, z1], scale, yaw, px, pz) {
-  const corners = [[x0, z0], [x0, z1], [x1, z0], [x1, z1]].map(([x, z]) => [
-    px + scale * (x * Math.cos(yaw) + z * Math.sin(yaw)),
-    pz + scale * (-x * Math.sin(yaw) + z * Math.cos(yaw)),
-  ]);
-  const xs = corners.map(([x]) => x);
-  const zs = corners.map(([, z]) => z);
-  return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs), top: Infinity };
-}
-
-/** Pose un meuble (`f` ou modèle nommé) : vérifie son fichier, renvoie son empreinte (ou null s'il ne bloque rien). */
-function placeFurniture(level, def, x, z, yaw) {
-  const preset = def.f ? FURNITURE[def.f] : { model: def.model, scale: 1, turn: 0 };
-  if (!preset) { report(level, `meuble inconnu : ${def.f}`); return null; }
-  if (!existsSync(`${root}/assets/modeles/${preset.model}.glb`)) { report(level, `assets/modeles/${preset.model}.glb introuvable`); return null; }
-  // Comme en jeu (world.js), le centre de l'empreinte tombe sur le point de pose.
-  const { min, max } = modelBounds(preset.model);
-  const halfX = (max[0] - min[0]) / 2;
-  const halfZ = (max[2] - min[2]) / 2;
-  const scale = preset.scale * (def.scale ?? 1);
-  const box = footprint([-halfX, halfX], [-halfZ, halfZ], scale, yaw + deg(preset.turn), x, z);
-  surfaces.push({ ...box, top: (def.y ?? 0) + scale * (max[1] - min[1]), name: def.f ?? def.model });
-  if (preset.solid === false || def.solid === false) return null;
-  const wall = wallUnder(grids[LEVELS.indexOf(level)], box);
-  if (wall) report(level, `${def.f ?? def.model} en [${def.cell ?? `u ${def.u}, v ${def.v}`}] mord sur le mur [${wall}]`);
-  return box;
-}
 
 /** Marge (m) tolérée entre l'empreinte d'un meuble et un mur, contre lequel on le plaque. */
 const WALL_SLACK = 0.05;
@@ -93,14 +50,6 @@ const raise = (what, x, z, y) => { if (y >= TABLETOP.min && y <= TABLETOP.max) r
 /** Objets de chambre fixés au mur à ces hauteurs (un gabarit ne dit pas `face`) : rien dessous. */
 const WALL_MOUNTED = new Set(['socket']);
 
-/** Empreinte d'un accessoire fait maison, qui sert aussi de plateau à hauteur `top`. */
-function square(name, yaw, x, z) {
-  const [w, d, top] = HOMEMADE[name];
-  const box = footprint([-w / 2, w / 2], [-d / 2, d / 2], 1, yaw, x, z);
-  surfaces.push({ ...box, top, name });
-  return box;
-}
-
 const grids = LEVELS.map((level) => new Grid(level.map));
 checkShafts();
 
@@ -120,48 +69,35 @@ LEVELS.forEach((level, index) => {
     const along = (e) => Math.round(Math.abs(e.x) * (room.rect.maxX - room.rect.minX + 1) + Math.abs(e.z) * (room.rect.maxZ - room.rect.minZ + 1));
     const size = [along({ x: Math.cos(room.yaw), z: -Math.sin(room.yaw) }), along({ x: Math.sin(room.yaw), z: Math.cos(room.yaw) })];
     if (size.join() !== layout.size.join()) report(level, `${room.number ?? room.name} : pièce de ${size.join(' × ')} cases, aménagement « ${room.layout} » prévu pour ${layout.size.join(' × ')}`);
-    const sealed = NEVER_OPENED.has(room.number);
-    for (const item of layout.items) {
-      const { x, z } = room.toWorld(item.u, item.v);
-      const yaw = room.yaw + deg(item.angle ?? 0);
-      if (grid.isBlocked(toCell(x), toCell(z))) report(level, `${item.f ?? item.type} de la ${room.number ?? room.name} dans un mur`);
-      const homemade = HOMEMADE[item.type];
-      const box = item.f ? placeFurniture(level, item, x, z, yaw) : homemade ? square(item.type, yaw, x, z) : null;
-      if (box) grid.addObstacle(box);
-      if (item.y !== undefined && !WALL_MOUNTED.has(item.type)) raise(`${item.f ?? item.type} de la ${room.number ?? room.name}`, x, z, item.y);
-      if (item.type === 'phone' && layout.phone !== false && room.number && !sealed) add(`téléphone de la ${room.number}`, x, z);
-      if (item.type === 'socket' && !sealed) add(`prise de la ${room.number ?? room.name}`, x, z);
-    }
   }
 
-  for (const def of level.props) {
-    const c = cellCenter(...(def.cell ?? [0, 0]));
-    const [dx, dz] = def.offset ?? [0, 0];
-    let x = c.x + dx;
-    let z = c.z + dz;
-    if (def.face) {
-      const f = wallFace(...def.cell, def.face, def.along ?? 0);
-      x = f.x + Math.sin(f.rotY) * 0.3;
-      z = f.z + Math.cos(f.rotY) * 0.3;
+  for (const { def, room, x, z, wall, box, top, solid, problem } of furnishings(level, rooms)) {
+    const where = room ? `de la ${room.number ?? room.name}` : `en [${def.cell}]`;
+    if (problem) { report(level, problem); continue; }
+    if (wall) {
       // Un objet mural s'accroche à un mur, une fenêtre ou le linteau d'une porte (au-dessus de
       // DOOR_HEIGHT), jamais en travers d'un passage, et sa face donne sur une case libre.
-      const what = `${def.type}${def.text ? ` « ${def.text} »` : ''} en [${def.cell}]`;
+      const what = `${def.type}${def.text ? ` « ${def.text} »` : ''} ${where}`;
       const onLintel = grid.isDoor(...def.cell) && def.y >= DOOR_HEIGHT;
       const onWall = FULL_HEIGHT.has(grid.char(...def.cell));
       if (!onLintel && !onWall) report(level, `${what} accroché ailleurs que sur un mur`);
       if (FULL_HEIGHT.has(grid.char(toCell(x), toCell(z)))) report(level, `${what} tourné vers un mur`);
     }
-    if (def.f || def.type === 'model') {
-      if (grid.isBlocked(toCell(x), toCell(z))) report(level, `${def.f ?? def.model} en [${def.cell}] dans un mur`);
-      const box = placeFurniture(level, def, x, z, deg(def.angle ?? 0));
-      if (box) grid.addObstacle(box);
-    } else if (HOMEMADE[def.type]) {
-      const yaw = def.type === 'monitor' ? { N: Math.PI, S: 0, E: Math.PI / 2, W: -Math.PI / 2 }[def.facing] : deg(def.angle ?? 0);
-      grid.addObstacle(square(def.type, yaw, x, z));
+    const furniture = def.f || (!room && def.type === 'model');
+    if ((room || furniture) && grid.isBlocked(toCell(x), toCell(z))) report(level, `${def.f ?? def.model ?? def.type} ${where} dans un mur`);
+    if (box) surfaces.push({ ...box, top, name: def.f ?? def.model ?? def.type });
+    if (furniture && solid) {
+      const under = wallUnder(grid, box);
+      if (under) report(level, `${def.f ?? def.model} en [${def.cell ?? `u ${def.u}, v ${def.v}`}] mord sur le mur [${under}]`);
     }
-    if (def.id) add(def.id, x, z);
-    if (def.type === 'socket') add(`prise en [${def.cell}]`, x, z);
-    if (!def.face && def.y !== undefined) raise(`${def.f ?? def.type} en [${def.cell}]`, x, z, def.y);
+    if (solid) grid.addObstacle(box);
+    if (!wall && def.y !== undefined && !WALL_MOUNTED.has(def.type)) raise(`${def.f ?? def.type} ${where}`, x, z, def.y);
+    const sealed = room && NEVER_OPENED.has(room.number);
+    if (room && def.type === 'phone' && ROOM_LAYOUTS[room.layout].phone !== false && room.number && !sealed) {
+      add(`téléphone de la ${room.number}`, x, z);
+    }
+    if (def.type === 'socket' && !sealed) add(`prise ${where}`, x, z);
+    if (!room && def.id) add(def.id, x, z);
   }
   for (const def of level.throwables) {
     const c = cellCenter(...def.cell);
@@ -224,7 +160,8 @@ LEVELS.forEach((level, index) => {
     if (!MONSTER_GAITS[monster.gait ?? 'walk']) report(level, `${monster.name} : démarche inconnue (${monster.gait})`);
     for (const cell of [monster.cell, ...(monster.route ?? [])]) {
       if (!reached.has(grid.key(...cell))) report(level, `${monster.name} : case [${cell}] hors d'atteinte`);
-    }  }
+    }
+  }
 });
 
 /** La cage d'escalier et la gaine d'ascenseur sont empilées : mêmes cases à chaque étage. */
