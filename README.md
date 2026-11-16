@@ -18,7 +18,9 @@ murs, portes qu'on défonce, objets lancés, caméras de surveillance, voix gén
 Sous Windows : `jouer.bat` (Python requis). Les modules ES ne se chargent pas en `file://` : le
 script sert le dossier en local (`python3 -m http.server`) et ouvre `http://localhost:8765/`.
 N'importe quel hébergement statique convient aussi. Ajouter `?debug` à l'URL expose le jeu dans
-la console (`window.hotel`).
+la console (`window.hotel`). En partie, la touche I (Back à la manette, « − » sur une manette
+Nintendo) affiche ou cache la cadence, en images par seconde, et la résolution du rendu qui
+la tient.
 
 ## Publication
 
@@ -119,7 +121,8 @@ Manette (Bluetooth ou USB, disposition standard). Les commandes suivent l'étiqu
 pas leur place : sur une manette Nintendo comme la Pro de la Switch, A (à droite) interagit et
 B (en bas) accroupit, comme le veut la Switch. Stick gauche pour se déplacer (une petite poussée avance lentement), stick droit
 pour regarder, LT maintenue pour courir, B pour s'accroupir, A pour interagir, X pour la lampe,
-RT pour lancer, LB et RB (ou la croix) pour l'inventaire, Y pour l'aide, Start pour la pause.
+RT pour lancer, LB et RB (ou la croix) pour l'inventaire, Y pour l'aide, Back pour les images
+par seconde, Start pour la pause.
 Aux claviers à code, haut et bas choisissent le chiffre, A le tape, X efface, Y valide, B ferme ;
 au panneau de l'ascenseur, haut et bas choisissent l'étage (seuls ceux où l'on peut aller
 s'allument), A valide ; aux caméras, les gâchettes zooment. Les écrans se parcourent à la croix et A. L'écran cite les
@@ -161,7 +164,8 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
   `src/postprocess.js` : occlusion ambiante, bloom, hautes lumières comprimées.
   `src/resolution.js` : la résolution du rendu, bornée par un budget de pixels et réglée cran
   par cran pour tenir 60 images par seconde (`src/gpu-timer.js` lui donne le temps que la carte
-  graphique passe sur une image). `src/atmosphere.js` : la poussière en suspension dans la lumière ; halos
+  graphique passe sur une image). `src/frame-rate.js` : la cadence qu'on affiche à l'écran.
+  `src/atmosphere.js` : la poussière en suspension dans la lumière ; halos
   des ampoules, lampes qui grésillent au passage d'un monstre et souffle complètent l'ambiance.
   Les normes graphiques et leurs réglages : `docs/graphismes.md`.
 - `tools/` : les outils de vérification, en Node sans dépendance, qui font tourner le jeu dans

@@ -47,6 +47,7 @@ export class Hud {
       camZoom: $('cam-zoom'),
       camSwitch: $('cam-switch'),
       padInfo: $('pad-info'),
+      frameRate: $('fps'),
     };
     // Une seule liste de commandes par appareil : celles de l'écran titre, recopiées dans le
     // panneau d'aide ; style.css montre celle de l'appareil en main.
@@ -301,6 +302,17 @@ export class Hud {
   }
 
   toggleHelp() { this.el.help.hidden = !this.el.help.hidden; }
+
+  toggleFrameRate() { this.el.frameRate.hidden = !this.el.frameRate.hidden; }
+
+  /**
+   * Cadence affichée à la demande : `fps` images par seconde, et le rendu qui les tient, de
+   * `width` × `height` pixels, soit `scale` (0 à 1) de la résolution permise : le régulateur
+   * échange l'une contre l'autre.
+   */
+  setFrameRate(fps, width, height, scale) {
+    this.#setText('frameRate', `${Math.round(fps)} images/s · rendu ${width} × ${height} (${Math.round(scale * 100)} %)`);
+  }
 
   showHud(visible) { this.el.hud.hidden = !visible; }
 

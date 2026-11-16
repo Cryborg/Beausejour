@@ -36,6 +36,9 @@
     </div>
   </div>
 
+  <!-- Cadence du jeu, affichée à la demande (touche I) : hors du HUD, elle reste en vue caméra. -->
+  <div id="fps" hidden></div>
+
   <div id="camera-view" hidden>
     <div class="cam-top"><span class="cam-rec">● REC</span><span id="cam-label"></span></div>
     <div class="cam-status"><div id="cam-clock"></div><div id="cam-zoom"></div></div>
@@ -87,6 +90,7 @@
       <li><b>Clic droit / G</b> lancer un objet (diversion)</li>
       <li><b>Molette · 1 à 0</b> choisir un objet de l'inventaire</li>
       <li><b>H</b> afficher ou cacher les commandes</li>
+      <li><b>I</b> afficher ou cacher les images par seconde</li>
       <li><b>Échap</b> pause</li>
     </ul>
     <ul class="controls" data-device="pad">
@@ -99,6 +103,7 @@
       <li><b><span data-pad-button="PadRT"></span></b> lancer un objet (diversion)</li>
       <li><b><span data-pad-button="PadLB"></span> / <span data-pad-button="PadRB"></span> · croix</b> choisir un objet de l'inventaire</li>
       <li><b><span data-pad-button="PadY"></span></b> afficher ou cacher les commandes</li>
+      <li><b><span data-pad-button="PadBack"></span></b> afficher ou cacher les images par seconde</li>
       <li><b><span data-pad-button="PadStart"></span></b> pause</li>
     </ul>
     <p class="warn">Ils sont aveugles, mais ils entendent tout. Et un téléphone qui sonne, ça s'entend de loin.

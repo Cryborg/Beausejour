@@ -28,6 +28,7 @@ import { applyZones, buildReflections, buildZoneMap, illuminate, installLights, 
 import { PostProcess } from './postprocess.js';
 import { ResolutionRegulator, allowedPixelRatio } from './resolution.js';
 import { GpuTimer } from './gpu-timer.js';
+import { FrameRate } from './frame-rate.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -66,6 +67,8 @@ export class Game {
     this.regulator = new ResolutionRegulator();
     /** Temps de la carte graphique par image (`gpuTimer.last`, en secondes, ou null sans mesure). */
     this.gpuTimer = new GpuTimer(this.renderer.getContext());
+    /** Cadence que le joueur peut afficher à l'écran (touche I). */
+    this.frameRate = new FrameRate();
     this.renderer.shadowMap.enabled = true;
     // Une image peut compter plusieurs rendus de la scène (l'écran de surveillance) : les
     // ombres ne se recalculent qu'à la demande (`shadowMap.needsUpdate`), une fois par rendu,
@@ -654,6 +657,10 @@ export class Game {
     }
     this.gpuTimer.end();
     this.#regulate(elapsed);
+    if (this.frameRate.count(elapsed)) {
+      const { width, height } = this.renderer.domElement;
+      this.hud.setFrameRate(this.frameRate.value, width, height, this.regulator.scale);
+    }
   }
 
   /**
@@ -702,6 +709,8 @@ export class Game {
   #update(dt, time) {
     const floor = this.floor;
     const active = ACTIVE_STATES.has(this.state);
+    // Dans tous les états de la partie, pas à l'écran titre : on y tape son nom.
+    if (this.input.consumePressed('KeyI', 'PadBack')) this.hud.toggleFrameRate();
     for (const light of floor.lights) {
       light.update(dt, (l) => this.#onLightBurst(l));
       // Un monstre qui passe sous une lampe la fait grésiller : il ne la voit pas, mais on le voit venir.

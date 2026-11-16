@@ -162,6 +162,13 @@ body.camera-mode :is(#objective, #crosshair, #prompt, #hotbar, #gauges, #help) {
 #battery-fill.charging { background: var(--done); animation: charging 1s ease-in-out infinite alternate; }
 @keyframes charging { from { opacity: 0.55; } to { opacity: 1; } }
 
+/* Cadence du jeu, à la demande, dans le coin que le HUD laisse libre. */
+#fps {
+  position: fixed; left: 16px; bottom: 16px; padding: 4px 10px; pointer-events: none;
+  background: var(--panel); font-size: 13px; text-shadow: 0 0 4px #000;
+}
+#fps[hidden] { display: none; }
+
 /* Fenêtres : note lue, digicode */
 .overlay {
   position: fixed; inset: 0; display: grid; place-items: center;

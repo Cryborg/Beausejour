@@ -32,11 +32,11 @@ const RIGHT_TRIGGER = PAD_BUTTONS.indexOf('PadRT');
 const PAD_FAMILIES = {
   xbox: {
     buttons: PAD_BUTTONS,
-    names: { PadA: 'A', PadB: 'B', PadX: 'X', PadY: 'Y', PadLB: 'LB', PadRB: 'RB', PadLT: 'LT', PadRT: 'RT', PadStart: 'Start' },
+    names: { PadA: 'A', PadB: 'B', PadX: 'X', PadY: 'Y', PadLB: 'LB', PadRB: 'RB', PadLT: 'LT', PadRT: 'RT', PadBack: 'Back', PadStart: 'Start' },
   },
   nintendo: {
     buttons: ['PadB', 'PadA', 'PadY', 'PadX', ...PAD_BUTTONS.slice(4)],
-    names: { PadA: 'A', PadB: 'B', PadX: 'X', PadY: 'Y', PadLB: 'L', PadRB: 'R', PadLT: 'ZL', PadRT: 'ZR', PadStart: '+' },
+    names: { PadA: 'A', PadB: 'B', PadX: 'X', PadY: 'Y', PadLB: 'L', PadRB: 'R', PadLT: 'ZL', PadRT: 'ZR', PadBack: '−', PadStart: '+' },
   },
 };
 /** Une manette Nintendo se reconnaît à son nom ou à l'identifiant de fabricant 057e. */
