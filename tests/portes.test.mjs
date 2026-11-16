@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arena, at, cellOf, monster as M } from './arene.mjs';
 
-const { catcherOf } = M;
+const { bashDoors, catcherOf } = M;
 
 /** Deux pièces de 3 × 3 cases, reliées par une porte (`door`) en (4, 2). */
 const rooms = (door) => ['#########', '#...#...#', `#...${door}...#`, '#...#...#', '#########'];
@@ -63,12 +63,21 @@ test('invariant 2 : jamais un monstre ne défonce une porte verrouillée', () =>
   const world = arena(rooms('X'), [{ name: 'chasseur', cell: WEST }]);
   const [m] = world.monsters;
   let wentEast = false;
+  const bashed = [];
   for (let t = 0; t < 120; t += 1) {
     world.noise(EAST, 60, { alarming: true });
     world.run(1, { each: () => { wentEast ||= inEast(m); } });
   }
   assert.ok(world.grid.isClosedDoor(4, 2) && world.grid.isLockedDoor(4, 2), 'la porte verrouillée a cédé');
   assert.equal(wentEast, false, 'il a traversé une porte verrouillée');
+  // Ses chemins évitent la porte verrouillée ; même lancé droit dessus, à 1 m, il ne la défonce pas.
+  m.walker.placeAt(8, 5);
+  world.noise(EAST, 60, { alarming: true });
+  m.walker.path = [[4, 2], [5, 2]];
+  assert.equal(m.hunting, true);
+  bashed.push(...bashDoors(world.monsters, world.grid));
+  assert.deepEqual(bashed, [], 'bashDoors a renvoyé la porte verrouillée');
+  assert.ok(world.grid.isClosedDoor(4, 2), 'la porte verrouillée a cédé');
 });
 
 test('invariant 2 : en ronde, un monstre ne passe que par les portes ouvertes', () => {

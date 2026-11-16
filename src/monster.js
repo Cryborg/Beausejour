@@ -88,6 +88,7 @@ export function keepApart(monsters, grid) {
 export function bashDoors(monsters, grid) {
   const walkers = monsters.filter((m) => m.hunting).map((m) => m.walker);
   const bashed = [];
+  if (walkers.length === 0) return bashed;
   for (const [cx, cz] of grid.doorCells()) {
     if (!grid.isClosedDoor(cx, cz) || grid.isLockedDoor(cx, cz)) continue;
     const heading = (w) => w.path[0]?.[0] === cx && w.path[0][1] === cz;

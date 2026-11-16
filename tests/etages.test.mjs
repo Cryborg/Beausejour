@@ -11,9 +11,10 @@
 // `SEED=7 node --test tests/etages.test.mjs` rejoue la simulation sur une autre graine.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FLOOR_COUNT, config, floorWorld, grid as G, seedRandom } from './arene.mjs';
+import { FLOOR_COUNT, config, floorWorld, grid as G, seedRandom, shafts } from './arene.mjs';
 
 const { PHONE } = config;
+const { inCabin } = shafts;
 const { FULL_HEIGHT, isStairPortal, toCell } = G;
 
 /** Durée simulée par étage (s) et pas de temps (une image à 60 Hz). */
@@ -44,7 +45,7 @@ function fault(world, m, previous, sealed) {
   const ch = grid.char(cx, cz);
   if (FULL_HEIGHT.has(ch)) return rule(`dans un mur, case [${cx}, ${cz}]`);
   if (ch === 'R' && !grid.shutterOpen) return rule(`dans le rideau baissé, case [${cx}, ${cz}]`);
-  if (cz === cabin.cellZ && cx >= cabin.cellMinX && cx <= cabin.cellMaxX) return rule(`dans la cabine fermée, case [${cx}, ${cz}]`);
+  if (inCabin(cabin, cx, cz)) return rule(`dans la cabine fermée, case [${cx}, ${cz}]`);
   if (sealed.has(grid.key(cx, cz))) return rule(`dans la 508, case [${cx}, ${cz}]`);
   if (previous && isStairPortal(previous, ch)) return rule(`a franchi la limite de l'escalier (${previous} → ${ch})`);
   if (m.rest > 0) return null; // couché sur son lit, dont l'empreinte bloque le passage

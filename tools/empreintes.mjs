@@ -14,13 +14,13 @@ const { FURNITURE, ROOM_LAYOUTS } = await import(`${root}/src/levels.js`);
 const { cellCenter, wallFace } = await import(`${root}/src/grid.js`);
 const { SEAT_EXITS } = await import(`${root}/src/resting.js`);
 
-export const deg = (d) => (d * Math.PI) / 180;
+const deg = (d) => (d * Math.PI) / 180;
 
 /**
  * Accessoires faits maison qui bloquent le passage : emprise au sol (largeur, profondeur) et
  * hauteur de ce sur quoi on pose un objet (le plateau du bureau de la console).
  */
-export const HOMEMADE = {
+const HOMEMADE = {
   pillar: [0.72, 0.72, 3], column: [0.7, 0.7, 3], roofGate: [0.1, 1.98, 2.2], monitor: [1.6, 0.75, 0.76],
 };
 

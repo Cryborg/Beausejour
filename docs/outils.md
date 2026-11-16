@@ -63,8 +63,8 @@ faits maison de leurs cotes (`HOMEMADE`).
 
 ## `node --test` : les règles des monstres, prouvées dans Node
 
-`node --test` à la racine du dépôt, sans navigateur ni carte graphique : six secondes environ
-(les fichiers tournent en parallèle). Après toute modification d'une règle du monde des monstres (ouïe, chemins, portes,
+`node --test` à la racine du dépôt, sans navigateur ni carte graphique : une dizaine de
+secondes au plus (les fichiers tournent en parallèle ; la longue simulation en prend l'essentiel). Après toute modification d'une règle du monde des monstres (ouïe, chemins, portes,
 croisements, repos, réglages de `config.js` qui les touchent) et de toute carte. Les tests
 sont dans `tests/*.test.mjs`, un fichier par thème : `ouie`, `portes`, `croisements`,
 `repos` (le dormeur de la 208 et le client du fauteuil, au rez-de-chaussée), `etages` (une

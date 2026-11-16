@@ -131,7 +131,7 @@ en ligne) venait de la seule chose qu'elle ne pouvait pas mesurer. Par ordre d'i
    `monster.js` ne fait que décider, sa vue (`monster-view.js`) dessine et fait entendre ;
    `tools/monde.mjs` fait vivre un étage dans Node et `node --test` prouve les invariants 1 et
    2 de `CLAUDE.md`, plus une longue simulation de chaque étage (voir `docs/outils.md`). Dès
-   leur première version, ces tests ont trouvé deux écarts entre le jeu et ses règles écrites
+   leur première version, ces tests ont trouvé trois écarts entre le jeu et ses règles écrites
    (voir « Ce qui reste fragile »). Reste le reste de la partie, liée au rendu :
    - les portes, l'ascenseur, le rideau et les téléphones mêlent leur état et leurs maillages
      (`Door` de `world.js`, `Elevator`) : il faut un état pur par objet, que la vue lit, comme
@@ -191,8 +191,10 @@ premier.
 - La passe d'occlusion de three r170 plante si on lui passe la profondeur au constructeur
   (contournement dans `postprocess.js`, à revoir à la prochaine version de three.js).
 - Rien n'est prévu pour mobile.
-- Deux écarts entre le jeu et ses règles, trouvés par les tests et laissés à trancher (marqués
-  `# TODO` dans `tests/`). Un monstre qui se trouve dans l'embrasure d'une porte fermée (on l'a
+- Trois écarts entre le jeu et ses règles, trouvés par les tests et laissés à trancher (marqués
+  `# TODO` dans `tests/`). Le souvenir d'une sonnerie décroît en ligne droite et n'en garde que
+  35 % au coup suivant : une sonnerie entendue à 4 m cède devant une porte refermée à 1,5 m,
+  alors que `MONSTER.noiseFade` promet qu'« un téléphone qui sonne le garde ». Un monstre qui se trouve dans l'embrasure d'une porte fermée (on l'a
   refermée sur lui, ce que `Door.obstructs` permet, ou un voisin l'y a poussé) calcule son
   chemin depuis la case de la porte et passe à travers le battant, même en ronde. Un monstre
   écarté de l'axe par un voisin regagne la case suivante en ligne droite sans être tenu hors du

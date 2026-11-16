@@ -7,6 +7,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 export const config = await import(`${root}/src/config.js`);
 export const grid = await import(`${root}/src/grid.js`);
 export const monster = await import(`${root}/src/monster.js`);
+export const shafts = await import(`${root}/src/shafts.js`);
 export { MonsterWorld, floorWorld, seedRandom, FLOOR_COUNT };
 const { LEVELS } = await import(`${root}/src/levels.js`);
 

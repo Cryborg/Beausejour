@@ -702,7 +702,7 @@ export class Game {
       this.#checkTriggers();
       this.story.update(dt);
       const catcher = catcherOf(floor.monsters, floor.grid, this.player.position, this.player.ground);
-      if (catcher) this.#die(catcher);
+      if (catcher) this.#die(catcher, floor);
     }
     this.#updateAudio(dt, active);
     this.voice.update();
@@ -1063,7 +1063,11 @@ export class Game {
 
   // --- Transitions ------------------------------------------------------------
 
-  async #die(monster) {
+  /**
+   * Le monstre `monster` de l'étage `floor` attrape le joueur. Cet étage peut ne plus être
+   * `this.floor` : le joueur vient de prendre l'escalier dans la même image.
+   */
+  async #die(monster, floor) {
     this.state = 'dead';
     this.#stopCharging();
     this.#leaveCamera();
@@ -1073,7 +1077,7 @@ export class Game {
     this.stats.deaths++;
     this.player.faceTowards(monster.position.x, monster.position.z);
     this.#silence();
-    this.audio.screech(this.floor.monsterViews.find((view) => view.monster === monster).soundPosition);
+    this.audio.screech(floor.monsterViews.find((view) => view.monster === monster).soundPosition);
     this.audio.scream();
     this.input.rumble();
     this.hud.flash();

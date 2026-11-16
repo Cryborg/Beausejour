@@ -4,9 +4,9 @@
 import { CELL } from './config.js';
 
 /** Épaisseur du mur de refend entre les deux volées. */
-export const SPINE = 0.2;
+const SPINE = 0.2;
 /** Ses bouts s'arrêtent à tant de mètres des paliers (voir spineBox). */
-export const SPINE_SETBACK = 0.01;
+const SPINE_SETBACK = 0.01;
 
 /**
  * Baie des portes de l'ascenseur (m), centrée sur la cabine. Assez large pour qu'un
