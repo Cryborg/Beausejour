@@ -2,7 +2,8 @@
 // prise en main depuis un ordinateur, elle pivote entre ces deux repères, s'incline et zoome.
 import * as THREE from 'three';
 import { cellCenter, wallFace } from './grid.js';
-import { lambert, block } from './props.js';
+import { flat } from './materials.js';
+import { block } from './props.js';
 
 const SWEEP_SPEED = 0.18; // rad/s quand personne ne la pilote
 const HOME_PITCH = -0.22;
@@ -55,13 +56,13 @@ export class SecurityCamera {
 
   #buildModel(position, wallYaw) {
     const root = new THREE.Group();
-    const dark = lambert(0x2a2c30);
+    const dark = flat(0x2a2c30, 'steel');
     // Support fixé au mur, puis tête orientable.
     const arm = block(0.06, 0.06, 0.3, dark, -Math.sin(wallYaw) * 0.15, 0.05, -Math.cos(wallYaw) * 0.15);
     arm.rotation.y = wallYaw;
     root.add(arm);
     const head = new THREE.Group();
-    head.add(block(0.18, 0.16, 0.34, lambert(0xd8d6cf)));
+    head.add(block(0.18, 0.16, 0.34, flat(0xd8d6cf)));
     head.add(block(0.1, 0.1, 0.06, dark, 0, 0, -0.2));
     const led = block(0.03, 0.03, 0.03, new THREE.MeshBasicMaterial({ color: 0xff2020 }), 0.06, 0.06, -0.17);
     led.castShadow = false;

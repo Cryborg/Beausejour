@@ -3,7 +3,7 @@
 // même temps (leurs monstres rôdent et entendent les téléphones) ; seul celui du joueur
 // est dessiné et s'entend.
 import * as THREE from 'three';
-import { ATMOSPHERE, GAIT, INVENTORY, LIGHTS_PER_FLOOR, MAX_PIXEL_RATIO, MONSTER, NOISE, PHONE, PLAYER, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
+import { ATMOSPHERE, GAIT, INVENTORY, MAX_PIXEL_RATIO, MONSTER, NOISE, PHONE, PLAYER, RENDER, SHUTTER, THROW, WALL_HEIGHT } from './config.js';
 import { Dust } from './atmosphere.js';
 import { ITEMS, Inventory } from './inventory.js';
 import { LEVELS, START_FLOOR } from './levels.js';
@@ -22,7 +22,8 @@ import { installStory } from './story.js';
 import { ALARM_TIME, TECH_CODE, drawPuzzle } from './puzzle.js';
 import { clearSave, writeSave } from './save.js';
 import { TitleMenu } from './title-menu.js';
-import { applyZones, buildZoneMap, setNightVision, useZones } from './lighting.js';
+import { applyZones, buildReflections, buildZoneMap, illuminate, installLights, setNightVision } from './lighting.js';
+import { PostProcess } from './postprocess.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -45,19 +46,29 @@ const KEYPAD_DIGITS = '0123456789';
 export class Game {
   /** `models` : modèles 3D déjà chargés (models.js), posés dans les étages. */
   constructor(canvas, models) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // Pas d'anticrénelage du canvas : l'image y arrive déjà lissée par le post-traitement.
+    this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.shadowMap.enabled = true;
+    // Une image compte plusieurs rendus de la scène (postprocess.js) : les ombres ne se
+    // recalculent qu'au premier, à la demande (`shadowMap.needsUpdate`).
+    this.renderer.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(BACKGROUND);
     this.scene.fog = new THREE.Fog(BACKGROUND, 2, 22);
+    this.scene.environment = buildReflections(this.renderer);
+    this.scene.environmentIntensity = RENDER.reflections;
     this.ambient = new THREE.HemisphereLight(0x34405a, 0x0b0a08, 0.55);
     this.scene.add(this.ambient);
+    installLights(this.scene);
+    /** Point d'où une caméra de surveillance filme (vecteur de travail). */
+    this.viewpoint = new THREE.Vector3();
     this.securityFeed = new THREE.WebGLRenderTarget(160, 120);
     // Plan proche à 10 cm (le joueur ne s'approche pas plus d'un mur) : la profondeur gagne en
     // précision, tapis et décalcomanies ne scintillent pas avec le sol.
     this.camera = new THREE.PerspectiveCamera(72, 1, 0.1, 60);
     this.scene.add(this.camera);
+    this.post = new PostProcess(this.renderer, this.scene, this.camera);
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = PLAYER.reach;
     this.forward = new THREE.Vector3();
@@ -115,11 +126,10 @@ export class Game {
       floor.grid.walkable(cx, cz) && (floor.elevator.isOpen || !floor.elevator.containsCell(cx, cz));
     const shared = { grid: floor.grid, passable: floor.passable, beds: floor.beds, audio: this.audio, group: floor.group };
     floor.monsters = level.monsters.map((def) => new Monster({ ...def, ...shared }));
-    this.#padLights(floor);
     floor.zones = buildZoneMap(floor.grid, level.darkRooms);
-    floor.group.traverse((object) => {
-      if (object.isPointLight) object.userData.zone = floor.zones.zoneOf(toCell(object.position.x), toCell(object.position.z));
-    });
+    /** Tout ce qui éclaire l'étage (lighting.js) : ses plafonniers et la cabine de l'ascenseur. */
+    floor.lamps = [...floor.lights.map((light) => light.lamp), floor.elevator.lamp];
+    for (const lamp of floor.lamps) lamp.zone = floor.zones.zoneOf(toCell(lamp.position.x), toCell(lamp.position.z));
     applyZones(floor.group);
     const spawn = floor.spawnCell ? cellCenter(...floor.spawnCell) : floor.elevator.center;
     floor.spawn = { x: spawn.x, z: spawn.z, yaw: level.spawnYaw ?? 0 };
@@ -127,18 +137,6 @@ export class Game {
     floor.triggers = [];
     this.scene.add(floor.group);
     return floor;
-  }
-
-  /** Complète l'étage de lumières éteintes : tous en ont LIGHTS_PER_FLOOR (voir lighting.js). */
-  #padLights(floor) {
-    let count = 0;
-    floor.group.traverse((object) => { if (object.isPointLight) count++; });
-    if (count > LIGHTS_PER_FLOOR) throw new Error(`${floor.level.name} : ${count} lumières, ${LIGHTS_PER_FLOOR} au plus`);
-    for (; count < LIGHTS_PER_FLOOR; count++) {
-      const spare = new THREE.PointLight(0x000000, 0, 1);
-      spare.position.set(0, -50, 0);
-      floor.group.add(spare);
-    }
   }
 
   /**
@@ -168,19 +166,25 @@ export class Game {
     };
   }
 
-  /** Compile les shaders de chaque étage avant la partie (même éclairage partout : programmes partagés). */
+  /**
+   * Compile les shaders de chaque étage avant la partie (même éclairage partout : programmes
+   * partagés), pour l'image hors écran où la scène est dessinée (postprocess.js).
+   */
   #precompile() {
     const current = this.floor;
+    this.renderer.setRenderTarget(this.post.sceneTarget);
     for (const floor of this.floors) {
       this.#showOnly(floor);
       this.renderer.compile(this.scene, this.camera);
     }
+    this.renderer.setRenderTarget(null);
     this.#showOnly(current);
   }
 
-  #showOnly(floor) {
+  /** Affiche l'étage `floor` seul, éclairé pour qui le regarde de `eye` (l'œil du joueur, à défaut). */
+  #showOnly(floor, eye = this.camera.position) {
     for (const f of this.floors) f.group.visible = f === floor;
-    useZones(floor);
+    illuminate(floor, eye);
   }
 
   // --- API utilisée par le scénario ------------------------------------------
@@ -463,7 +467,8 @@ export class Game {
     if (this.floor === this.security.home && this.security.monitorPosition.distanceTo(this.camera.position) < MONITOR_RANGE) {
       this.#renderSecurityView(this.securityFeed, FEED_ASPECT);
     }
-    this.renderer.render(this.scene, this.camera);
+    illuminate(this.floor, this.camera.position);
+    this.post.render(this.camera);
   }
 
   /**
@@ -474,7 +479,7 @@ export class Game {
     const { ambient, scene, renderer } = this;
     const view = this.security.current;
     view.setAspect(aspect);
-    if (view.floor !== this.floor) this.#showOnly(view.floor);
+    this.#showOnly(view.floor, view.camera.getWorldPosition(this.viewpoint));
     const saved = { sky: ambient.color.clone(), ground: ambient.groundColor.clone(), intensity: ambient.intensity, fogFar: scene.fog.far };
     ambient.color.copy(NIGHT_VISION.sky);
     ambient.groundColor.copy(NIGHT_VISION.ground);
@@ -482,16 +487,21 @@ export class Game {
     scene.fog.far = NIGHT_VISION.fogFar;
     setNightVision(true);
     this.dust.visible = false;
-    renderer.setRenderTarget(target);
-    renderer.render(scene, view.camera);
-    renderer.setRenderTarget(null);
+    if (target) {
+      renderer.shadowMap.needsUpdate = true;
+      renderer.setRenderTarget(target);
+      renderer.render(scene, view.camera);
+      renderer.setRenderTarget(null);
+    } else {
+      this.post.render(view.camera, { effects: false });
+    }
     this.dust.visible = true;
     setNightVision(false);
     ambient.color.copy(saved.sky);
     ambient.groundColor.copy(saved.ground);
     ambient.intensity = saved.intensity;
     scene.fog.far = saved.fogFar;
-    if (view.floor !== this.floor) this.#showOnly(this.floor);
+    this.#showOnly(this.floor);
   }
 
   #update(dt, time) {
@@ -1093,6 +1103,7 @@ export class Game {
   #resize() {
     const { innerWidth: w, innerHeight: h } = window;
     this.renderer.setSize(w, h);
+    this.post.setSize(w, h, this.renderer.getPixelRatio());
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }

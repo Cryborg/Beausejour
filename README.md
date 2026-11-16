@@ -139,9 +139,12 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
 - `src/world.js`, `props.js`, `characters.js`, `textures.js`, `lights.js` : rendu. Les
   textures se dessinent sur canvas à partir d'images générées par l'API image d'OpenAI
   (`assets/textures/`, prompts dans `assets/textures/prompts/`, rangées par
-  `tools/convertir-texture.py`). `src/lighting.js` : chaque lumière n'éclaire que sa pièce.
-  `src/atmosphere.js` : la poussière en suspension dans la lumière ; halos des ampoules, lampes
-  qui grésillent au passage d'un monstre et souffle complètent l'ambiance.
+  `tools/convertir-texture.py`). `src/materials.js` : les matériaux, tous physiques (finitions,
+  relief tiré des textures). `src/lighting.js` : chaque lampe n'éclaire que sa pièce, les plus
+  proches projettent des ombres. `src/postprocess.js` : occlusion ambiante, bloom, hautes
+  lumières comprimées. `src/atmosphere.js` : la poussière en suspension dans la lumière ; halos
+  des ampoules, lampes qui grésillent au passage d'un monstre et souffle complètent l'ambiance.
+  Les normes graphiques et leurs réglages : `docs/graphismes.md`.
   `node tools/capturer.mjs` prend des captures du jeu dans Chrome sans interface.
 - `src/models.js` : chargement des modèles 3D de `assets/modeles/` (Poly Pizza en CC0, et
   3DGarden ; voir `assets/modeles/LICENCE.txt`). `node tools/mesurer-modeles.mjs` donne leurs
@@ -156,4 +159,4 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
 - `src/voice.js` : lecture des voix enregistrées et sous-titres. `tools/` : génération des voix
   (`./tools/generer-voix.sh`, Chatterbox Multilingual sur GPU NVIDIA ; voir `docs/voix.md`).
 - `vendor/` : three.js r170 (licence MIT), et dans `vendor/addons/` les modules d'exemple de la
-  même version qui chargent les modèles.
+  même version qui chargent les modèles et font le post-traitement.

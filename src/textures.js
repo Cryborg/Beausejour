@@ -25,7 +25,22 @@ const BLOOD = [95, 8, 8];
 const DRIED_BLOOD = [60, 6, 6];
 const BRUISE = [80, 45, 72];
 
-function canvasTexture(width, height, draw, { detail = DETAIL, repeat = null } = {}) {
+/**
+ * Côté (px) au-delà duquel le relief se calcule sur une image réduite : il n'a pas besoin de
+ * la finesse de la couleur, et la réduction le débarrasse du bruit d'un pixel.
+ */
+const RELIEF_SIZE = 512;
+/** Pente d'une normale pour un contraste de clarté de 100 % entre deux pixels voisins. */
+const RELIEF_SLOPE = 2.5;
+/** Clarté (0 à 1) sous laquelle le dessin ne donne plus de relief : dans le noir, il n'y a que du bruit. */
+const RELIEF_FLOOR = 0.08;
+
+/**
+ * Dessine une texture de `width` × `height` unités. `surface` dit sa matière, que `material`
+ * (materials.js) lit dans `userData.surface` : `finish` (clé de FINISH) et `relief` (voir
+ * `describe`). `repeat` la fait se répéter.
+ */
+function canvasTexture(width, height, draw, { detail = DETAIL, repeat = null, surface = null } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * detail);
   canvas.height = Math.round(height * detail);
@@ -41,7 +56,67 @@ function canvasTexture(width, height, draw, { detail = DETAIL, repeat = null } =
     texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(...repeat);
   }
+  if (surface) describe(texture, canvas, surface);
   return texture;
+}
+
+/**
+ * Déclare la matière de `texture`, dessinée dans `source` (canvas ou image) : sa finition et,
+ * si `relief` > 0, une carte de normales tirée du dessin, d'intensité `relief` (1 : marqué,
+ * 0,2 : à peine). `clamp` : le dessin ne se raccorde pas d'un bord à l'autre (une porte).
+ */
+function describe(texture, source, { finish, relief = 0, clamp = false }) {
+  texture.userData.surface = { finish };
+  if (relief > 0) Object.assign(texture.userData.surface, { relief, normalMap: normalMap(texture, source, clamp) });
+}
+
+/**
+ * Carte de normales d'un dessin, où la clarté tient lieu de hauteur : un joint sombre est un
+ * creux, un fil clair une crête. La hauteur est le logarithme de la clarté : le relief suit
+ * le contraste du motif, pas la teinte à laquelle `matchColor` a ramené la surface.
+ */
+function normalMap(texture, source, clamp) {
+  const k = Math.min(1, RELIEF_SIZE / Math.max(source.width, source.height));
+  const w = Math.max(2, Math.round(source.width * k));
+  const h = Math.max(2, Math.round(source.height * k));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(source, 0, 0, w, h);
+  const image = ctx.getImageData(0, 0, w, h);
+  const { data } = image;
+  const height = new Float32Array(w * h);
+  for (let i = 0; i < height.length; i++) {
+    const light = (0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]) / 255;
+    height[i] = Math.log(Math.max(RELIEF_FLOOR, light));
+  }
+  const edge = clamp ? (v, size) => Math.min(size - 1, Math.max(0, v)) : (v, size) => (v + size) % size;
+  for (let y = 0; y < h; y++) {
+    const [up, row, down] = [edge(y - 1, h) * w, y * w, edge(y + 1, h) * w];
+    for (let x = 0; x < w; x++) {
+      const [left, right] = [edge(x - 1, w), edge(x + 1, w)];
+      // Filtre de Sobel : la pente de la hauteur vers la droite (dx) et vers le bas du canvas (dy).
+      const dx = (height[up + right] + 2 * height[row + right] + height[down + right] - height[up + left] - 2 * height[row + left] - height[down + left]) / 8;
+      const dy = (height[down + left] + 2 * height[down + x] + height[down + right] - height[up + left] - 2 * height[up + x] - height[up + right]) / 8;
+      // Repère de la texture : x vers la droite, y vers le haut de l'image (l'inverse du canvas).
+      const nx = -dx * RELIEF_SLOPE;
+      const ny = dy * RELIEF_SLOPE;
+      const inv = 1 / Math.hypot(nx, ny, 1);
+      const i = (row + x) * 4;
+      data[i] = (nx * inv * 0.5 + 0.5) * 255;
+      data[i + 1] = (ny * inv * 0.5 + 0.5) * 255;
+      data[i + 2] = (inv * 0.5 + 0.5) * 255;
+      data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const map = new THREE.CanvasTexture(canvas);
+  map.anisotropy = ANISOTROPY;
+  map.wrapS = texture.wrapS;
+  map.wrapT = texture.wrapT;
+  map.repeat.copy(texture.repeat);
+  return map;
 }
 
 function wrapLines(ctx, lines, x, y, lineHeight) {
@@ -293,8 +368,11 @@ function image(name) {
   return loaded;
 }
 
-/** Une image générée, plaquée telle quelle ; `repeat` la répète (plaques étirées). */
-const imageTexture = (name, repeat = null) => cachedTexture(`image|${name}|${repeat}`, () => {
+/**
+ * Une image générée, plaquée telle quelle ; `repeat` la répète (plaques étirées), `surface`
+ * dit sa matière (voir `canvasTexture`).
+ */
+const imageTexture = (name, { repeat = null, surface = null } = {}) => cachedTexture(`image|${name}|${repeat}`, () => {
   const texture = new THREE.Texture(image(name));
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = ANISOTROPY;
@@ -304,6 +382,7 @@ const imageTexture = (name, repeat = null) => cachedTexture(`image|${name}|${rep
     texture.repeat.set(...repeat);
   }
   texture.needsUpdate = true;
+  if (surface) describe(texture, image(name), surface);
   return texture;
 });
 
@@ -363,7 +442,7 @@ export const skinTexture = (color, dead) => cachedTexture(`skin|${color}|${dead}
     stain(ctx, rand(4, w - 4), rand(4, h - 4), 2.5, BLOOD, 0.8);
   }
   grain(ctx, { period: 1.5, amount: 0.1, octaves: 2 });
-}));
+}, { surface: { finish: 'satin', relief: 0.5 } }));
 
 /** Tissu : trame, plis, couture ; celui des monstres est taché, ensanglanté et troué. */
 export const clothTexture = (color, dirty) => cachedTexture(`cloth|${color}|${dirty}`, () => canvasTexture(32, 32, (ctx, w, h) => {
@@ -399,7 +478,7 @@ export const clothTexture = (color, dirty) => cachedTexture(`cloth|${color}|${di
     for (let i = 0; i < 3; i++) drip(ctx, rand(2, w - 2), rand(0, h / 2), rand(6, 14), rand(0.8, 1.6), BLOOD, 0.7);
     for (let i = 0; i < 3; i++) stain(ctx, rand(0, w), rand(0, h), rand(1, 1.8), [5, 5, 5], 0.95);
   }
-}));
+}, { surface: { finish: 'matte', relief: 0.6 } }));
 
 // --- Sols et plafonds : une texture par case de la carte (PX unités, 2 m) ----------------
 
@@ -418,22 +497,23 @@ export const SURFACE_VARIANTS = 3;
 
 /**
  * Revêtements de sol, une case de PX unités chacun : ils se raccordent d'une case à l'autre
- * (images sans couture, joints et lames alignés sur les bords de la case).
+ * (images sans couture, joints et lames alignés sur les bords de la case). `surface` : la
+ * matière du revêtement (voir `canvasTexture`), `draw` : son dessin.
  */
 const FLOORINGS = {
   /** Moquette de couloir d'hôtel : bordeaux à médaillons dorés ; sa frise longe les murs (`carpetBorderTexture`). */
-  corridor(ctx) {
+  corridor: { surface: { finish: 'matte', relief: 0.9 }, draw(ctx) {
     paint(ctx, 'moquette-couloir', 0, 0, PX, PX);
     matchColor(ctx, [0, 0, PX, PX], '#4e1f1c');
-  },
+  } },
   /** Moquette de chambre, beige chiné, élimée au passage. */
-  room(ctx) {
+  room: { surface: { finish: 'matte', relief: 0.9 }, draw(ctx) {
     paint(ctx, 'moquette-chambre', 0, 0, PX, PX);
     matchColor(ctx, [0, 0, PX, PX], '#6e604c');
     for (let i = 0; i < 4; i++) scratch(ctx, rand(2, PX - 8), rand(2, PX - 2), rand(2, 6), rand(-0.3, 0.3), 'rgba(90, 78, 61, 0.45)', 0.6);
-  },
-  /** Grandes dalles de marbre en damier, noir et blanc, du hall. */
-  marble(ctx) {
+  } },
+  /** Grandes dalles de marbre en damier, noir et blanc, du hall : polies, seuls les joints sont en creux. */
+  marble: { surface: { finish: 'polished', relief: 0.05 }, draw(ctx) {
     for (const [tx, ty] of [[0, 0], [16, 0], [0, 16], [16, 16]]) {
       const dark = (tx / 16 + ty / 16) % 2 === 1;
       cutout(ctx, dark ? 'marbre-noir' : 'marbre-blanc', tx, ty, 16, 16, 24);
@@ -446,9 +526,9 @@ const FLOORINGS = {
       ctx.fillRect(tx, ty + 15.7, 16, 0.3);
       ctx.fillRect(tx + 15.7, ty, 0.3, 16);
     }
-  },
+  } },
   /** Parquet à l'anglaise du restaurant : lames de teintes inégales, fil du bois, joints. */
-  parquet(ctx) {
+  parquet: { surface: { finish: 'varnished', relief: 0.5 }, draw(ctx) {
     for (let row = 0; row < PX; row += 2) {
       // Les lames se décalent d'un rang à l'autre ; tous les trois rangs, le motif revient.
       const offset = ((row / 2) % 3) * 4;
@@ -463,9 +543,9 @@ const FLOORINGS = {
       ctx.fillStyle = 'rgba(40, 26, 14, 0.8)';
       ctx.fillRect(0, row, PX, 0.15);
     }
-  },
+  } },
   /** Carrelage blanc à joints gris (lingerie, local technique). */
-  tile(ctx) {
+  tile: { surface: { finish: 'polished', relief: 0.45 }, draw(ctx) {
     ctx.fillStyle = '#8f9493';
     ctx.fillRect(0, 0, PX, PX);
     for (let i = 0; i < PX; i += 8) {
@@ -476,22 +556,22 @@ const FLOORINGS = {
       }
     }
     for (let i = 0; i < 2; i++) stain(ctx, rand(4, PX - 4), rand(4, PX - 4), rand(1.5, 4), [80, 70, 50], 0.3);
-  },
+  } },
   /** Béton du parking et de l'escalier : ragréage taché d'huile, parfois fissuré. */
-  concrete(ctx) {
+  concrete: { surface: { finish: 'matte', relief: 0.7 }, draw(ctx) {
     paint(ctx, 'beton-sol', 0, 0, PX, PX);
     matchColor(ctx, [0, 0, PX, PX], '#4b4c4d');
     if (Math.random() < 0.3) stain(ctx, rand(8, PX - 8), rand(8, PX - 8), rand(4, 7), [15, 15, 18], 0.45);
     if (Math.random() < 0.4) crack(ctx, rand(6, PX - 6), rand(4, 10), rand(10, 18), Math.PI / 2 + rand(-0.4, 0.4), 'rgba(30, 30, 30, 0.5)', 0.3);
-  },
+  } },
 };
 
 /** Sol d'une case de revêtement `style` (clé de FLOORINGS), variante `variant` (< SURFACE_VARIANTS). */
 export const floorTexture = (style, variant) => cachedTexture(`floor|${style}|${variant}`, () => canvasTexture(PX, PX, (ctx) => {
-  FLOORINGS[style](ctx);
+  FLOORINGS[style].draw(ctx);
   // Usure et taches, loin des bords de la case pour ne pas y couper.
   if (Math.random() < 0.5) stain(ctx, rand(8, 24), rand(8, 24), rand(3, 6), [20, 10, 6], 0.35);
-}, { detail: FLOOR_DETAIL }));
+}, { detail: FLOOR_DETAIL, surface: FLOORINGS[style].surface }));
 
 /**
  * Frise de la moquette des couloirs, posée le long des murs (world.js) : se répète sur sa
@@ -500,7 +580,13 @@ export const floorTexture = (style, variant) => cachedTexture(`floor|${style}|${
 export const carpetBorderTexture = () => cachedTexture('carpetBorder', () => canvasTexture(PX, PX / 3, (ctx, w, h) => {
   paint(ctx, 'bordure-moquette', 0, 0, w, h);
   matchColor(ctx, [0, 0, w, h], '#4a1d1a');
-}, { detail: FLOOR_DETAIL, repeat: [1, 1] }));
+}, { detail: FLOOR_DETAIL, repeat: [1, 1], surface: FLOORINGS.corridor.surface }));
+
+/** Matière des plafonds, par style. */
+const CEILING_SURFACES = {
+  plaster: { finish: 'matte', relief: 0.5 },
+  concrete: { finish: 'matte', relief: 0.7 },
+};
 
 /** Plafond d'une case : plâtre taché et fissuré (`plaster`), dalle de béton (`concrete`). */
 export const ceilingTexture = (style, variant) => cachedTexture(`ceiling|${style}|${variant}`, () => canvasTexture(PX, PX, (ctx, w, h) => {
@@ -524,7 +610,7 @@ export const ceilingTexture = (style, variant) => cachedTexture(`ceiling|${style
     ring(ctx, sx, sy, rand(4, 6), [110, 80, 40], 0.3);
   }
   if (Math.random() < 0.3) crack(ctx, rand(6, 26), rand(4, 10), rand(10, 18), Math.PI / 2 + rand(-0.6, 0.6), 'rgba(50, 45, 40, 0.5)', 0.4);
-}, { detail: CEILING_DETAIL }));
+}, { detail: CEILING_DETAIL, surface: CEILING_SURFACES[style] }));
 
 // --- Murs : un pan de 2 m de large (64 unités) sur toute la hauteur (96) -----------------
 
@@ -566,7 +652,7 @@ export const wallpaperTexture = (color) => canvasTexture(64, 96, (ctx, w, h) => 
   // Plinthe, éraflée par les chariots.
   verticalBand(ctx, h - 5, h, w, [[0, '#3a2618'], [0.12, '#24170d'], [1, '#120b06']]);
   for (let i = 0; i < 4; i++) scratch(ctx, rand(0, w), rand(h - 4, h - 1), rand(2, 6), rand(-0.1, 0.1), 'rgba(120, 95, 70, 0.25)', 0.3);
-}, { detail: WALL_DETAIL });
+}, { detail: WALL_DETAIL, surface: { finish: 'matte', relief: 0.3 } });
 
 /** Béton banché du parking (l'image couvre 2 m sur 2 m), bande jaune et noire au pied. */
 export const concreteWallTexture = () => canvasTexture(64, 96, (ctx, w, h) => {
@@ -597,7 +683,7 @@ export const concreteWallTexture = () => canvasTexture(64, 96, (ctx, w, h) => {
   }
   for (let i = 0; i < 6; i++) scratch(ctx, rand(0, w), rand(h - 10, h - 1), rand(2, 6), rand(-0.3, 0.3), 'rgba(30, 30, 30, 0.35)', 0.35);
   verticalBand(ctx, h - 11, h - 10, w, [[0, 'rgba(0, 0, 0, 0)'], [1, 'rgba(0, 0, 0, 0.3)']]);
-}, { detail: WALL_DETAIL });
+}, { detail: WALL_DETAIL, surface: { finish: 'matte', relief: 0.8 } });
 
 /** Peinture de cage d'escalier sur plâtre : vert bouteille en bas, crème en haut, filet rouge. */
 export const stairwellTexture = () => cachedTexture('stairwell', () => canvasTexture(64, 96, (ctx, w, h) => {
@@ -611,7 +697,7 @@ export const stairwellTexture = () => cachedTexture('stairwell', () => canvasTex
   // Le vert s'use là où frottent les épaules et les semelles.
   for (let i = 0; i < 6; i++) scratch(ctx, rand(0, w), rand(56, h - 2), rand(2, 8), rand(-0.2, 0.2), 'rgba(160, 170, 150, 0.15)', 0.4);
   verticalBand(ctx, h - 8, h, w, [[0, rgba(GRIME, 0)], [1, rgba(GRIME, 0.35)]]);
-}, { detail: WALL_DETAIL, repeat: [1, 1] }));
+}, { detail: WALL_DETAIL, repeat: [1, 1], surface: { finish: 'satin', relief: 0.4 } }));
 
 /** Marches de béton à nez de marche clair, creusées au milieu par les pas. */
 export const stepTexture = () => cachedTexture('step', () => canvasTexture(32, 32, (ctx, w, h) => {
@@ -619,7 +705,7 @@ export const stepTexture = () => cachedTexture('step', () => canvasTexture(32, 3
   matchColor(ctx, [0, 0, w, h], '#5b5a56');
   stain(ctx, w / 2, 10, 9, [120, 118, 110], 0.12);
   verticalBand(ctx, 0, 3, w, [[0, '#9a988e'], [0.6, '#8c8a80'], [1, '#6e6c64']]);
-}, { detail: 16 }));
+}, { detail: 16, surface: { finish: 'matte', relief: 0.7 } }));
 
 // --- Bois, métal, tissus -------------------------------------------------------------
 
@@ -627,15 +713,23 @@ export const stepTexture = () => cachedTexture('step', () => canvasTexture(32, 3
 export const woodTexture = (color) => cachedTexture(`wood|${color}`, () => canvasTexture(32, 32, (ctx, w, h) => {
   cutout(ctx, 'bois', 0, 0, w, h, 48);
   matchColor(ctx, [0, 0, w, h], css(color));
-}, { detail: 16 }));
+}, { detail: 16, surface: { finish: 'varnished', relief: 0.5 } }));
 
-/** Image de chaque porte : acajou (chambre), acier gris peint (service), rouge à barre anti-panique (coupe-feu). */
-const DOORS = { room: 'porte-chambre', service: 'porte-service', fire: 'porte-feu' };
+/**
+ * Image et finition de chaque porte : acajou verni (chambre), acier gris peint (service),
+ * rouge à barre anti-panique (coupe-feu). Leurs moulures prennent du relief.
+ */
+const DOORS = {
+  room: { image: 'porte-chambre', finish: 'varnished' },
+  service: { image: 'porte-service', finish: 'satin' },
+  fire: { image: 'porte-feu', finish: 'satin' },
+};
 
 /** Face d'une porte de type `kind` (clé de DOORS). */
 export const doorTexture = (kind) => {
-  if (!DOORS[kind]) throw new Error(`porte de type « ${kind} » inconnue`);
-  return imageTexture(DOORS[kind]);
+  const door = DOORS[kind];
+  if (!door) throw new Error(`porte de type « ${kind} » inconnue`);
+  return imageTexture(door.image, { surface: { finish: door.finish, relief: 0.4, clamp: true } });
 };
 
 /** Inox brossé des portes d'ascenseur : fines stries horizontales et traces de doigts. */
@@ -644,7 +738,7 @@ export const brushedTexture = () => cachedTexture('brushed', () => canvasTexture
   ctx.fillRect(0, 0, w, h);
   grain(ctx, { period: [40, 0.4], amount: 0.22 });
   for (let i = 0; i < 5; i++) stain(ctx, rand(4, w - 4), rand(h * 0.35, h * 0.6), rand(1.5, 3), [60, 60, 60], 0.14);
-}));
+}, { surface: { finish: 'steel', relief: 0.3, clamp: true } }));
 
 /** Tôle emboutie de la cabine d'ascenseur : fentes en quinconce. */
 export const metalTexture = () => cachedTexture('metal', () => canvasTexture(32, 32, (ctx, w, h) => {
@@ -659,10 +753,10 @@ export const metalTexture = () => cachedTexture('metal', () => canvasTexture(32,
     }
   }
   grain(ctx, { period: 1, amount: 0.08, octaves: 2 });
-}, { repeat: [2, 1] }));
+}, { repeat: [2, 1], surface: { finish: 'steel', relief: 0.6 } }));
 
 /** Tôle ondulée du rideau métallique, lames horizontales, rouille. */
-export const corrugatedTexture = () => imageTexture('tole-ondulee', [3, 1]);
+export const corrugatedTexture = () => imageTexture('tole-ondulee', { repeat: [3, 1], surface: { finish: 'steel', relief: 1 } });
 
 /** Diffuseur de néon à grille : multiplié par la couleur (allumée ou éteinte) du tube. */
 export const neonTexture = () => cachedTexture('neon', () => canvasTexture(24, 10, (ctx, w, h) => {
@@ -719,7 +813,7 @@ export const keyboardTexture = () => cachedTexture('keyboard', () => canvasTextu
 }));
 
 /** Draps et serviettes pliés, en piles. */
-export const linenTexture = () => imageTexture('linge');
+export const linenTexture = () => imageTexture('linge', { surface: { finish: 'matte', relief: 0.6, clamp: true } });
 
 // --- Plaques, panneaux, papiers ---------------------------------------------------------
 // Les textures de texte se dessinent déjà à leur taille réelle (`detail: 1`).
@@ -745,7 +839,7 @@ export const brassNumberTexture = (number) => cachedTexture(`brass|${number}`, (
   ctx.font = 'bold 18px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillText(number, w / 2, 23);
-}, { detail: 1 }));
+}, { detail: 1, surface: { finish: 'brass', relief: 0.5, clamp: true } }));
 
 /** Étiquette rouge d'une clé, son numéro au feutre. */
 export const keyTagTexture = (number) => cachedTexture(`tag|${number}`, () => canvasTexture(64, 32, (ctx, w, h) => {
@@ -929,10 +1023,10 @@ export const scratchesTexture = () => cachedTexture('scratches', () => canvasTex
 export const marbleTexture = () => cachedTexture('marble', () => canvasTexture(32, 64, (ctx, w, h) => {
   cutout(ctx, 'marbre-blanc', 0, 0, w, h, 64);
   matchColor(ctx, [0, 0, w, h], '#c9c3b5');
-}, { detail: 16 }));
+}, { detail: 16, surface: { finish: 'polished' } }));
 
 /** Tapis de passage : rouge sombre à médaillons, bordures sur les côtés, motif répété le long. */
-export const runnerTexture = () => imageTexture('tapis-passage', [1, 1]);
+export const runnerTexture = () => imageTexture('tapis-passage', { repeat: [1, 1], surface: { finish: 'matte', relief: 0.9 } });
 
 /** Ruban de chantier rouge et blanc. */
 export const tapeTexture = () => cachedTexture('tape', () => canvasTexture(64, 8, (ctx, w, h) => {
@@ -1019,7 +1113,7 @@ export const mirrorTexture = (variant) => cachedTexture(`mirror|${variant % 4}`,
     default:
       break;
   }
-}));
+}, { surface: { finish: 'polished' } }));
 
 /** Façades d'en face, la nuit : quelques fenêtres éclairées. La pluie passe devant (`rainTexture`). */
 export const cityTexture = () => imageTexture('ville-nuit');

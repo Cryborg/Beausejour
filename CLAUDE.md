@@ -24,7 +24,8 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 
 - **Aucune étape de build, aucun serveur de jeu.** Modules ES natifs, three.js r170 servi depuis
   `vendor/` par l'importmap de `index.html`, ses modules d'exemple (`GLTFLoader`, `DRACOLoader`,
-  `BufferGeometryUtils`, décodeur Draco) copiés de la même version dans `vendor/addons/`.
+  `BufferGeometryUtils`, décodeur Draco, passes de post-traitement et leurs shaders) copiés de
+  la même version dans `vendor/addons/`, tels quels (paquet npm `three@0.170.0`).
   Les modules ne se chargent pas en `file://` ; il faut un serveur statique (`./jouer.sh`).
 - **Une seule source par donnée** :
   - le niveau : `src/levels.js` (cartes ASCII, chambres, `ROOM_LAYOUTS`, `FURNITURE`,
@@ -88,9 +89,10 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
   demi-étage jusqu'au palier intermédiaire de l'étage du dessus ; franchir la limite A → M fait
   passer le joueur sur la carte de cet étage, à la même hauteur absolue (`#takeStairs`). Aucun
   personnage ne franchit cette limite (`isStairPortal`, `Grid.canStep`).
-- Changer d'étage ne doit jamais recompiler de shader : chaque étage a exactement
-  `LIGHTS_PER_FLOOR` lumières ponctuelles (complétées par des lumières éteintes), et les
-  programmes sont compilés étage par étage au chargement.
+- Changer d'étage ne doit jamais recompiler de shader : la scène a exactement
+  `LIGHTS_PER_FLOOR` lumières ponctuelles, que se partagent les lampes de l'étage affiché
+  (`illuminate` de `lighting.js` ; un étage a au plus autant de lampes), et les programmes
+  sont compilés étage par étage au chargement.
 - On redescend en passant du palier intermédiaire (M) à la volée montante (A) de la carte : tout
   étage qui a des M garde donc les mêmes cases A que l'étage du dessous, même le dernier, dont la
   volée vers le toit est fermée côté palier par une grille (`roofGate`). Seule la volée
@@ -138,14 +140,42 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 5. Une seule réplique parle à la fois : `voice.js` attend la fin réelle de la lecture. Une
    réplique `essential` (les chiffres du code de Nina) n'est jamais abandonnée.
 
+## Rendu : les normes
+
+Le projet est un essai, mais il doit servir de base à un vrai jeu : ces normes valent pour la
+suite. La méthode, les valeurs éprouvées et les leviers de performance : `docs/graphismes.md`.
+
+- **Matériaux** : tout matériau éclairé est physique (`MeshStandardMaterial`) et naît dans
+  `materials.js` (`material`, `flat`), avec une finition de `FINISH` (`matte`, `satin`,
+  `varnished`, `polished`, `steel`, `chrome`, `brass`). Aucun autre module n'en crée, jamais de
+  `MeshLambertMaterial`, pas de rugosité écrite à la main dans un module de décor. Ce qui
+  émet sa lumière (ampoules, voyants, écrans) reste un `MeshBasicMaterial`.
+- **Textures** : chacune déclare sa matière par `surface` (`{ finish, relief, clamp }`, dans
+  `canvasTexture` ou `imageTexture`) ; `material({ map })` la lit. Le relief est une carte de
+  normales tirée du dessin (la clarté tient lieu de hauteur).
+- **Post-traitement** (`postprocess.js`) : la scène ne se dessine jamais droit sur l'écran.
+  Elle est rendue en haute dynamique hors écran, puis passe par l'occlusion ambiante, le bloom
+  et une compression neutre des hautes lumières (`NeutralToneMapping`, qui laisse intactes les
+  teintes réglées par `matchColor`). Seul ce qui dépasse le blanc rayonne : on rend une source
+  plus lumineuse, on ne baisse pas le seuil du bloom. Réglages dans `RENDER` de `config.js`.
+- **Ombres** : la torche, et les `RENDER.lampShadows.count` lampes les plus proches de l'œil.
+  Elles ne se recalculent qu'une fois par image (`shadowMap.autoUpdate` coupé) : tout nouveau
+  rendu de la scène qui en a besoin pose `shadowMap.needsUpdate`.
+- Un shader écrit à la main (la poussière) écrit dans une image linéaire, pas dans l'écran.
+
 ## Rendu : pièges connus
 
-- Les lumières ponctuelles ne projettent pas d'ombre et traverseraient les murs : `lighting.js`
-  découpe chaque étage en zones (pièces séparées par des murs ou des portes) et n'éclaire un
-  point que par les lumières de sa zone. La lumière d'ambiance ne porte pas dans les
-  `darkRooms`. Tout objet ajouté en cours de partie passe par `applyZones` (objets lancés, débris,
-  clé du coffre). Seule la lampe torche (un projecteur) échappe au masque.
-- Allumer ou éteindre une lumière se fait par son intensité, jamais par `visible`.
+- Lampes et lumières sont deux choses. Une lampe d'étage (`Lamp` de `lighting.js` : plafonnier,
+  cabine d'ascenseur) n'a pas de lumière à elle : `illuminate(étage, œil)` fait jouer les lampes
+  de l'étage affiché par les lumières de la scène, à chaque image. Les plus proches de l'œil
+  projettent des ombres ; les autres traverseraient les murs : `lighting.js` découpe donc
+  chaque étage en zones (pièces séparées par des murs ou des portes) et n'éclaire un point
+  que par les lampes de sa zone, ombre ou pas. La lumière d'ambiance (et ses reflets,
+  `buildReflections`) ne porte pas dans les `darkRooms`. Tout objet ajouté en cours de partie
+  passe par `applyZones` (objets lancés, débris, clé du coffre). Seule la lampe torche (un
+  projecteur) échappe au masque.
+- Allumer ou éteindre une lampe se fait par son intensité (`Lamp.intensity`), jamais en
+  ajoutant ou retirant une lumière de la scène : leur nombre est fixe.
 - Pas de look low poly ni rétro pixelisé (c'était celui de Crunch) : rendu en pleine
   résolution, anticrénelé (`MAX_PIXEL_RATIO`), et des textures aussi riches que possible.
 - Effets d'ambiance, tous visuels, réglés dans `ATMOSPHERE` de `config.js` : poussière en
@@ -200,7 +230,9 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 - Ajouter un meuble : le GLB dans `assets/modeles/<identifiant>.glb`, une entrée dans
   `FURNITURE` (`node tools/mesurer-modeles.mjs <identifiant>` pour l'échelle ; `turn` pour que sa
   face avant regarde +z), puis `node tools/verifier-niveaux.mjs` et un coup d'œil en jeu.
-- `models.js` passe tous les matériaux en Lambert et leur donne ombres portées et reçues.
+- `models.js` garde les matériaux physiques des fichiers, ramenés à une même finition
+  (`MODEL_FINISH` : les valeurs des fichiers actuels sont celles de leur exporteur), et leur
+  donne ombres portées et reçues. Un matériau non éclairé fait échouer le chargement.
 - Posé, un modèle est centré sur son empreinte au sol et debout sur le bas de sa boîte
   englobante (`placeModel` de `world.js`), quelle que soit l'origine de son fichier. Le `y`
   d'une déclaration s'y ajoute (un tapis, une télé sur un bureau).
@@ -243,9 +275,10 @@ La méthode et ses mesures : `docs/voix.md` (retour d'expérience de Crunch).
   sans interface, WebGL logiciel : captures de vues choisies, courant rétabli, jeu immobile). Après une modification, redemander les modules par
   `fetch('/src/<module>.js', { cache: 'reload' })`, puis recharger la page.
 - `window.top` est réservé par le navigateur : ne pas nommer ainsi une aide de débogage.
-- Pour afficher un autre étage depuis la console, changer `hotel.floor` et la visibilité des
-  groupes ne suffit pas : appeler aussi `useZones(étage)` (`import('/src/lighting.js')`), sinon
-  l'éclairage reste celui de l'étage précédent et les lumières semblent éteintes.
+- Pour afficher un autre étage depuis la console : changer `hotel.floor` et la visibilité des
+  groupes (`f.group.visible`). Le jeu éclaire `hotel.floor` de lui-même à chaque image.
+- Un monstre ne prend son poste qu'à sa première mise à jour, qui demande le son : hors
+  partie, il reste invisible à l'origine. `capturer.mjs` pose son corps lui-même.
 - Vérifier la syntaxe sans navigateur : `node --input-type=module --check < src/fichier.js`.
 
 ## État et pistes

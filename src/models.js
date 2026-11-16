@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { FURNITURE, ROOM_LAYOUTS } from './levels.js';
+import { FINISH } from './materials.js';
 
 const MODEL_DIR = new URL('../assets/modeles/', import.meta.url);
 const DRACO_DIR = new URL('../vendor/addons/libs/draco/', import.meta.url).href;
@@ -43,36 +44,34 @@ export async function loadModels(levels) {
 }
 
 /**
- * Passe les matériaux PBR du fichier en Lambert, comme le reste du décor : sans carte
- * d'environnement, un matériau métallique resterait noir. Ombres portées et reçues.
+ * Finition imposée aux modèles : leurs fichiers portent les valeurs par défaut de leur
+ * exporteur (métal 0,4 et rugosité 0,4 sur la plupart de leurs matériaux), qui ne décrivent
+ * aucune matière et rendraient les draps luisants.
  */
+const MODEL_FINISH = FINISH.satin;
+
+/** Ombres portées et reçues ; matériaux physiques, comme le reste du décor (materials.js). */
 function prepare(scene, glow) {
   scene.traverse((child) => {
     if (!child.isMesh) return;
-    child.material = toLambert(child.material, glow);
+    finish(child.material, glow);
     child.castShadow = !child.material.transparent;
     child.receiveShadow = true;
   });
   return scene;
 }
 
-function toLambert(source, glow) {
-  const material = new THREE.MeshLambertMaterial({
-    name: source.name,
-    color: source.color,
-    map: source.map,
-    emissive: source.emissive,
-    emissiveMap: source.emissiveMap,
-    emissiveIntensity: glow[source.name] ?? source.emissiveIntensity,
-    transparent: source.transparent,
-    opacity: source.opacity,
-    alphaTest: source.alphaTest,
-    side: source.side,
-    vertexColors: source.vertexColors,
-  });
-  if (source.name in glow) material.emissive.setScalar(1);
-  source.dispose();
-  return material;
+/**
+ * Ramène le matériau d'un fichier à MODEL_FINISH. Un matériau non éclairé (KHR_materials_unlit)
+ * échapperait au masque des zones de lighting.js et brillerait dans le noir : il est refusé.
+ */
+function finish(material, glow) {
+  if (!material.isMeshStandardMaterial) throw new Error(`matériau « ${material.name} » non physique (${material.type})`);
+  Object.assign(material, MODEL_FINISH);
+  if (material.name in glow) {
+    material.emissive.setScalar(1);
+    material.emissiveIntensity = glow[material.name];
+  }
 }
 
 /**

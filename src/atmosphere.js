@@ -61,7 +61,8 @@ void main() {
   float d = length( gl_PointCoord - 0.5 );
   float alpha = vLight * ( 1.0 - smoothstep( 0.1, 0.5, d ) ) * ${opacity.toFixed(2)};
   if ( alpha < 0.003 ) discard;
-  gl_FragColor = vec4( vec3( 1.0, 0.92, 0.8 ) * alpha, 1.0 );
+  // L'image est linéaire jusqu'à la sortie (postprocess.js) : l'éclat réglé pour l'écran s'y convertit.
+  gl_FragColor = vec4( pow( vec3( 1.0, 0.92, 0.8 ) * alpha, vec3( 2.2 ) ), 1.0 );
 }
 `;
 
@@ -119,11 +120,11 @@ export class Dust {
     u.beamDirection.value.subVectors(beamTarget, beamOrigin).normalize();
     u.beamCone.value.set(Math.cos(flashlight.angle), Math.cos(flashlight.angle * (1 - flashlight.penumbra)));
     for (let i = 0; i < LIGHTS_PER_FLOOR; i++) {
-      const lamp = floor.lights[i];
-      u.lampPowers.value[i] = lamp ? lamp.glow : 0;
-      if (!lamp) continue;
-      u.lampPositions.value[i].copy(lamp.position);
-      u.lampZones.value[i] = lamp.light.userData.zone ?? 0;
+      const light = floor.lights[i];
+      u.lampPowers.value[i] = light ? light.glow : 0;
+      if (!light) continue;
+      u.lampPositions.value[i].copy(light.position);
+      u.lampZones.value[i] = light.lamp.zone;
     }
   }
 

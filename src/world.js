@@ -6,6 +6,7 @@ import { ALARM_TIME } from './puzzle.js';
 import { FURNITURE, ROOM_LAYOUTS } from './levels.js';
 import { DOOR_CHARS, NEIGHBORS, STAIR_CHARS, WALL_LIKE, cellCenter, wallFace } from './grid.js';
 import { FlickerLight } from './lights.js';
+import { flat, material } from './materials.js';
 import { instantiate } from './models.js';
 import { buildStairTower } from './stairs.js';
 import { findRooms, region } from './rooms.js';
@@ -15,7 +16,8 @@ import * as T from './textures.js';
 const rand = (a, b) => a + Math.random() * (b - a);
 const deg = THREE.MathUtils.degToRad;
 const WALL_VARIANTS = 3;
-const TRIM = P.lambert(0x2e2016);
+const TRIM = flat(0x2e2016, 'varnished');
+const HANDLE = flat(0xc9a64a, 'brass');
 /** Teinte moyenne du papier peint de chaque étage de chambres, par numéro d'étage, et du hall. */
 const WALLPAPERS = ['#4a1f1e', '#293b30', '#342b43', '#473721', '#253344'];
 const LOBBY_WALLPAPER = '#4a371f';
@@ -235,7 +237,7 @@ function cornerTints(grid) {
 /** Matériau de sol ou de plafond, un par texture, partagé par tous les étages. */
 const surfaceMaterials = new Map();
 function surfaceMaterial(map) {
-  if (!surfaceMaterials.has(map)) surfaceMaterials.set(map, new THREE.MeshLambertMaterial({ map, vertexColors: true }));
+  if (!surfaceMaterials.has(map)) surfaceMaterials.set(map, material({ map, vertexColors: true }));
   return surfaceMaterials.get(map);
 }
 
@@ -321,7 +323,7 @@ function carpetBorders(grid, styleOf) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
-  const borders = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: T.carpetBorderTexture() }));
+  const borders = new THREE.Mesh(geometry, material({ map: T.carpetBorderTexture() }));
   borders.receiveShadow = true;
   return borders;
 }
@@ -331,7 +333,7 @@ function addWalls(floor, index) {
   const make = level.style === 'parking'
     ? () => T.concreteWallTexture()
     : () => T.wallpaperTexture(level.style === 'lobby' ? LOBBY_WALLPAPER : WALLPAPERS[index % WALLPAPERS.length]);
-  floor.wallMaterials = Array.from({ length: WALL_VARIANTS }, () => new THREE.MeshLambertMaterial({ map: make() }));
+  floor.wallMaterials = Array.from({ length: WALL_VARIANTS }, () => material({ map: make() }));
   floor.wallMaterial = floor.wallMaterials[0];
   // Seuls les murs qui bordent un espace ouvert sont visibles.
   const cells = grid.cellsOf('#').filter(([x, z]) => NEIGHBORS.some(([dx, dz]) => !WALL_LIKE.has(grid.char(x + dx, z + dz))));
@@ -378,9 +380,7 @@ function innerSide(grid, x, z, alongX) {
 /** Fenêtres sur la rue : allège, imposte, châssis, vitre ; dehors, la ville sous la pluie. */
 function addWindows(floor) {
   const { grid, group, occluders, wallMaterial } = floor;
-  const glassMaterial = new THREE.MeshLambertMaterial({
-    color: 0x88aabb, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false,
-  });
+  const glassMaterial = flat(0x88aabb, 'polished', { transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
   const glassHeight = WALL_HEIGHT - 1.4;
   const sides = new Set();
   for (const [x, z] of grid.cellsOf('W')) {
@@ -435,6 +435,13 @@ export function updateRain(dt) {
   rainTexture.offset.y += dt * 0.6;
 }
 
+/** Matériau du battant d'une porte de type `kind`, partagé par toutes les portes de ce type. */
+const doorMaterials = new Map();
+function doorMaterial(kind) {
+  if (!doorMaterials.has(kind)) doorMaterials.set(kind, material({ map: T.doorTexture(kind) }));
+  return doorMaterials.get(kind);
+}
+
 /** Portes : chambranle, battant à poignée, numéro de laiton côté couloir pour les chambres. */
 function addDoors(floor) {
   const { grid, group, occluders } = floor;
@@ -460,11 +467,11 @@ function addDoors(floor) {
     pivot.position.set(alongX ? x * CELL + 0.1 : c.x, 0, alongX ? c.z : z * CELL + 0.1);
     pivot.rotation.y = alongX ? 0 : -Math.PI / 2;
     const width = DOOR_LEAF;
-    const panel = P.block(width, DOOR_HEIGHT - 0.02, 0.06, P.lambert(0xffffff, { map: T.doorTexture(kind) }), width / 2, DOOR_HEIGHT / 2, 0);
+    const panel = P.block(width, DOOR_HEIGHT - 0.02, 0.06, doorMaterial(kind), width / 2, DOOR_HEIGHT / 2, 0);
     pivot.add(panel);
     for (const side of [-1, 1]) {
       pivot.add(P.block(0.05, 0.05, 0.05, TRIM, width - 0.12, 1.05, side * 0.05));
-      pivot.add(P.block(0.15, 0.03, 0.03, P.lambert(0xc9a64a), width - 0.17, 1.05, side * 0.08));
+      pivot.add(P.block(0.15, 0.03, 0.03, HANDLE, width - 0.17, 1.05, side * 0.08));
     }
     // Le couloir est du côté opposé à la pièce : dans le repère du battant, son +z (`outside`
     // à +1) suit le +z du monde, ou son -x pour une porte dans un mur nord-sud.

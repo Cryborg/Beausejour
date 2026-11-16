@@ -54,16 +54,21 @@ const PREPARE = `
   document.getElementById('screen-title').style.display = 'none';
   document.getElementById('fade').style.display = 'none';
 `;
-// Dans la page : courant, torche, étage (comme Game.#showOnly), œil, puis la poussière.
+// Dans la page : courant, torche, étage (le jeu l'éclaire de lui-même à chaque image), œil,
+// puis la poussière.
 const VIEW = (floor, cx, cz, yaw, pitch, options) => `
-  const { useZones } = await import('/src/lighting.js');
   const powered = ${!options.includes('secours')};
   for (const f of hotel.floors) for (const light of f.lights) light.setPower(powered);
   hotel.player.setFlashlight(${options.includes('torche')});
   const floor = hotel.floors[${floor}];
   for (const f of hotel.floors) f.group.visible = f === floor;
-  useZones(floor);
   hotel.floor = floor;
+  // Les monstres ne prennent leur poste qu'à leur première mise à jour, qui demande le son
+  // (pas démarré ici) : on y pose leur corps, debout, sans pose de marche.
+  for (const monster of floor.monsters) {
+    const { x, z } = monster.position;
+    monster.body.root.position.set(x, floor.grid.heightAt(x, z), z);
+  }
   const [x, z] = [${cx} * 2 + 1, ${cz} * 2 + 1];
   hotel.camera.rotation.order = 'YXZ';
   hotel.camera.position.set(x, floor.grid.heightAt(x, z) + 1.6, z);

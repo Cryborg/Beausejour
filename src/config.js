@@ -19,8 +19,34 @@ export const STAIRS = { halfRise: WALL_HEIGHT / 2, steps: 9 };
 export const MAX_PIXEL_RATIO = 2;
 
 /**
- * Nombre de lumières ponctuelles de chaque étage. Tous les étages en ont exactement autant
- * (les manquantes sont posées éteintes) : changer d'étage ne recompile ainsi aucun shader.
+ * Rendu (postprocess.js, lighting.js). La scène est rendue en haute dynamique, hors écran,
+ * anticrénelée sur `samples` échantillons, puis traitée :
+ * - `occlusion` : ombre de contact dans les coins et sous les meubles, sur `radius` m ;
+ *   `intensity` : 0 sans effet, 1 pleine ;
+ * - `bloom` : ce qui dépasse la clarté `threshold` (1 : le blanc de l'écran) rayonne autour
+ *   de soi, de `strength`, sur une tache de taille `radius` (0 à 1). Seules les ampoules
+ *   (`bulbGlow` fois leur couleur) et les reflets vifs le dépassent ;
+ * - `exposure` : clarté de l'image entière, avant la compression des hautes lumières.
+ * `reflections` : force des reflets d'ambiance sur ce qui brille (marbre, métal, vernis),
+ * là où porte la lumière d'ambiance.
+ * `lampShadows` (lighting.js) : les `count` lampes les plus proches de l'œil projettent des
+ * ombres (six rendus de l'étage chacune, par image), sur des cartes de `size` px de côté par
+ * face ; leur ombre s'efface entre `fade[0]` et `fade[1]` m de l'œil.
+ */
+export const RENDER = {
+  samples: 4,
+  exposure: 1,
+  reflections: 0.25,
+  occlusion: { radius: 0.5, intensity: 0.85 },
+  bloom: { threshold: 1, strength: 0.3, radius: 0.55 },
+  bulbGlow: 2.5,
+  lampShadows: { count: 2, size: 512, fade: [6, 9.5] },
+};
+
+/**
+ * Nombre de lumières ponctuelles de la scène, que se partagent les lampes de l'étage affiché
+ * (plafonniers, cabine d'ascenseur) : un étage en a au plus autant. Ce nombre ne change
+ * jamais : changer d'étage ne recompile ainsi aucun shader.
  */
 export const LIGHTS_PER_FLOOR = 9;
 

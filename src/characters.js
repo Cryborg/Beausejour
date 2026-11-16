@@ -1,6 +1,7 @@
 // Personnages low poly (clients et personnel devenus monstres) et leur animation procédurale.
 import * as THREE from 'three';
-import { lambert, block, mergeMeshes } from './props.js';
+import { flat, material } from './materials.js';
+import { block, mergeMeshes } from './props.js';
 import * as T from './textures.js';
 
 /**
@@ -38,18 +39,18 @@ export const LOOKS = {
   },
 };
 
-const DARK = lambert(0x0c0c0e);
-const SHOE = lambert(0x161416);
-const BADGE = lambert(0xf2f2ee);
-const MOUTH = lambert(0x2a0707);
-const TEETH = lambert(0xc4b896);
-const NAIL = lambert(0x2e2820);
-const THREAD = lambert(0x140808);
-const CAP = lambert(0x141a2b);
-const GOLD = lambert(0xc9a43a);
-const RED = lambert(0x7a1414);
-const WHITE = lambert(0xe8e4da);
-const ROBE = lambert(0xd8d2c4);
+const DARK = flat(0x0c0c0e);
+const SHOE = flat(0x161416);
+const BADGE = flat(0xf2f2ee);
+const MOUTH = flat(0x2a0707);
+const TEETH = flat(0xc4b896);
+const NAIL = flat(0x2e2820);
+const THREAD = flat(0x140808);
+const CAP = flat(0x141a2b);
+const GOLD = flat(0xc9a43a, 'brass');
+const RED = flat(0x7a1414);
+const WHITE = flat(0xe8e4da);
+const ROBE = flat(0xd8d2c4);
 
 /** Articulation : un pivot placé en (x, y, z) dans son parent. */
 function joint(parent, x, y, z) {
@@ -90,9 +91,9 @@ export function buildCharacter(lookName, gait) {
   const monster = look.eyeless;
   const build = monster ? 0.82 : 1; // les monstres sont décharnés
   const mat = {
-    skin: lambert(0xffffff, { map: T.skinTexture(look.skin, monster) }),
-    shirt: lambert(0xffffff, { map: T.clothTexture(look.shirt, monster) }),
-    pants: lambert(0xffffff, { map: T.clothTexture(look.pants, monster) }),
+    skin: material({ map: T.skinTexture(look.skin, monster) }),
+    shirt: material({ map: T.clothTexture(look.shirt, monster) }),
+    pants: material({ map: T.clothTexture(look.pants, monster) }),
   };
   const legLength = H * 0.46;
   const torsoLength = H * 0.3;
@@ -244,7 +245,7 @@ function buildHead(head, look, r, skin) {
 
 /** Orbites creuses cousues de gros points, nez rongé, rictus de dents jaunies. */
 function decorateMonsterFace(head, jaw, r, skin) {
-  const socket = lambert(0x2b2222);
+  const socket = flat(0x2b2222);
   for (const side of [-1, 1]) {
     const x = side * r * 0.34;
     const y = r * 0.22;
@@ -266,7 +267,7 @@ function decorateMonsterFace(head, jaw, r, skin) {
 
 /** Calotte, nuque, et de longues mèches raides qui retombent jusque sur le visage. */
 function addHair(head, look, r) {
-  const hair = lambert(0xffffff, { map: T.clothTexture(look.hair, false), side: THREE.DoubleSide });
+  const hair = material({ map: T.clothTexture(look.hair, false), side: THREE.DoubleSide });
   mesh(new THREE.SphereGeometry(r * 1.06, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.36), hair, head, 0, r * 0.14, -r * 0.04);
   mesh(new THREE.SphereGeometry(r * 1.05, 8, 5, Math.PI, Math.PI, 0, Math.PI * 0.72), hair, head, 0, r * 0.12, -r * 0.02);
   // Mèches raides tout autour, sauf devant, plus deux qui barrent le visage.

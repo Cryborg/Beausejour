@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { CELL, DOOR_HEIGHT, WALL_HEIGHT } from './config.js';
 import { wallFace } from './grid.js';
+import { Lamp } from './lighting.js';
+import { flat, material } from './materials.js';
 import * as P from './props.js';
 import * as T from './textures.js';
 
@@ -45,17 +47,17 @@ export class Elevator {
     this.openness = 0;
     this.target = 0;
 
-    const metal = new THREE.MeshLambertMaterial({ map: T.metalTexture() });
+    const metal = material({ map: T.metalTexture() });
     const cabinFloor = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX, CELL), metal);
     cabinFloor.rotation.x = -Math.PI / 2;
     cabinFloor.position.set(this.center.x, CABIN_FLOOR_Y, this.center.z);
     group.add(cabinFloor);
-    const lamp = new THREE.PointLight(0xfff4dd, 3, 5, 1.5);
-    lamp.position.set(this.center.x, WALL_HEIGHT - 0.4, this.center.z);
-    group.add(lamp, P.block(0.6, 0.04, 0.6, new THREE.MeshBasicMaterial({ color: 0xfff4dd }), this.center.x, WALL_HEIGHT - 0.03, this.center.z));
+    /** Plafonnier de la cabine, toujours allumé. */
+    this.lamp = new Lamp(new THREE.Vector3(this.center.x, WALL_HEIGHT - 0.4, this.center.z), 0xfff4dd, { distance: 5, decay: 1.5, intensity: 3 });
+    group.add(P.block(0.6, 0.04, 0.6, new THREE.MeshBasicMaterial({ color: 0xfff4dd }), this.center.x, WALL_HEIGHT - 0.03, this.center.z));
 
     // Façade inox côté palier : deux piédroits pleins et un bandeau au-dessus de la baie.
-    const facade = P.lambert(0x5d636b);
+    const facade = flat(0x5d636b, 'steel');
     const depth = FACADE.front - FACADE.back;
     const facadeZ = minZ + (FACADE.back + FACADE.front) / 2;
     const jambWidth = (maxX - minX - OPENING) / 2;
@@ -67,7 +69,7 @@ export class Elevator {
       grid.addObstacle({ minX: x, maxX: x + jambWidth, minZ: minZ + FACADE.back, maxZ: minZ + FACADE.front, top: Infinity });
     }
     // Encadrement de la baie et seuil d'aluminium.
-    const trim = P.lambert(0x9aa1aa);
+    const trim = flat(0x9aa1aa, 'steel');
     for (const side of [-1, 1]) group.add(P.block(0.06, DOOR_HEIGHT, 0.03, trim, this.center.x + side * (half + 0.03), DOOR_HEIGHT / 2, minZ + FACADE.back - 0.01));
     group.add(P.block(OPENING + 0.12, 0.06, 0.03, trim, this.center.x, DOOR_HEIGHT + 0.03, minZ + FACADE.back - 0.01));
     group.add(P.block(OPENING, SILL_HEIGHT, 0.16, trim, this.center.x, SILL_HEIGHT / 2, minZ + 0.03));
@@ -75,7 +77,7 @@ export class Elevator {
     // Deux vantaux qui se rejoignent au milieu et s'effacent derrière les piédroits (et dans
     // le mur au-delà, la baie étant plus large que les piédroits).
     this.leafWidth = half + OVERLAP;
-    const leafMaterials = { steel: P.lambert(0xffffff, { map: T.brushedTexture() }), rubber: P.lambert(0x151515), kick: P.lambert(0x6f757d) };
+    const leafMaterials = { steel: material({ map: T.brushedTexture() }), rubber: flat(0x151515, 'matte'), kick: flat(0x6f757d, 'steel') };
     this.leftDoor = this.#leaf(1, leafMaterials);
     this.rightDoor = this.#leaf(-1, leafMaterials);
     group.add(this.leftDoor, this.rightDoor);

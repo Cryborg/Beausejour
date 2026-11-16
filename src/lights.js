@@ -2,8 +2,10 @@
 // Le retour du courant (`setPower`) les rend franches et stables ; un monstre qui passe
 // dessous les fait encore grésiller (`disturb`).
 import * as THREE from 'three';
-import { ATMOSPHERE, WALL_HEIGHT } from './config.js';
+import { ATMOSPHERE, RENDER, WALL_HEIGHT } from './config.js';
 import { cellCenter } from './grid.js';
+import { Lamp } from './lighting.js';
+import { flat } from './materials.js';
 import { haloTexture, neonTexture, shadeTexture } from './textures.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -17,6 +19,7 @@ const FIXTURES = {
     texture: shadeTexture,
     housing: new THREE.CylinderGeometry(0.1, 0.1, 0.06, 10),
     housingColor: 0x8a6a28,
+    housingFinish: 'brass',
     drop: 0.05,
     /** Taille du halo, relative à ATMOSPHERE.halo.size. */
     halo: [1, 1],
@@ -27,6 +30,7 @@ const FIXTURES = {
     texture: neonTexture,
     housing: new THREE.BoxGeometry(1.3, 0.06, 0.3),
     housingColor: 0x8a8c90,
+    housingFinish: 'steel',
     drop: 0.03,
     halo: [2, 0.7],
   },
@@ -46,12 +50,11 @@ export class FlickerLight {
     this.color = new THREE.Color(color);
     this.baseIntensity = intensity;
     this.powered = false;
-    this.light = new THREE.PointLight(color, intensity, 12, 1.6);
-    this.light.position.copy(this.position);
+    this.lamp = new Lamp(this.position, color, { distance: 12, decay: 1.6 });
     this.bulbMaterial = new THREE.MeshBasicMaterial({ color, map: fixture.texture() });
     const bulb = new THREE.Mesh(fixture.geometry, this.bulbMaterial);
     bulb.position.set(c.x, WALL_HEIGHT - fixture.drop, c.z);
-    if (!housingMaterials.has(fixture)) housingMaterials.set(fixture, new THREE.MeshLambertMaterial({ color: fixture.housingColor }));
+    if (!housingMaterials.has(fixture)) housingMaterials.set(fixture, flat(fixture.housingColor, fixture.housingFinish));
     const housing = new THREE.Mesh(fixture.housing, housingMaterials.get(fixture));
     housing.position.set(c.x, WALL_HEIGHT - 0.02, c.z);
     // Halo : additif et sans écrire la profondeur, il ne cache rien ; murs et meubles le cachent.
@@ -60,7 +63,7 @@ export class FlickerLight {
     }));
     this.halo.position.set(c.x, WALL_HEIGHT - fixture.drop - 0.08, c.z);
     this.halo.scale.set(fixture.halo[0] * ATMOSPHERE.halo.size, fixture.halo[1] * ATMOSPHERE.halo.size, 1);
-    group.add(this.light, bulb, housing, this.halo);
+    group.add(bulb, housing, this.halo);
     this.burst = 0;
     this.toggleIn = 0;
     this.nextBurst = rand(1, 6);
@@ -69,12 +72,14 @@ export class FlickerLight {
   }
 
   /** Part de sa pleine puissance (sous courant) que la lampe donne en ce moment, de 0 à 1. */
-  get glow() { return this.light.intensity / (this.baseIntensity * POWER_BOOST); }
+  get glow() { return this.lamp.intensity / (this.baseIntensity * POWER_BOOST); }
 
   setLit(on) {
     this.isLit = on;
-    this.light.intensity = on ? this.baseIntensity * (this.powered ? POWER_BOOST : 1) : 0;
-    this.bulbMaterial.color.copy(on ? this.color : OFF_COLOR);
+    this.lamp.intensity = on ? this.baseIntensity * (this.powered ? POWER_BOOST : 1) : 0;
+    // Allumée, l'ampoule dépasse le blanc de l'écran : c'est ce qui la fait rayonner (bloom).
+    if (on) this.bulbMaterial.color.copy(this.color).multiplyScalar(RENDER.bulbGlow * (this.powered ? 1 : 1 / POWER_BOOST));
+    else this.bulbMaterial.color.copy(OFF_COLOR);
     const { opacity, emergencyOpacity } = ATMOSPHERE.halo;
     this.halo.material.opacity = on ? (this.powered ? opacity : emergencyOpacity) : 0;
   }

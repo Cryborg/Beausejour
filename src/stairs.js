@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CELL, DOOR_HEIGHT, STAIRS, WALL_HEIGHT } from './config.js';
 import { DOOR_CHARS } from './grid.js';
+import { flat, material } from './materials.js';
 import * as T from './textures.js';
 
 /** Étages voisins dessinés de part et d'autre (au-delà, le brouillard les cache). */
@@ -21,10 +22,10 @@ const SPINE_SETBACK = 0.01;
 const LINING_GAP = 0.005;
 
 const materials = () => ({
-  lining: new THREE.MeshLambertMaterial({ map: T.stairwellTexture() }),
-  step: new THREE.MeshLambertMaterial({ map: T.stepTexture() }),
-  slab: new THREE.MeshLambertMaterial({ color: 0x55544f }),
-  door: new THREE.MeshLambertMaterial({ map: T.doorTexture('fire') }),
+  lining: material({ map: T.stairwellTexture() }),
+  step: material({ map: T.stepTexture() }),
+  slab: flat(0x55544f, 'matte'),
+  door: material({ map: T.doorTexture('fire') }),
 });
 
 /** Boîte (géométrie seule) de coins (x0, y0, z0) – (x1, y1, z1). */
@@ -206,7 +207,7 @@ function stencil(label, grid, base) {
   const { axis, sign } = grid.stairs;
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(1.1, 1.1),
-    new THREE.MeshLambertMaterial({ map: T.stencilTexture(label), transparent: true, depthWrite: false }),
+    material({ finish: 'matte', map: T.stencilTexture(label), transparent: true, depthWrite: false }),
   );
   const span = bounds(landing);
   if (axis === 'x') {

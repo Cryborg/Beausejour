@@ -1,13 +1,13 @@
-// Éclairage par pièce. Les lumières ponctuelles ne projettent pas d'ombre (six rendus
-// chacune, trop coûteux) et traverseraient donc les murs : celle du couloir éclairerait les
-// chambres. Chaque étage découpe sa carte en zones (pièces séparées par des murs ou des
-// portes) ; une lumière n'éclaire que sa zone, et la lumière d'ambiance ne porte pas dans
-// les pièces noires (`darkRooms` de levels.js). Le masque s'applique dans le shader de chaque
-// matériau Lambert : il lit la zone de la case où tombe le point dessiné, un peu en avant de
-// sa face (la face d'un mur appartient à la pièce qu'elle regarde). Seule la lampe torche,
-// un projecteur, échappe au masque.
+// Éclairage par pièce. Seules les lampes les plus proches de l'œil projettent des ombres
+// (six rendus chacune) ; les autres traverseraient donc les murs : celle du couloir
+// éclairerait les chambres. Chaque étage découpe sa carte en zones (pièces séparées par des
+// murs ou des portes) ; une lampe n'éclaire que sa zone, et la lumière d'ambiance (reflets d'ambiance
+// compris) ne porte pas dans les pièces noires (`darkRooms` de levels.js). Le masque
+// s'applique dans le shader de chaque matériau éclairé (materials.js) : il lit la zone de la
+// case où tombe le point dessiné, un peu en avant de sa face (la face d'un mur appartient à
+// la pièce qu'elle regarde). Seule la lampe torche, un projecteur, échappe au masque.
 import * as THREE from 'three';
-import { CELL, LIGHTS_PER_FLOOR } from './config.js';
+import { CELL, LIGHTS_PER_FLOOR, RENDER } from './config.js';
 import { NEIGHBORS } from './grid.js';
 
 /** Cases qui séparent deux zones : murs, fenêtres, rideau, et les portes (rattachées ensuite). */
@@ -22,7 +22,7 @@ const uniforms = {
   nightVision: { value: 0 },
 };
 
-/** Carte de zones de l'étage affiché, pour les shaders qui ne sont pas des matériaux Lambert (poussière). */
+/** Carte de zones de l'étage affiché, pour les shaders écrits à la main (poussière). */
 export const zoneMapUniforms = { zoneMap: uniforms.zoneMap, zoneMapSize: uniforms.zoneMapSize };
 
 /** La vision nocturne des caméras éclaire aussi les pièces noires. */
@@ -88,27 +88,79 @@ function flood(grid, zones, x0, z0, id) {
 }
 
 /**
- * Lumières ponctuelles d'un groupe, dans l'ordre où le moteur de rendu les range (parcours en
- * profondeur, aucune ne projetant d'ombre) : c'est l'ordre de `pointLightZones` dans le shader.
+ * Lampe d'un étage (plafonnier, cabine d'ascenseur) : ce qu'elle éclaire, sans lumière du
+ * moteur de rendu à elle. `intensity` l'allume ou l'éteint ; `zone` : la pièce où elle se
+ * trouve, la seule qu'elle éclaire (posée par le jeu, une fois la carte de zones construite).
+ * `distance` (m) et `decay` : sa portée et son affaiblissement, ceux d'une PointLight.
  */
-function pointLightsOf(group) {
-  const lights = [];
-  group.traverse((object) => { if (object.isPointLight) lights.push(object); });
-  return lights;
+export class Lamp {
+  constructor(position, color, { distance, decay, intensity = 0 }) {
+    this.position = position;
+    this.color = new THREE.Color(color);
+    this.distance = distance;
+    this.decay = decay;
+    this.intensity = intensity;
+    this.zone = 0;
+  }
 }
 
 /**
- * Active le masque de l'étage `floor` (sa carte de zones et ses lumières) pour les prochains
- * rendus. Chaque étage a exactement LIGHTS_PER_FLOOR lumières ponctuelles.
+ * Lumières ponctuelles de la scène : LIGHTS_PER_FLOOR, ni plus ni moins, quel que soit
+ * l'étage affiché, dont les `RENDER.lampShadows.count` premières projettent des ombres. Leur
+ * nombre ne change jamais (aucun shader à recompiler en changeant d'étage) : `illuminate`
+ * leur fait jouer les lampes de l'étage. Le moteur de rendu range les lumières à ombre en
+ * tête, puis les autres, dans l'ordre de la scène : c'est l'ordre de ce tableau, et celui de
+ * `pointLightZones` dans le shader.
  */
-export function useZones(floor) {
-  const lights = pointLightsOf(floor.group);
-  if (lights.length !== LIGHTS_PER_FLOOR) {
-    throw new Error(`${floor.level.name} : ${lights.length} lumières ponctuelles, il en faut ${LIGHTS_PER_FLOOR}`);
+const pointLights = [];
+
+/** Pose dans `scene` les lumières ponctuelles que les lampes des étages se partagent. */
+export function installLights(scene) {
+  const { count, size } = RENDER.lampShadows;
+  for (let i = 0; i < LIGHTS_PER_FLOOR; i++) {
+    const light = new THREE.PointLight(0x000000, 0);
+    if (i < count) {
+      light.castShadow = true;
+      light.shadow.mapSize.setScalar(size);
+      light.shadow.camera.near = 0.1;
+      light.shadow.bias = -0.004;
+      light.shadow.normalBias = 0.03;
+      light.shadow.radius = 2;
+    }
+    pointLights.push(light);
+    scene.add(light);
+  }
+}
+
+const byDistance = (a, b) => a.distance - b.distance;
+
+/**
+ * Éclaire les prochains rendus comme l'étage `floor` vu de `eye` : sa carte de zones, et ses
+ * lampes (`floor.lamps`), jouées par les lumières de la scène. Les plus proches de l'œil
+ * prennent les lumières à ombre ; leur ombre s'efface avec la distance (`RENDER.lampShadows.fade`),
+ * si bien qu'elle est déjà presque partie quand une lampe plus proche prend sa place. Une
+ * lampe garde sa lumière à ombre même éteinte : une lampe qui grésille ne fait pas sauter les
+ * ombres de ses voisines. À rappeler à chaque image : les lampes clignotent.
+ */
+export function illuminate(floor, eye) {
+  if (floor.lamps.length > pointLights.length) {
+    throw new Error(`${floor.level.name} : ${floor.lamps.length} lampes, ${pointLights.length} au plus (LIGHTS_PER_FLOOR)`);
   }
   uniforms.zoneMap.value = floor.zones.texture;
   uniforms.zoneMapSize.value.copy(floor.zones.size);
-  lights.forEach((light, i) => { uniforms.pointLightZones.value[i] = light.userData.zone ?? 0; });
+  const nearest = floor.lamps.map((lamp) => ({ lamp, distance: lamp.position.distanceTo(eye) })).sort(byDistance);
+  const [fadeFrom, fadeTo] = RENDER.lampShadows.fade;
+  pointLights.forEach((light, i) => {
+    const { lamp, distance } = nearest[i] ?? {};
+    uniforms.pointLightZones.value[i] = lamp?.zone ?? 0;
+    light.intensity = lamp?.intensity ?? 0;
+    if (!lamp) return;
+    light.position.copy(lamp.position);
+    light.color.copy(lamp.color);
+    light.distance = lamp.distance;
+    light.decay = lamp.decay;
+    if (light.castShadow) light.shadow.intensity = 1 - THREE.MathUtils.smoothstep(distance, fadeFrom, fadeTo);
+  });
 }
 
 /** Retourne `source` où `search` est remplacé, ou échoue si three.js a changé ce code. */
@@ -137,7 +189,7 @@ varying vec3 vZoneNormal;`), '#include <worldpos_vertex>', `#include <worldpos_v
 	#endif
 	vZoneWorld = ( modelMatrix * zoneWorld ).xyz;
 	vZoneNormal = mat3( modelMatrix ) * zoneNormal;`);
-  shader.fragmentShader = patch(patch(shader.fragmentShader, '#include <common>', `#include <common>
+  shader.fragmentShader = patch(patch(patch(shader.fragmentShader, '#include <common>', `#include <common>
 varying vec3 vZoneWorld;
 varying vec3 vZoneNormal;
 uniform sampler2D zoneMap;
@@ -151,14 +203,48 @@ uniform float nightVision;
 	vec4 zoneTexel = texture2D( zoneMap, zonePoint / zoneMapSize );
 	float zoneHere = floor( zoneTexel.r * 255.0 + 0.5 );
 	float zoneAmbient = max( zoneTexel.g, nightVision );
-${LIGHTS_BEGIN}`);
+${LIGHTS_BEGIN}`), '#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular ) && defined( RE_IndirectDiffuse )
+	radiance *= zoneAmbient;
+	iblIrradiance = vec3( 0.0 );
+#endif`);
 }
 
-/** Soumet au masque tous les matériaux Lambert de `object` et de ses descendants. */
+/** Couleurs des reflets d'ambiance, du sol au plafond (linéaires) : un intérieur sombre sous un plafond clair. */
+const REFLECTED = [new THREE.Color(0.02, 0.016, 0.014), new THREE.Color(0.07, 0.055, 0.045), new THREE.Color(0.3, 0.26, 0.2)];
+
+/**
+ * Reflets d'ambiance (`scene.environment`) : ce que renvoient le marbre, le vernis et le métal
+ * quand aucune lampe ne s'y reflète, un plafond clair au-dessus de murs sombres, très flou.
+ * C'est le pendant brillant de la lumière d'ambiance : le masque l'éteint avec elle dans les
+ * pièces noires, et n'en garde que les reflets (l'éclairage diffus reste celui de la scène).
+ */
+export function buildReflections(renderer) {
+  const geometry = new THREE.SphereGeometry(10, 24, 12);
+  const { position } = geometry.attributes;
+  const colors = new Float32Array(position.count * 3);
+  const color = new THREE.Color();
+  for (let i = 0; i < position.count; i++) {
+    const up = position.getY(i) / 10;
+    if (up < 0) color.lerpColors(REFLECTED[1], REFLECTED[0], -up);
+    else color.lerpColors(REFLECTED[1], REFLECTED[2], up * up);
+    color.toArray(colors, i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide });
+  const generator = new THREE.PMREMGenerator(renderer);
+  const { texture } = generator.fromScene(new THREE.Scene().add(new THREE.Mesh(geometry, material)));
+  generator.dispose();
+  geometry.dispose();
+  material.dispose();
+  return texture;
+}
+
+/** Soumet au masque tous les matériaux éclairés (materials.js) de `object` et de ses descendants. */
 export function applyZones(object) {
   object.traverse((child) => {
     for (const material of [child.material ?? []].flat()) {
-      if (material.isMeshLambertMaterial) material.onBeforeCompile = injectZones;
+      if (material.isMeshStandardMaterial) material.onBeforeCompile = injectZones;
     }
   });
 }

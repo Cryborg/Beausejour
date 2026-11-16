@@ -2,55 +2,54 @@
 // les pièces fixes d'un objet sont fusionnées par matériau (quelques appels de rendu chacun).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { flat, material } from './materials.js';
 import * as T from './textures.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
-export const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
-
 const MAT = {
-  crt: lambert(0xb9b2a0),
-  bezel: lambert(0x55524a),
-  keyboard: lambert(0xffffff, { map: T.keyboardTexture() }),
-  desk: lambert(0xffffff, { map: T.woodTexture(0x4a3222) }),
-  deskDark: lambert(0x2a1d14),
-  mug: lambert(0xe2dccd),
-  coffee: lambert(0x1e120a),
-  glassGreen: lambert(0x2f5a32, { transparent: true, opacity: 0.85 }),
-  glassBrown: lambert(0x5a3414, { transparent: true, opacity: 0.85 }),
-  label: lambert(0xd8cfae),
-  vase: lambert(0x2c4a7a),
-  vaseGold: lambert(0xb89a4a),
-  case: lambert(0x1e2024),
-  metal: lambert(0x7d838c),
-  chrome: lambert(0xb8bec6),
-  brass: lambert(0xc9a64a),
-  darkBrass: lambert(0x8a6a28),
-  phone: lambert(0xd9d2c0),
-  phoneFace: lambert(0xffffff, { map: T.phoneFaceTexture() }),
-  cord: lambert(0x1a1a1a),
-  ceramic: lambert(0xe8e2d0),
-  black: lambert(0x141414),
-  red: lambert(0xb01810),
-  yellow: lambert(0xe0c020),
-  sprayBlue: lambert(0x2f86c8),
-  plastic: lambert(0xeeebe2),
-  linen: lambert(0xffffff, { map: T.linenTexture() }),
-  shelf: lambert(0x8a8478),
-  cartBody: lambert(0x3c4a56),
-  bin: lambert(0x22262a),
-  wood: lambert(0xffffff, { map: T.woodTexture(0x5a3a22) }),
-  board: lambert(0xffffff, { map: T.woodTexture(0x3a2416) }),
-  ledgerCover: lambert(0x4a1414),
-  ledgerPages: lambert(0xffffff, { map: T.ledgerTexture() }),
-  paper: lambert(0xebe5d5),
-  concrete: lambert(0xffffff, { map: T.concreteWallTexture() }),
-  cabinet: lambert(0x7d8278),
-  breakers: lambert(0xffffff, { map: T.breakerTexture() }),
-  frame: lambert(0x6a4a1c),
-  corrugated: lambert(0xffffff, { map: T.corrugatedTexture(), side: THREE.DoubleSide }),
-  marble: lambert(0xffffff, { map: T.marbleTexture() }),
-  marbleDark: lambert(0x3a3a3e),
+  crt: flat(0xb9b2a0),
+  bezel: flat(0x55524a),
+  keyboard: material({ map: T.keyboardTexture() }),
+  desk: material({ map: T.woodTexture(0x4a3222) }),
+  deskDark: flat(0x2a1d14, 'varnished'),
+  mug: flat(0xe2dccd, 'polished'),
+  coffee: flat(0x1e120a, 'polished'),
+  glassGreen: flat(0x2f5a32, 'polished', { transparent: true, opacity: 0.85 }),
+  glassBrown: flat(0x5a3414, 'polished', { transparent: true, opacity: 0.85 }),
+  label: flat(0xd8cfae, 'matte'),
+  vase: flat(0x2c4a7a, 'polished'),
+  vaseGold: flat(0xb89a4a, 'brass'),
+  case: flat(0x1e2024),
+  metal: flat(0x7d838c, 'steel'),
+  chrome: flat(0xb8bec6, 'chrome'),
+  brass: flat(0xc9a64a, 'brass'),
+  darkBrass: flat(0x8a6a28, 'brass'),
+  phone: flat(0xd9d2c0),
+  phoneFace: material({ map: T.phoneFaceTexture() }),
+  cord: flat(0x1a1a1a),
+  ceramic: flat(0xe8e2d0, 'polished'),
+  black: flat(0x141414),
+  red: flat(0xb01810),
+  yellow: flat(0xe0c020),
+  sprayBlue: flat(0x2f86c8),
+  plastic: flat(0xeeebe2),
+  linen: material({ map: T.linenTexture() }),
+  shelf: flat(0x8a8478, 'steel'),
+  cartBody: flat(0x3c4a56),
+  bin: flat(0x22262a),
+  wood: material({ map: T.woodTexture(0x5a3a22) }),
+  board: material({ map: T.woodTexture(0x3a2416) }),
+  ledgerCover: flat(0x4a1414, 'varnished'),
+  ledgerPages: material({ finish: 'matte', map: T.ledgerTexture() }),
+  paper: flat(0xebe5d5, 'matte'),
+  concrete: material({ map: T.concreteWallTexture() }),
+  cabinet: flat(0x7d8278, 'steel'),
+  breakers: material({ map: T.breakerTexture() }),
+  frame: flat(0x6a4a1c, 'brass'),
+  corrugated: material({ map: T.corrugatedTexture(), side: THREE.DoubleSide }),
+  marble: material({ map: T.marbleTexture() }),
+  marbleDark: flat(0x3a3a3e, 'polished'),
 };
 const LED_GREEN = new THREE.MeshBasicMaterial({ color: 0x40ff70 });
 const LED_RED = new THREE.MeshBasicMaterial({ color: 0xff3020 });
@@ -112,8 +111,7 @@ function turned(geometry, material, x = 0, y = 0, z = 0) {
 /** Plan texturé (affiche, panneau) éclairé par la scène, ou lumineux (`unlit`). */
 export function plaque(texture, w, h, { unlit = false, transparent = false } = {}) {
   const options = { map: texture, transparent, depthWrite: !transparent };
-  const material = unlit ? new THREE.MeshBasicMaterial(options) : new THREE.MeshLambertMaterial(options);
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), unlit ? new THREE.MeshBasicMaterial(options) : material(options));
 }
 
 /** Décalcomanie posée à plat sur le sol (tache, marquage). */
@@ -475,7 +473,7 @@ export function buildColumn() {
 /** Tapis de passage rouge à liseré doré, posé à plat (`width` × `length`, le long de z). */
 export function buildRunner(width, length) {
   const runner = plaque(T.runnerTexture(), width, length);
-  runner.material.map.repeat.set(1, length / 3);
+  for (const map of [runner.material.map, runner.material.normalMap]) map.repeat.set(1, length / 3);
   runner.rotation.x = -Math.PI / 2;
   runner.position.y = 0.03;
   runner.receiveShadow = true;
