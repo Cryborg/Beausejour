@@ -33,7 +33,8 @@ const noFailure = () => ({ at: 0, count: 0 });
  * `lower.windows` fenêtres de suite : il descend d'un cran, et la première fenêtre jugée
  * ensuite dit si la descente a rapporté. Assez rapide `raise.windows` fenêtres de suite : il
  * remonte, si la carte a de la marge. Un mouvement qui a échoué (cran trop lourd, descente
- * inutile) n'est retenté qu'après `retryAfter` s de jeu, délai qui double à chaque échec.
+ * inutile) n'est retenté qu'après `retryAfter` s de jeu, délai qui double à chaque échec et
+ * repart de zéro pour un cran qui, retenté, tient la cadence.
  * Le temps compté est celui des images mesurées : menus et pauses n'y entrent pas.
  */
 export class ResolutionRegulator {
@@ -52,7 +53,7 @@ export class ResolutionRegulator {
     this.settling = false;
     /** Descente à juger : `{ from, fps }`, le cran quitté et la cadence d'avant ; null sinon. */
     this.trial = null;
-    /** Par cran, les fois où il s'est montré trop lourd (descendre de lui a rapporté). */
+    /** Par cran, les fois où il s'est montré trop lourd (descendre de lui a rapporté) depuis qu'il n'a plus tenu la cadence. */
     this.heavy = steps.map(noFailure);
     /** Par cran, les fois où descendre de lui n'a rien rapporté. */
     this.futile = steps.map(noFailure);
@@ -114,6 +115,10 @@ export class ResolutionRegulator {
     const aim = this.#aim(fps);
     this.slow = fps < aim * lower.below ? this.slow + 1 : 0;
     this.fast = fps >= aim * raise.above ? this.fast + 1 : 0;
+    // Un cran qui tient la cadence n'est plus tenu pour trop lourd : son dernier échec venait
+    // d'ailleurs (une autre application sur la carte, un passage chargé), et le prochain ne
+    // doit pas coûter un délai doublé.
+    if (this.fast >= raise.windows) this.heavy[this.step].count = 0;
     if (this.slow >= lower.windows && this.step < steps.length - 1 && this.#mayRetry(this.futile[this.step])) {
       this.trial = { from: this.step, fps };
       return this.#moveTo(this.step + 1);

@@ -56,6 +56,16 @@ test('un cran jugé trop lourd est retenté après `retryAfter` s de jeu, puis a
   }
 });
 
+test('un cran retenté qui tient la cadence n\'est plus tenu pour trop lourd : son échec suivant ne coûte que le premier délai', () => {
+  // Deux passages chargés de dix secondes à pleine résolution (une autre application sur la
+  // carte), à 0 s et à 200 s ; entre les deux, le cran 0 tient.
+  const loaded = (time) => time < 10 || (time >= 200 && time < 210);
+  const { moves } = simulate(200 + retryAfter * 2, { fps: (step, time) => (step === 0 && loaded(time) ? 50 : target) });
+  assert.deepEqual(moves.map(({ step }) => step), [1, 0, 1, 0], JSON.stringify(moves));
+  const gap = moves[3].at - moves[2].at;
+  assert.ok(gap >= retryAfter && gap < retryAfter + 10, `retenté ${gap.toFixed(1)} s après le second échec, ${retryAfter} s attendues`);
+});
+
 test('bridé à 30 images par seconde quel que soit le cran : il descend une fois, remonte aussitôt, et ne redescend pas avant le délai', () => {
   const { regulator, moves } = simulate(retryAfter * 1.5, { fps: () => 30 });
   assert.equal(regulator.step, 0);

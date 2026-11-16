@@ -50,7 +50,8 @@ export const MAX_PIXEL_RATIO = 2;
  *   si le temps que la carte graphique passe sur une image (quand le navigateur le mesure),
  *   rapporté aux pixels du cran du dessus, tient dans `headroom` fois le temps d'une image ;
  * - `retryAfter` : secondes de jeu avant de retenter un mouvement qui a échoué (un cran trop
- *   lourd, une descente qui n'a rien rapporté) ; le délai double à chaque nouvel échec.
+ *   lourd, une descente qui n'a rien rapporté) ; le délai double à chaque nouvel échec, et
+ *   repart de `retryAfter` pour un cran qui, retenté, a tenu la cadence.
  */
 export const RENDER = {
   samples: 4,
