@@ -50,12 +50,24 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
     et leur orientation dans `FURNITURE`. `models.js` charge ceux que les étages citent.
 - **Étages** : un par entrée de `LEVELS`, du parking (rang 0) au 5e. Tous sont construits au
   départ et vivent en même temps : leurs monstres bougent et entendent les téléphones ; seul
-  l'étage du joueur est affiché et s'entend (`Monster.audible`). Le scénario désigne un étage par
+  l'étage du joueur est affiché et s'entend (`MonsterView.audible`). Le scénario désigne un étage par
   son nom court (`label` : « -1 », « 0 »… « 5 »), jamais par un objet gardé.
 - **`game.js` fait la mécanique, `story.js` raconte.** Interactions, répliques, énigmes et
   objectifs se branchent dans `story.js` via l'API de `Game` (`addInteractable`, `addTrigger`,
   `emitNoise`, `openNote`, `openKeypad`, `openChoice`, `tween`, `ringPhone`, `answerPhone`, `carry`, `enterCamera`,
   `plugFlashlight`, `unplugFlashlight`, `ride`, `restorePower`, `openShutter`, `escape`).
+- **Le monstre et sa vue.** `monster.js` décide (état, ouïe, chemin, repos, démarche) et
+  n'atteint, d'import en import, ni three.js, ni le canvas, ni le son : il tourne tel quel dans
+  Node (`tools/monde.mjs`, `tests/`). `monster-view.js` possède le corps, l'animation et le
+  souffle, et fait entendre depuis sa tête les cris que le monstre lui signale (`onSound`) ;
+  `Game` crée une vue par monstre (`floor.monsterViews`). Les règles du monde des monstres
+  vivent dans `monster.js`, appelées par le jeu comme par la simulation : un étage qui vit
+  (`updateMonsters`, avec `keepApart` et le défonçage des portes, `bashDoors`), un bruit
+  (`emitNoise`), une sonnerie (`phoneRing`), le contact (`catcherOf`). Une nouvelle règle va
+  là, pas dans `game.js`. Le repos (`resting.js` : appuis du lit et du siège, avancement du
+  lever ; la hauteur de l'assise, mesurée sur le modèle, est fournie par `world.js`) et ce qui
+  arrête le passage dans la cage et la gaine (`shafts.js`) sont purs eux aussi. Un module de
+  logique qui atteindrait le rendu fait échouer `tests/sans-rendu.test.mjs`.
 - **Mort et reprise** : le joueur reprend là où il est arrivé sur l'étage (escalier ou
   ascenseur, `#saveCheckpoint`), avec ce qu'il porte ; les monstres de l'étage retournent à leur
   poste. Les étages ne sont pas reconstruits : portes ouvertes et objets pris le restent.
@@ -346,8 +358,15 @@ Les outils de `tools/` (Node 22, sans dépendance, Chrome sans interface) : leur
 leur lecture et leurs limites sont dans `docs/outils.md`. Chacun sort en erreur, message en
 clair, quand ce qu'il vérifie ne tient pas ou qu'il ne peut pas conclure. Après :
 
+- une règle du monde des monstres (`monster.js`, `walker.js`, `grid.js`, `resting.js`, `shafts.js`,
+  réglages `MONSTER`, `MONSTER_GAITS`, `RESTING`, `PASSING`, `WALL_DAMPING`, `PHONE`, `NOISE`) :
+  `node --test`, les tests des invariants de ce fichier (chacun cite la règle qu'il prouve ;
+  un écart connu s'affiche `# TODO` sans faire échouer), puis `node tools/jouer-partie.mjs`.
+  Un test qui casse dit qu'une règle écrite ne tient plus : on corrige le code, ou on change
+  la règle ici avec le test, jamais le test seul ;
 - une carte, un aménagement, un meuble, un accessoire : `node tools/verifier-niveaux.mjs`
-  (« Tout est accessible. »), puis `node tools/jouer-partie.mjs` ;
+  (« Tout est accessible. »), `node --test` (la longue simulation de chaque étage), puis
+  `node tools/jouer-partie.mjs` ;
 - le scénario, une interaction, une énigme, un objectif (`story.js`, `puzzle.js`, `game.js`) :
   `node tools/jouer-partie.mjs`, le robot qui joue la partie du réveil à la sortie (« Partie
   gagnée ») ;

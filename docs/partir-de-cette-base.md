@@ -127,7 +127,28 @@ en ligne) venait de la seule chose qu'elle ne pouvait pas mesurer. Par ordre d'i
    peut ni lire ni comparer.
 3. **Séparer la logique du rendu.** Grille, chemins, ouïe des monstres, scénario : tout cela
    doit tourner dans Node, sans carte graphique ni son, pour simuler des parties par milliers
-   et prouver qu'une règle tient.
+   et prouver qu'une règle tient. Beauséjour l'a fait pour les monstres (novembre 2026) :
+   `monster.js` ne fait que décider, sa vue (`monster-view.js`) dessine et fait entendre ;
+   `tools/monde.mjs` fait vivre un étage dans Node et `node --test` prouve les invariants 1 et
+   2 de `CLAUDE.md`, plus une longue simulation de chaque étage (voir `docs/outils.md`). Dès
+   leur première version, ces tests ont trouvé deux écarts entre le jeu et ses règles écrites
+   (voir « Ce qui reste fragile »). Reste le reste de la partie, liée au rendu :
+   - les portes, l'ascenseur, le rideau et les téléphones mêlent leur état et leurs maillages
+     (`Door` de `world.js`, `Elevator`) : il faut un état pur par objet, que la vue lit, comme
+     pour les monstres ;
+   - le décor bloque par la boîte des maillages en jeu (`world.js`), par celle des fichiers GLB
+     dans Node (`tools/empreintes.mjs`) : deux sources pour une même règle, qu'il faudrait
+     ramener à une seule (une passe de données sur `LEVELS`, que `world.js` habille ensuite) ;
+   - `story.js` parle à des objets three.js : il vise ce qu'on peut prendre par un rayon sur
+     les maillages (`Game.#findInteractable`), situe un téléphone par `getWorldPosition`,
+     anime par `tween`. Pour le jouer dans Node, il faut des objets du scénario repérés par
+     leur nom et leur position, et une règle « à portée et en vue » tirée de la grille ;
+   - le joueur (`player.js`) est collé à la caméra, et `Game` mêle machine à états, entrées,
+     HUD, son et rendu. Un `Game` de logique, piloté par des commandes (« avance », « prends »,
+     « ferme la porte »), et une couche qui le dessine, rendraient la partie jouable par un
+     robot dans Node, sans navigateur.
+   Le plus dur est le scénario : il est écrit contre l'API de `Game`, objet par objet ; on ne
+   le sépare pas sans le réécrire en entier.
 4. **Fixer la machine cible et le budget le premier jour** (voir plus haut), et mesurer à
    chaque chantier.
 5. **Décider tôt de ce qu'on ne codera pas.** Le code fait bien l'architecture, la lumière,
@@ -170,6 +191,12 @@ premier.
 - La passe d'occlusion de three r170 plante si on lui passe la profondeur au constructeur
   (contournement dans `postprocess.js`, à revoir à la prochaine version de three.js).
 - Rien n'est prévu pour mobile.
+- Deux écarts entre le jeu et ses règles, trouvés par les tests et laissés à trancher (marqués
+  `# TODO` dans `tests/`). Un monstre qui se trouve dans l'embrasure d'une porte fermée (on l'a
+  refermée sur lui, ce que `Door.obstructs` permet, ou un voisin l'y a poussé) calcule son
+  chemin depuis la case de la porte et passe à travers le battant, même en ronde. Un monstre
+  écarté de l'axe par un voisin regagne la case suivante en ligne droite sans être tenu hors du
+  décor : son corps entre dans un chevet ou une chaise posés près de l'axe.
 - Le robot qui joue la partie (`jouer-partie.mjs`) se téléporte d'un objet à l'autre et, par
   défaut, rend les monstres inoffensifs : il prouve que le scénario s'enchaîne, pas qu'une
   partie se gagne sans mourir. La mesure du temps d'image ne voit pas ce qui occupe la carte

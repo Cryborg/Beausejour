@@ -150,6 +150,7 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
   les murs, et que ce qui est posé en hauteur a un meuble dessous.
 - `src/grid.js` : collisions, A*, propagation du son, hauteur du sol dans l'escalier.
   `src/rooms.js` : les pièces déduites de la carte. `src/stairs.js` : la cage d'escalier.
+  `src/shafts.js` : ce qui, dans la cage et la gaine d'ascenseur, arrête le passage.
 - `src/world.js`, `props.js`, `characters.js`, `textures.js`, `lights.js` : rendu. Les
   textures se dessinent sur canvas à partir d'images générées par l'API image d'OpenAI
   (`assets/textures/`, prompts dans `assets/textures/prompts/`, rangées par
@@ -166,8 +167,10 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
   `tools/vues.json`). `capturer.mjs` prend des captures de vues choisies ; `comparer-rendu.mjs`
   compare pixel à pixel le rendu de la copie de travail à celui d'une révision git, à hasard
   fixe ; `mesurer-rendu.mjs` mesure le temps d'image sur la vraie carte graphique ;
-  `jouer-partie.mjs` est un robot qui joue la partie du réveil à la sortie. Quand les lancer et
-  comment les lire : `docs/outils.md`.
+  `jouer-partie.mjs` est un robot qui joue la partie du réveil à la sortie. `monde.mjs` fait
+  vivre les monstres d'un étage dans Node, sans rendu, pour les tests de `tests/`
+  (`node --test`), qui prouvent les règles de `CLAUDE.md`. Quand les lancer et comment les
+  lire : `docs/outils.md`.
 - `src/models.js` : chargement des modèles 3D de `assets/modeles/` (kits réalistes de
   3dassets.dev en CC0, pour l'essentiel ; voir `assets/modeles/LICENCE.txt`), reteints aux
   couleurs de l'hôtel. `node tools/mesurer-modeles.mjs` donne leurs
@@ -175,8 +178,9 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
 - `src/audio.js` : tout le son est procédural (Web Audio, spatialisé, étouffé par les murs).
   De temps en temps, un bruit lointain de l'hôtel (plancher, gonds, pas à l'étage du dessus,
   tuyauterie, porte qui claque, charpente qui gémit) que les monstres n'entendent pas.
-- `src/monster.js`, `walker.js` : IA des monstres aveugles (errance, ronde ou garde, démarche,
-  repos au lit ou sur un siège).
+- `src/monster.js`, `walker.js`, `resting.js` : IA des monstres aveugles (errance, ronde ou
+  garde, démarche, repos au lit ou sur un siège), sans rendu ni son : elle tourne aussi dans
+  Node. `src/monster-view.js` : ce qu'on en voit et entend (corps, animation, souffle, cris).
 - `src/story.js` : interactions, énigmes, appels. `src/puzzle.js` : les codes tirés à chaque
   partie. `src/inventory.js` : objets portés. `src/save.js` : profils et sauvegardes (`localStorage`). `src/title-menu.js` : choix du
   joueur à l'écran titre. `src/lines.json` : les répliques. `src/game.js` : boucle, états, étages.

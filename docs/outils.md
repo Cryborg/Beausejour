@@ -10,7 +10,8 @@ vérifient ne tient pas, ou quand ils ne peuvent pas conclure.
 
 | Changement | À lancer |
 |---|---|
-| Carte, aménagement, meuble, accessoire (`src/levels.js`) | `node tools/verifier-niveaux.mjs`, puis `node tools/jouer-partie.mjs` |
+| Règle du monde des monstres (`monster.js`, `walker.js`, `grid.js`, `resting.js`, `shafts.js`, réglages des monstres et des bruits) | `node --test`, puis `node tools/jouer-partie.mjs` |
+| Carte, aménagement, meuble, accessoire (`src/levels.js`) | `node tools/verifier-niveaux.mjs`, `node --test`, puis `node tools/jouer-partie.mjs` |
 | Scénario, objet interactif, énigme, objectif (`story.js`, `puzzle.js`, `game.js`) | `node tools/jouer-partie.mjs` |
 | Rendu censé ne rien changer à l'image (optimisation, refonte) | `node tools/comparer-rendu.mjs`, puis `node tools/mesurer-rendu.mjs` |
 | Rendu qui change l'image (réglage, matière, lumière) | `node tools/capturer.mjs`, ou `comparer-rendu.mjs` pour voir où ; puis `mesurer-rendu.mjs` |
@@ -47,11 +48,51 @@ empilées, que les meubles existent et ne mordent pas sur les murs, que ce qui e
 hauteur a un meuble dessous, que tout ce que le joueur doit atteindre (prises de courant
 comprises) l'est à pied, toutes portes ouvertes, que les monstres atteignent leurs rondes et
 les téléphones. Il ne vérifie pas qu'un dormeur ou un client assis se lève dans sa case : c'est
-le jeu qui le refuse au démarrage, donc le robot ou une capture qui échouent.
+le jeu qui le refuse au démarrage, donc le robot ou une capture qui échouent, et `node --test`,
+dont le monde sans rendu pose les monstres au repos comme le jeu (sur les boîtes des fichiers
+GLB, pas sur les maillages : à quelques centimètres près).
 
 Lecture : « Tout est accessible. » et sortie 0, sinon la liste des fautes. Limites : il ne
 connaît des meubles que leur boîte englobante, pas leur vrai plateau ; il raisonne toutes portes
 ouvertes, sans l'ordre du scénario (c'est le travail du robot).
+
+Ce que posent les étages et l'empreinte au sol de ce qui bloque, il le lit dans
+`tools/empreintes.mjs` (`furnishings`), partagé avec le monde sans rendu des tests : les
+empreintes des meubles viennent de leurs fichiers GLB, comme en jeu, celles des accessoires
+faits maison de leurs cotes (`HOMEMADE`).
+
+## `node --test` : les règles des monstres, prouvées dans Node
+
+`node --test` à la racine du dépôt, sans navigateur ni carte graphique : six secondes environ
+(les fichiers tournent en parallèle). Après toute modification d'une règle du monde des monstres (ouïe, chemins, portes,
+croisements, repos, réglages de `config.js` qui les touchent) et de toute carte. Les tests
+sont dans `tests/*.test.mjs`, un fichier par thème : `ouie`, `portes`, `croisements`,
+`repos` (le dormeur de la 208 et le client du fauteuil, au rez-de-chaussée), `etages` (une
+longue simulation de chaque étage), `sans-rendu` (la logique n'atteint pas le rendu). Chacun
+cite dans son nom la règle de `CLAUDE.md` qu'il prouve.
+
+Ils font vivre les vrais modules du jeu (`monster.js`, `grid.js`, `walker.js`) dans
+`tools/monde.mjs` : `floorWorld(rang)` construit un étage de `LEVELS` tel que le jeu le
+construit pour ses monstres (grille, empreintes des meubles, piédroits de l'ascenseur, mur de
+refend de l'escalier, lits, sièges, monstres), `MonsterWorld` une arène dessinée en ASCII
+(`tests/arene.mjs`) pour éprouver une règle à la fois. `step(dt)` avance d'une image,
+`noise(pos, portée, options)` fait entendre un bruit. Le hasard est à graine fixe
+(`seedRandom`) : un test se rejoue à l'identique.
+
+Lecture : une ligne `ok` ou `not ok` par test, puis le bilan (`# pass`, `# fail`, `# todo`).
+Sortie 0 si rien n'échoue. Un test qui échoue dit quelle règle ne tient plus, et où : on corrige
+le code, ou l'on change la règle dans `CLAUDE.md` en même temps que son test, jamais le test
+seul. Un `not ok … # TODO écart connu` est un écart constaté entre le jeu et sa règle écrite,
+laissé à trancher : il s'affiche sans faire échouer. La longue simulation relève aussi les
+écarts connus qu'elle croise, en lignes `# écart connu (…)`. `SEED=<n> node --test
+tests/etages.test.mjs` la rejoue sur une autre graine ; `node --test tests/ouie.test.mjs` ne
+lance qu'un fichier.
+
+Limites : pas de joueur (seule la règle du contact, `catcherOf`, lit sa position), pas de
+scénario, l'ascenseur toujours fermé, des lits et des sièges mesurés à leur boîte et non à leur matelas ou leur assise
+(la logique ne lit pas les hauteurs), et le panneau électrique adossé au mur, qui ne bloque
+rien dans la simulation. Le pas de temps est fixe (1/60 s) ; en jeu, il suit les images (50 ms
+au plus). Le son que le joueur entend (volume derrière les murs) n'est pas testé.
 
 ## `capturer.mjs` : voir une vue
 
