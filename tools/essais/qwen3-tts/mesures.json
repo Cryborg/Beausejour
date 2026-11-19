@@ -1,0 +1,1892 @@
+[
+ {
+  "line": "camera",
+  "system": "chatterbox",
+  "lang": "fr",
+  "seed": 0,
+  "generation": null,
+  "notes": [],
+  "file": "sons/camera-chatterbox-fr-0.mp3",
+  "heard": "Tu joues les veilleurs de nuit? Les caméras marchent encore. Regarde bien qui se promène dans les couloirs.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu joues les veilleurs de nuit ?",
+    "rise": 4.8,
+    "drop": 0.8,
+    "ok": false
+   }
+  ],
+  "duration": 5.6
+ },
+ {
+  "line": "camera",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 25.933099124988075,
+  "notes": [],
+  "file": "sons/camera-clone-fr-0.mp3",
+  "heard": "« Tu joues les veilleurs de nuit? Les caméras marchent encore! Regarde bien qui se promène dans les couloirs! »",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu joues les veilleurs de nuit ?",
+    "rise": 9.9,
+    "drop": 0.5,
+    "ok": true
+   }
+  ],
+  "duration": 6.27
+ },
+ {
+  "line": "camera",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 32.02107451995835,
+  "notes": [],
+  "file": "sons/camera-clone-fr-1.mp3",
+  "heard": "Tu joues les veilleurs de nuit? Les caméras marchent encore. Regarde bien qui se promène dans les couloirs.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu joues les veilleurs de nuit ?",
+    "rise": 10.6,
+    "drop": 1.3,
+    "ok": true
+   }
+  ],
+  "duration": 6.15
+ },
+ {
+  "line": "camera",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 40.479781790985726,
+  "notes": [],
+  "file": "sons/camera-custom-fr-0.mp3",
+  "heard": "Tu joues les veilleurs de nuit? Les caméras marchent encore, regarde bien qu'ils se promènent dans les couloirs.",
+  "similarity": 0.86,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu joues les veilleurs de nuit ?",
+    "rise": 9.7,
+    "drop": 3.1,
+    "ok": false
+   }
+  ],
+  "duration": 7.53
+ },
+ {
+  "line": "camera",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 61.7839511379716,
+  "notes": [],
+  "file": "sons/camera-custom-fr-1.mp3",
+  "heard": "Tu joues les veilleurs de nuit? Les caméras marchent encore. Regarde bien qui se promène dans les couloirs.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu joues les veilleurs de nuit ?",
+    "rise": 15.3,
+    "drop": -1.9,
+    "ok": false
+   }
+  ],
+  "duration": 6.46
+ },
+ {
+  "line": "camera",
+  "system": "design",
+  "lang": "en",
+  "seed": 0,
+  "generation": 34.19629079604056,
+  "notes": [],
+  "file": "sons/camera-design-en-0.mp3",
+  "heard": "Playing Night Watchmen, are we? The cameras still work. Take a good look at who's wandering the halls.",
+  "similarity": 0.95,
+  "added": [],
+  "questions": [
+   {
+    "text": "Playing night watchman, are we?",
+    "rise": 11.6,
+    "drop": 0.4,
+    "ok": true
+   }
+  ],
+  "duration": 6.53
+ },
+ {
+  "line": "camera",
+  "system": "design",
+  "lang": "en",
+  "seed": 1,
+  "generation": 42.12205627502408,
+  "notes": [],
+  "file": "sons/camera-design-en-1.mp3",
+  "heard": "Playing night watchman, are we? The cameras still work. Take a good look at who's wandering the halls.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Playing night watchman, are we?",
+    "rise": -0.0,
+    "drop": 3.9,
+    "ok": false
+   }
+  ],
+  "duration": 6.55
+ },
+ {
+  "line": "camera",
+  "system": "design",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 55.15789433103055,
+  "notes": [],
+  "file": "sons/camera-design-fr-0.mp3",
+  "heard": "Tu joues les veilleurs de nuit? Les caméras marchent encore. Regarde bien qui se promène dans les couloirs.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu joues les veilleurs de nuit ?",
+    "rise": 6.7,
+    "drop": -3.5,
+    "ok": true
+   }
+  ],
+  "duration": 6.89
+ },
+ {
+  "line": "camera",
+  "system": "design",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 48.18568463798147,
+  "notes": [],
+  "file": "sons/camera-design-fr-1.mp3",
+  "heard": "Tu joues les veilleurs de nuit, les caméras marchent encore, regardes bien qui se promènent dans les couloirs.",
+  "similarity": 0.89,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu joues les veilleurs de nuit ?",
+    "rise": 6.6,
+    "drop": -3.4,
+    "ok": true
+   }
+  ],
+  "duration": 7.06
+ },
+ {
+  "line": "camera",
+  "system": "design",
+  "lang": "fr",
+  "seed": 2,
+  "generation": 33.18887558497954,
+  "notes": [],
+  "file": "sons/camera-design-fr-2.mp3",
+  "heard": "« Tu joues les veilleurs de nuit? Les caméras marchent encore. Regarde bien qui se promène dans les couloirs.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu joues les veilleurs de nuit ?",
+    "rise": 6.6,
+    "drop": -2.3,
+    "ok": true
+   }
+  ],
+  "duration": 7.38
+ },
+ {
+  "line": "camera",
+  "system": "hybride",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 121.59205078199739,
+  "notes": [],
+  "file": "sons/camera-hybride-fr-0.mp3",
+  "heard": "tu joues les veilleurs de nuit des caméras marchent encore regarde bien qui se promène dans les couloirs",
+  "similarity": 0.94,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu joues les veilleurs de nuit ?",
+    "rise": 6.6,
+    "drop": -0.4,
+    "ok": true
+   }
+  ],
+  "duration": 5.95
+ },
+ {
+  "line": "code",
+  "system": "chatterbox",
+  "lang": "fr",
+  "seed": 0,
+  "generation": null,
+  "notes": [],
+  "file": "sons/code-chatterbox-fr-0.mp3",
+  "heard": "Le code de la porte, c'est 22.",
+  "similarity": 0.95,
+  "added": [],
+  "questions": [],
+  "duration": 2.21
+ },
+ {
+  "line": "code",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 9.260654469951987,
+  "notes": [],
+  "file": "sons/code-clone-fr-0.mp3",
+  "heard": "Le code de la part, c'est 22, 30.",
+  "similarity": 0.9,
+  "added": [],
+  "questions": [],
+  "duration": 3.54
+ },
+ {
+  "line": "code",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 9.93482684000628,
+  "notes": [],
+  "file": "sons/code-clone-fr-1.mp3",
+  "heard": "Le code de la part, c'est 22, 30.",
+  "similarity": 0.9,
+  "added": [],
+  "questions": [],
+  "duration": 3.19
+ },
+ {
+  "line": "code",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 20.590815140050836,
+  "notes": [],
+  "file": "sons/code-custom-fr-0.mp3",
+  "heard": "Le code de la porte, c'est 22, 30.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [],
+  "duration": 3.49
+ },
+ {
+  "line": "code",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 14.230295781977475,
+  "notes": [],
+  "file": "sons/code-custom-fr-1.mp3",
+  "heard": "Le code de la porte, c'est 22, 30.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [],
+  "duration": 3.33
+ },
+ {
+  "line": "code",
+  "system": "design",
+  "lang": "en",
+  "seed": 0,
+  "generation": 9.432343915977981,
+  "notes": [],
+  "file": "sons/code-design-en-0.mp3",
+  "heard": "The code for the door is 2230.",
+  "similarity": 0.75,
+  "added": [],
+  "questions": [],
+  "duration": 2.87
+ },
+ {
+  "line": "code",
+  "system": "design",
+  "lang": "en",
+  "seed": 1,
+  "generation": 12.427954081969801,
+  "notes": [],
+  "file": "sons/code-design-en-1.mp3",
+  "heard": "The code for the door is twenty-two, thirty.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [],
+  "duration": 3.17
+ },
+ {
+  "line": "code",
+  "system": "design",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 23.17119634099072,
+  "notes": [],
+  "file": "sons/code-design-fr-0.mp3",
+  "heard": "le code de la porte c'est vingt deux trente",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [],
+  "duration": 3.61
+ },
+ {
+  "line": "code",
+  "system": "design",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 19.35346140403999,
+  "notes": [],
+  "file": "sons/code-design-fr-1.mp3",
+  "heard": "Le code de la porte, c'est 22, 30.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [],
+  "duration": 3.36
+ },
+ {
+  "line": "code",
+  "system": "design",
+  "lang": "fr",
+  "seed": 2,
+  "generation": 40.08508632495068,
+  "notes": [],
+  "file": "sons/code-design-fr-2.mp3",
+  "heard": "Le code de la porte, c'est 22, 30, le code, oh, yode.",
+  "similarity": 0.83,
+  "added": [
+   "lecodeohyode"
+  ],
+  "questions": [],
+  "duration": 6.53
+ },
+ {
+  "line": "code",
+  "system": "hybride",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 22.280070936016273,
+  "notes": [],
+  "file": "sons/code-hybride-fr-0.mp3",
+  "heard": "Le code de la porte, c'est 22, 30.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [],
+  "duration": 3.11
+ },
+ {
+  "line": "nina",
+  "system": "chatterbox",
+  "lang": "fr",
+  "seed": 0,
+  "generation": null,
+  "notes": [],
+  "file": "sons/nina-chatterbox-fr-0.mp3",
+  "heard": "« Allô? Qui est là? Tu es vivant? » Parle tout bas, ils entendent le téléphone.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Allô ?",
+    "rise": 5.6,
+    "drop": -3.9,
+    "ok": true
+   },
+   {
+    "text": "Qui est là ?",
+    "rise": 4.5,
+    "drop": -2.0,
+    "ok": false
+   },
+   {
+    "text": "Tu es vivant ?",
+    "rise": 6.8,
+    "drop": -2.7,
+    "ok": true
+   }
+  ],
+  "duration": 6.87
+ },
+ {
+  "line": "nina",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 27.427783527993597,
+  "notes": [],
+  "file": "sons/nina-clone-fr-0.mp3",
+  "heard": "Allo? Qui est là? Tu es vivant? Parle tout bas, ils entendent le téléphone.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Allô ?",
+    "rise": 6.6,
+    "drop": -0.6,
+    "ok": true
+   },
+   {
+    "text": "Qui est là ?",
+    "rise": 6.5,
+    "drop": 3.6,
+    "ok": false
+   },
+   {
+    "text": "Tu es vivant ?",
+    "rise": 7.3,
+    "drop": 0.7,
+    "ok": true
+   }
+  ],
+  "duration": 5.54
+ },
+ {
+  "line": "nina",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 18.32107054098742,
+  "notes": [],
+  "file": "sons/nina-clone-fr-1.mp3",
+  "heard": "Allo? Qui est là? Tu es vivant? Parle tout bas, ils entendent le téléphone.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Allô ?",
+    "rise": 5.9,
+    "drop": -4.7,
+    "ok": true
+   },
+   {
+    "text": "Qui est là ?",
+    "rise": 4.0,
+    "drop": 6.9,
+    "ok": false
+   },
+   {
+    "text": "Tu es vivant ?",
+    "rise": 9.1,
+    "drop": 0.0,
+    "ok": true
+   }
+  ],
+  "duration": 5.41
+ },
+ {
+  "line": "nina",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 28.953040688997135,
+  "notes": [],
+  "file": "sons/nina-custom-fr-0.mp3",
+  "heard": "Allô? Qui est là? Tu es vivant? Parle tout bas. Ils entendent le téléphone.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Allô ?",
+    "rise": 2.5,
+    "drop": -2.1,
+    "ok": false
+   },
+   {
+    "text": "Qui est là ?",
+    "rise": -0.6,
+    "drop": 5.7,
+    "ok": false
+   },
+   {
+    "text": "Tu es vivant ?",
+    "rise": 4.4,
+    "drop": 1.8,
+    "ok": false
+   }
+  ],
+  "duration": 5.53
+ },
+ {
+  "line": "nina",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 33.285728306975216,
+  "notes": [],
+  "file": "sons/nina-custom-fr-1.mp3",
+  "heard": "Allô? Qui est là? Tu es vivant? Parle tout bas. Ils entendent le téléphone.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Allô ?",
+    "rise": 4.9,
+    "drop": -3.8,
+    "ok": false
+   },
+   {
+    "text": "Qui est là ?",
+    "rise": 0.8,
+    "drop": 5.0,
+    "ok": false
+   },
+   {
+    "text": "Tu es vivant ?",
+    "rise": 4.1,
+    "drop": -1.1,
+    "ok": false
+   }
+  ],
+  "duration": 5.21
+ },
+ {
+  "line": "nina",
+  "system": "design",
+  "lang": "en",
+  "seed": 0,
+  "generation": 22.944806008017622,
+  "notes": [],
+  "file": "sons/nina-design-en-0.mp3",
+  "heard": "Hello, who's there? Are you alive? Keep your voice down, they can hear the phone.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Hello?",
+    "rise": -0.7,
+    "drop": 3.1,
+    "ok": false
+   },
+   {
+    "text": "Who's there?",
+    "rise": 6.9,
+    "drop": 4.2,
+    "ok": false
+   },
+   {
+    "text": "Are you alive?",
+    "rise": 2.1,
+    "drop": 0.8,
+    "ok": false
+   }
+  ],
+  "duration": 4.68
+ },
+ {
+  "line": "nina",
+  "system": "design",
+  "lang": "en",
+  "seed": 1,
+  "generation": 31.880739471991546,
+  "notes": [],
+  "file": "sons/nina-design-en-1.mp3",
+  "heard": "Hello? Who's there? Are you alive? Keep your voice down. They can hear the phone.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Hello?",
+    "rise": 3.4,
+    "drop": -2.4,
+    "ok": false
+   },
+   {
+    "text": "Who's there?",
+    "rise": -0.5,
+    "drop": 2.2,
+    "ok": false
+   },
+   {
+    "text": "Are you alive?",
+    "rise": 3.8,
+    "drop": -0.4,
+    "ok": false
+   }
+  ],
+  "duration": 5.13
+ },
+ {
+  "line": "nina",
+  "system": "design",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 33.857540689001326,
+  "notes": [],
+  "file": "sons/nina-design-fr-0.mp3",
+  "heard": "Allô? Qui est là? Tu es vivant? Parle tout bas, ils entendent le téléphone.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Allô ?",
+    "rise": 1.1,
+    "drop": 0.4,
+    "ok": false
+   },
+   {
+    "text": "Qui est là ?",
+    "rise": 0.1,
+    "drop": 4.9,
+    "ok": false
+   },
+   {
+    "text": "Tu es vivant ?",
+    "rise": 3.2,
+    "drop": -0.7,
+    "ok": false
+   }
+  ],
+  "duration": 5.33
+ },
+ {
+  "line": "nina",
+  "system": "design",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 30.03220782300923,
+  "notes": [],
+  "file": "sons/nina-design-fr-1.mp3",
+  "heard": "« Allô? Qui est là? Tu es vivant? Parle tout bas. Ils entendent le téléphone. »",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Allô ?",
+    "rise": 2.4,
+    "drop": -1.2,
+    "ok": false
+   },
+   {
+    "text": "Qui est là ?",
+    "rise": -0.0,
+    "drop": 1.1,
+    "ok": false
+   },
+   {
+    "text": "Tu es vivant ?",
+    "rise": 5.4,
+    "drop": -1.2,
+    "ok": true
+   }
+  ],
+  "duration": 5.6
+ },
+ {
+  "line": "nina",
+  "system": "design",
+  "lang": "fr",
+  "seed": 2,
+  "generation": 20.09603951597819,
+  "notes": [],
+  "file": "sons/nina-design-fr-2.mp3",
+  "heard": "« Allô? Qui est là? Tu es vivant? Parle tout bas, ils entendent le téléphone. »",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Allô ?",
+    "rise": 3.8,
+    "drop": -2.5,
+    "ok": false
+   },
+   {
+    "text": "Qui est là ?",
+    "rise": -1.6,
+    "drop": 3.7,
+    "ok": false
+   },
+   {
+    "text": "Tu es vivant ?",
+    "rise": 4.6,
+    "drop": -0.6,
+    "ok": false
+   }
+  ],
+  "duration": 4.52
+ },
+ {
+  "line": "nina",
+  "system": "hybride",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 72.67597591097001,
+  "notes": [],
+  "file": "sons/nina-hybride-fr-0.mp3",
+  "heard": "« Allô? Qui est là? Tu es vivant? » Parle tout bas, ils entendent le téléphone. « Allô? Qui est là? Tu es vivant? »",
+  "similarity": 0.8,
+  "added": [
+   "alloquiestlatuesvivant"
+  ],
+  "questions": [
+   {
+    "text": "Allô ?",
+    "rise": 3.0,
+    "drop": -0.2,
+    "ok": false
+   },
+   {
+    "text": "Qui est là ?",
+    "rise": 3.3,
+    "drop": 5.1,
+    "ok": false
+   },
+   {
+    "text": "Tu es vivant ?",
+    "rise": 3.7,
+    "drop": 3.1,
+    "ok": false
+   }
+  ],
+  "duration": 6.74
+ },
+ {
+  "line": "ninaAgain",
+  "system": "chatterbox",
+  "lang": "fr",
+  "seed": 0,
+  "generation": null,
+  "notes": [],
+  "file": "sons/ninaAgain-chatterbox-fr-0.mp3",
+  "heard": "Encore toi?",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Encore toi ?",
+    "rise": 5.5,
+    "drop": 0.5,
+    "ok": true
+   }
+  ],
+  "duration": 0.55
+ },
+ {
+  "line": "ninaAgain",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 2.609456181002315,
+  "notes": [],
+  "file": "sons/ninaAgain-clone-fr-0.mp3",
+  "heard": "Encore toi?",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Encore toi ?",
+    "rise": 2.2,
+    "drop": 8.5,
+    "ok": false
+   }
+  ],
+  "duration": 0.6
+ },
+ {
+  "line": "ninaAgain",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 2.2258523349883035,
+  "notes": [],
+  "file": "sons/ninaAgain-clone-fr-1.mp3",
+  "heard": "En cartouage?",
+  "similarity": 0.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Encore toi ?",
+    "error": "question non reconnue"
+   }
+  ],
+  "duration": 0.59
+ },
+ {
+  "line": "ninaAgain",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 4.475875753967557,
+  "notes": [],
+  "file": "sons/ninaAgain-custom-fr-0.mp3",
+  "heard": "Encore toi!",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Encore toi ?",
+    "rise": -2.2,
+    "drop": 4.7,
+    "ok": false
+   }
+  ],
+  "duration": 0.85
+ },
+ {
+  "line": "ninaAgain",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 8.996746738965157,
+  "notes": [],
+  "file": "sons/ninaAgain-custom-fr-1.mp3",
+  "heard": "Cordoire.",
+  "similarity": 0.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Encore toi ?",
+    "error": "question non reconnue"
+   }
+  ],
+  "duration": 0.77
+ },
+ {
+  "line": "ninaAgain",
+  "system": "design",
+  "lang": "en",
+  "seed": 0,
+  "generation": 4.30130765598733,
+  "notes": [],
+  "file": "sons/ninaAgain-design-en-0.mp3",
+  "heard": "You again?",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "You again?",
+    "rise": 7.9,
+    "drop": -2.9,
+    "ok": true
+   }
+  ],
+  "duration": 0.65
+ },
+ {
+  "line": "ninaAgain",
+  "system": "design",
+  "lang": "en",
+  "seed": 1,
+  "generation": 4.737131247995421,
+  "notes": [],
+  "file": "sons/ninaAgain-design-en-1.mp3",
+  "heard": "You again?",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "You again?",
+    "rise": 8.2,
+    "drop": -2.1,
+    "ok": true
+   }
+  ],
+  "duration": 0.67
+ },
+ {
+  "line": "ninaAgain",
+  "system": "design",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 5.760492261964828,
+  "notes": [],
+  "file": "sons/ninaAgain-design-fr-0.mp3",
+  "heard": "Encore toi?",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Encore toi ?",
+    "rise": 5.2,
+    "drop": 0.2,
+    "ok": true
+   }
+  ],
+  "duration": 0.51
+ },
+ {
+  "line": "ninaAgain",
+  "system": "design",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 6.3739371850388125,
+  "notes": [],
+  "file": "sons/ninaAgain-design-fr-1.mp3",
+  "heard": "Encore toi?",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Encore toi ?",
+    "rise": 5.1,
+    "drop": -3.6,
+    "ok": true
+   }
+  ],
+  "duration": 1.0
+ },
+ {
+  "line": "ninaAgain",
+  "system": "design",
+  "lang": "fr",
+  "seed": 2,
+  "generation": 4.607833544025198,
+  "notes": [],
+  "file": "sons/ninaAgain-design-fr-2.mp3",
+  "heard": "Encore toi.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Encore toi ?",
+    "error": "trop peu de voix"
+   }
+  ],
+  "duration": 0.61
+ },
+ {
+  "line": "ninaAgain",
+  "system": "hybride",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 4.055140282958746,
+  "notes": [],
+  "file": "sons/ninaAgain-hybride-fr-0.mp3",
+  "heard": "Encore toi?",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Encore toi ?",
+    "rise": 10.8,
+    "drop": -4.0,
+    "ok": true
+   }
+  ],
+  "duration": 0.64
+ },
+ {
+  "line": "ninaBye",
+  "system": "chatterbox",
+  "lang": "fr",
+  "seed": 0,
+  "generation": null,
+  "notes": [],
+  "file": "sons/ninaBye-chatterbox-fr-0.mp3",
+  "heard": "Il gratte à ma porte, je raccroche, ne rappelle pas trop souvent.",
+  "similarity": 0.83,
+  "added": [],
+  "questions": [],
+  "duration": 3.32
+ },
+ {
+  "line": "ninaBye",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 16.525261974020395,
+  "notes": [],
+  "file": "sons/ninaBye-clone-fr-0.mp3",
+  "heard": "Il gratte à ma porte, je raccroche, ne rappelle pas trop souvent.",
+  "similarity": 0.83,
+  "added": [],
+  "questions": [],
+  "duration": 4.43
+ },
+ {
+  "line": "ninaBye",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 12.5748823559843,
+  "notes": [],
+  "file": "sons/ninaBye-clone-fr-1.mp3",
+  "heard": "Il gratte à ma part. Je raccroche. Ne rappelle pas trop souvent.",
+  "similarity": 0.75,
+  "added": [],
+  "questions": [],
+  "duration": 4.29
+ },
+ {
+  "line": "ninaBye",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 16.74524034798378,
+  "notes": [],
+  "file": "sons/ninaBye-custom-fr-0.mp3",
+  "heard": "Il gratte à ma porte, je raccroche, ne rappelle pas trop souvent.",
+  "similarity": 0.83,
+  "added": [],
+  "questions": [],
+  "duration": 4.47
+ },
+ {
+  "line": "ninaBye",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 28.662792984978296,
+  "notes": [],
+  "file": "sons/ninaBye-custom-fr-1.mp3",
+  "heard": "Il gratte à ma porte. Je raccroche. Ne rappelle pas trop souvent.",
+  "similarity": 0.83,
+  "added": [],
+  "questions": [],
+  "duration": 4.41
+ },
+ {
+  "line": "ninaBye",
+  "system": "design",
+  "lang": "en",
+  "seed": 0,
+  "generation": 21.695761241018772,
+  "notes": [],
+  "file": "sons/ninaBye-design-en-0.mp3",
+  "heard": "They're scratching at my door. I'm hanging up. Don't call back too often.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [],
+  "duration": 4.99
+ },
+ {
+  "line": "ninaBye",
+  "system": "design",
+  "lang": "en",
+  "seed": 1,
+  "generation": 17.38176683196798,
+  "notes": [],
+  "file": "sons/ninaBye-design-en-1.mp3",
+  "heard": "They're scratching at my door. I'm hanging up. Don't call back too often.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [],
+  "duration": 4.02
+ },
+ {
+  "line": "ninaBye",
+  "system": "design",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 19.75814635201823,
+  "notes": [],
+  "file": "sons/ninaBye-design-fr-0.mp3",
+  "heard": "Il gratte à ma porte. Je raccroche. Ne rappelle pas trop souvent.",
+  "similarity": 0.83,
+  "added": [],
+  "questions": [],
+  "duration": 4.23
+ },
+ {
+  "line": "ninaBye",
+  "system": "design",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 17.066254439007025,
+  "notes": [],
+  "file": "sons/ninaBye-design-fr-1.mp3",
+  "heard": "Il gratte à ma porte. Je raccroche. Ne rappelle pas trop souvent.",
+  "similarity": 0.83,
+  "added": [],
+  "questions": [],
+  "duration": 4.75
+ },
+ {
+  "line": "ninaBye",
+  "system": "design",
+  "lang": "fr",
+  "seed": 2,
+  "generation": 14.056029697996564,
+  "notes": [],
+  "file": "sons/ninaBye-design-fr-2.mp3",
+  "heard": "Il croit à ma porte! Je raccroche! Ne rappelle pas trop souvent!",
+  "similarity": 0.83,
+  "added": [],
+  "questions": [],
+  "duration": 4.06
+ },
+ {
+  "line": "ninaBye",
+  "system": "hybride",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 33.746728878002614,
+  "notes": [
+   "entendu « Il gratte à ma porte. Je raccroche. Ne rappelle pas trop souvent. »"
+  ],
+  "file": "sons/ninaBye-hybride-fr-0.mp3",
+  "heard": "Il gratte à ma porte, je raccroche, ne rappelle pas trop souvent.",
+  "similarity": 0.83,
+  "added": [],
+  "questions": [],
+  "duration": 3.17
+ },
+ {
+  "line": "safe",
+  "system": "chatterbox",
+  "lang": "fr",
+  "seed": 0,
+  "generation": null,
+  "notes": [],
+  "file": "sons/safe-chatterbox-fr-0.mp3",
+  "heard": "Tu fouilles les coffres de nos clients. Je le note sur ta facture.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu fouilles les coffres de nos clients ?",
+    "rise": 5.6,
+    "drop": -0.1,
+    "ok": true
+   }
+  ],
+  "duration": 3.8
+ },
+ {
+  "line": "safe",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 18.910704133973923,
+  "notes": [],
+  "file": "sons/safe-clone-fr-0.mp3",
+  "heard": "Tu fouilles les coffres de nos clients, je le note sur ta facture.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu fouilles les coffres de nos clients ?",
+    "rise": 9.2,
+    "drop": -0.4,
+    "ok": true
+   }
+  ],
+  "duration": 3.84
+ },
+ {
+  "line": "safe",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 20.14198568300344,
+  "notes": [],
+  "file": "sons/safe-clone-fr-1.mp3",
+  "heard": "Tu fouilles les coffres de nos clients? Je le note sur ta facture.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu fouilles les coffres de nos clients ?",
+    "rise": 7.3,
+    "drop": -0.4,
+    "ok": true
+   }
+  ],
+  "duration": 3.98
+ },
+ {
+  "line": "safe",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 41.29420449305326,
+  "notes": [],
+  "file": "sons/safe-custom-fr-0.mp3",
+  "heard": "Tu fouilles les coffres de nos clients? Je le note sur ta facture.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu fouilles les coffres de nos clients ?",
+    "rise": 8.6,
+    "drop": 1.3,
+    "ok": true
+   }
+  ],
+  "duration": 4.2
+ },
+ {
+  "line": "safe",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 18.015094364993274,
+  "notes": [],
+  "file": "sons/safe-custom-fr-1.mp3",
+  "heard": "Tu fous les coffres de nos clients? Je le note sur ta facture.",
+  "similarity": 0.92,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu fouilles les coffres de nos clients ?",
+    "rise": 8.9,
+    "drop": -1.9,
+    "ok": true
+   }
+  ],
+  "duration": 3.15
+ },
+ {
+  "line": "safe",
+  "system": "design",
+  "lang": "en",
+  "seed": 0,
+  "generation": 20.408799876982812,
+  "notes": [],
+  "file": "sons/safe-design-en-0.mp3",
+  "heard": "Going through our guest safes. I'll put that on your bill.",
+  "similarity": 0.92,
+  "added": [],
+  "questions": [
+   {
+    "text": "Going through our guests' safes?",
+    "rise": -1.4,
+    "drop": 7.2,
+    "ok": false
+   }
+  ],
+  "duration": 4.44
+ },
+ {
+  "line": "safe",
+  "system": "design",
+  "lang": "en",
+  "seed": 1,
+  "generation": 24.099037002015393,
+  "notes": [],
+  "file": "sons/safe-design-en-1.mp3",
+  "heard": "Going through our guest salves? I'll put that on your bill.",
+  "similarity": 0.83,
+  "added": [],
+  "questions": [
+   {
+    "text": "Going through our guests' safes?",
+    "error": "question non reconnue"
+   }
+  ],
+  "duration": 3.37
+ },
+ {
+  "line": "safe",
+  "system": "design",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 38.26510858896654,
+  "notes": [],
+  "file": "sons/safe-design-fr-0.mp3",
+  "heard": "« Tu fouilles les coffres de nos clients? Je le note sur ta facture. »",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu fouilles les coffres de nos clients ?",
+    "rise": 9.6,
+    "drop": -5.4,
+    "ok": true
+   }
+  ],
+  "duration": 6.4
+ },
+ {
+  "line": "safe",
+  "system": "design",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 20.950866514991503,
+  "notes": [],
+  "file": "sons/safe-design-fr-1.mp3",
+  "heard": "Tu fouilles les coffres de nos clients? Je le note sur ta facture.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu fouilles les coffres de nos clients ?",
+    "rise": 4.5,
+    "drop": -0.1,
+    "ok": false
+   }
+  ],
+  "duration": 2.88
+ },
+ {
+  "line": "safe",
+  "system": "design",
+  "lang": "fr",
+  "seed": 2,
+  "generation": 48.22748950199457,
+  "notes": [],
+  "file": "sons/safe-design-fr-2.mp3",
+  "heard": "Tu fouilles les coffres de nos clients, le note sur ta facture.",
+  "similarity": 0.96,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu fouilles les coffres de nos clients ?",
+    "rise": -0.3,
+    "drop": 2.0,
+    "ok": false
+   }
+  ],
+  "duration": 8.53
+ },
+ {
+  "line": "safe",
+  "system": "hybride",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 79.01784120500088,
+  "notes": [],
+  "file": "sons/safe-hybride-fr-0.mp3",
+  "heard": "« Tu fouilles les coffres de nos clients, je le note sur ta facture. »",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu fouilles les coffres de nos clients ?",
+    "rise": 5.0,
+    "drop": -1.9,
+    "ok": false
+   }
+  ],
+  "duration": 4.19
+ },
+ {
+  "line": "shutter",
+  "system": "chatterbox",
+  "lang": "fr",
+  "seed": 0,
+  "generation": null,
+  "notes": [],
+  "file": "sons/shutter-chatterbox-fr-0.mp3",
+  "heard": "Tu pars, déjà, sans régler la note? Avec ce vacarme, tu ne partiras pas seul.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu pars déjà ?",
+    "rise": 5.6,
+    "drop": 1.4,
+    "ok": true
+   },
+   {
+    "text": "Sans régler la note ?",
+    "rise": 7.8,
+    "drop": -0.8,
+    "ok": true
+   }
+  ],
+  "duration": 6.2
+ },
+ {
+  "line": "shutter",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 23.371944839018397,
+  "notes": [],
+  "file": "sons/shutter-clone-fr-0.mp3",
+  "heard": "Tu pars déjà, sans régler la note? Avec ce vacarme, tu ne partiras pas seul.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu pars déjà ?",
+    "rise": 16.7,
+    "drop": -1.0,
+    "ok": false
+   },
+   {
+    "text": "Sans régler la note ?",
+    "rise": 8.0,
+    "drop": -1.4,
+    "ok": true
+   }
+  ],
+  "duration": 4.97
+ },
+ {
+  "line": "shutter",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 28.03180431504734,
+  "notes": [],
+  "file": "sons/shutter-clone-fr-1.mp3",
+  "heard": "Tu pars déjà? Sans régler la note? Avec ce vacarme, tu ne partiras pas seul.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu pars déjà ?",
+    "rise": 8.3,
+    "drop": 0.3,
+    "ok": true
+   },
+   {
+    "text": "Sans régler la note ?",
+    "rise": 7.5,
+    "drop": -1.5,
+    "ok": true
+   }
+  ],
+  "duration": 5.51
+ },
+ {
+  "line": "shutter",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 34.03277801896911,
+  "notes": [],
+  "file": "sons/shutter-custom-fr-0.mp3",
+  "heard": "Tu pars déjà sans régler la note? Avec ce vacarme, tu ne partiras pas seul.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu pars déjà ?",
+    "rise": 3.1,
+    "drop": 0.8,
+    "ok": false
+   },
+   {
+    "text": "Sans régler la note ?",
+    "rise": 4.7,
+    "drop": 3.5,
+    "ok": false
+   }
+  ],
+  "duration": 5.24
+ },
+ {
+  "line": "shutter",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 30.188536408997606,
+  "notes": [],
+  "file": "sons/shutter-custom-fr-1.mp3",
+  "heard": "Tu pars déjà? Sans régler la note? Avec ce vacarme, tu ne partiras pas seul.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu pars déjà ?",
+    "rise": 6.3,
+    "drop": 3.1,
+    "ok": false
+   },
+   {
+    "text": "Sans régler la note ?",
+    "rise": 7.3,
+    "drop": -3.6,
+    "ok": true
+   }
+  ],
+  "duration": 4.44
+ },
+ {
+  "line": "shutter",
+  "system": "design",
+  "lang": "en",
+  "seed": 0,
+  "generation": 32.937993759987876,
+  "notes": [],
+  "file": "sons/shutter-design-en-0.mp3",
+  "heard": "Leaving already? Without settling the bill? With all that racket, you won't be leaving alone.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Leaving already?",
+    "rise": 14.7,
+    "drop": -4.1,
+    "ok": false
+   },
+   {
+    "text": "Without settling the bill?",
+    "rise": 20.3,
+    "drop": -9.5,
+    "ok": false
+   }
+  ],
+  "duration": 5.59
+ },
+ {
+  "line": "shutter",
+  "system": "design",
+  "lang": "en",
+  "seed": 1,
+  "generation": 42.15712406003149,
+  "notes": [],
+  "file": "sons/shutter-design-en-1.mp3",
+  "heard": "Leaving already without settling the bill? With all that racket, you won't be leaving alone.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Leaving already?",
+    "rise": 9.1,
+    "drop": -1.4,
+    "ok": true
+   },
+   {
+    "text": "Without settling the bill?",
+    "rise": 8.5,
+    "drop": -1.8,
+    "ok": true
+   }
+  ],
+  "duration": 5.21
+ },
+ {
+  "line": "shutter",
+  "system": "design",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 61.09627967502456,
+  "notes": [],
+  "file": "sons/shutter-design-fr-0.mp3",
+  "heard": "Tu pars déjà, sans régler la note, avec ce vacarme, tu ne partiras pas seul.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu pars déjà ?",
+    "rise": 16.9,
+    "drop": -2.8,
+    "ok": false
+   },
+   {
+    "text": "Sans régler la note ?",
+    "rise": 6.9,
+    "drop": -3.5,
+    "ok": true
+   }
+  ],
+  "duration": 6.06
+ },
+ {
+  "line": "shutter",
+  "system": "design",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 43.35386755404761,
+  "notes": [],
+  "file": "sons/shutter-design-fr-1.mp3",
+  "heard": "Tu pars déjà, sans régler la note, avec ce vacarme, tu ne partiras pas seul.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu pars déjà ?",
+    "rise": 6.4,
+    "drop": 0.1,
+    "ok": true
+   },
+   {
+    "text": "Sans régler la note ?",
+    "rise": 2.5,
+    "drop": 2.7,
+    "ok": false
+   }
+  ],
+  "duration": 5.22
+ },
+ {
+  "line": "shutter",
+  "system": "design",
+  "lang": "fr",
+  "seed": 2,
+  "generation": 35.76499688799959,
+  "notes": [],
+  "file": "sons/shutter-design-fr-2.mp3",
+  "heard": "« Tu pars déjà? Sans régler la note? Avec ce vacarme, tu ne partiras pas seul.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu pars déjà ?",
+    "rise": 15.4,
+    "drop": -1.1,
+    "ok": false
+   },
+   {
+    "text": "Sans régler la note ?",
+    "rise": 3.9,
+    "drop": 2.1,
+    "ok": false
+   }
+  ],
+  "duration": 4.7
+ },
+ {
+  "line": "shutter",
+  "system": "hybride",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 33.35210947494488,
+  "notes": [],
+  "file": "sons/shutter-hybride-fr-0.mp3",
+  "heard": "Tu pars déjà? Sans régler la note? Avec ce vacarme, tu ne partiras pas seul.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu pars déjà ?",
+    "rise": 6.8,
+    "drop": -4.5,
+    "ok": true
+   },
+   {
+    "text": "Sans régler la note ?",
+    "rise": 5.0,
+    "drop": -0.7,
+    "ok": true
+   }
+  ],
+  "duration": 5.17
+ },
+ {
+  "line": "wake",
+  "system": "chatterbox",
+  "lang": "fr",
+  "seed": 0,
+  "generation": null,
+  "notes": [],
+  "file": "sons/wake-chatterbox-fr-0.mp3",
+  "heard": "bonsoir ici la réception m sorel le gérant tu permets que je te tutoie il est trois heures du matin on est entre nous",
+  "similarity": 0.96,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu permets que je te tutoie ?",
+    "rise": 5.5,
+    "drop": -2.5,
+    "ok": true
+   }
+  ],
+  "duration": 9.16
+ },
+ {
+  "line": "wake",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 27.81803603901062,
+  "notes": [],
+  "file": "sons/wake-clone-fr-0.mp3",
+  "heard": "bonsoir ici la réception monsieur sorel le gérant tu permets que je te tutoie il est trois heures du matin on est entre nous",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu permets que je te tutoie ?",
+    "rise": 6.8,
+    "drop": -0.0,
+    "ok": true
+   }
+  ],
+  "duration": 8.39
+ },
+ {
+  "line": "wake",
+  "system": "clone",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 39.997820338001475,
+  "notes": [],
+  "file": "sons/wake-clone-fr-1.mp3",
+  "heard": "bonsoir ici la réception monsieur sorel le gérant tu permets que je te tutoie il est trois heures du matin on est entre nous",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu permets que je te tutoie ?",
+    "rise": 8.0,
+    "drop": 0.3,
+    "ok": true
+   }
+  ],
+  "duration": 8.97
+ },
+ {
+  "line": "wake",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 63.04810953699052,
+  "notes": [],
+  "file": "sons/wake-custom-fr-0.mp3",
+  "heard": "Bonsoir, ici la réception, M. Sorel, le gérant. Tu permets que je te tutoie? Il est 3 heures du matin, on est entre nous.",
+  "similarity": 0.96,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu permets que je te tutoie ?",
+    "rise": 10.0,
+    "drop": -3.6,
+    "ok": true
+   }
+  ],
+  "duration": 12.42
+ },
+ {
+  "line": "wake",
+  "system": "custom",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 46.68979000300169,
+  "notes": [],
+  "file": "sons/wake-custom-fr-1.mp3",
+  "heard": "« Bonsoir, ici la réception. Monsieur Sorel, le gérant, tu permets que je te tutoie? Il est 3 heures du matin, on est entre nous. »",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu permets que je te tutoie ?",
+    "rise": 11.7,
+    "drop": -3.7,
+    "ok": true
+   }
+  ],
+  "duration": 8.96
+ },
+ {
+  "line": "wake",
+  "system": "design",
+  "lang": "en",
+  "seed": 0,
+  "generation": 49.234060504008085,
+  "notes": [],
+  "file": "sons/wake-design-en-0.mp3",
+  "heard": "good evening this is the front desk mr sorel the manager mind if we drop the formalities it's three in the morning it's just the two of us",
+  "similarity": 0.97,
+  "added": [],
+  "questions": [
+   {
+    "text": "Mind if we drop the formalities?",
+    "rise": 4.0,
+    "drop": 0.4,
+    "ok": false
+   }
+  ],
+  "duration": 11.13
+ },
+ {
+  "line": "wake",
+  "system": "design",
+  "lang": "en",
+  "seed": 1,
+  "generation": 55.832647199044004,
+  "notes": [],
+  "file": "sons/wake-design-en-1.mp3",
+  "heard": "Good evening, this is the front desk. Mr. Sorrel, the manager. Mind if we drop the formalities? It's three in the morning. It's just the two of us.",
+  "similarity": 0.93,
+  "added": [],
+  "questions": [
+   {
+    "text": "Mind if we drop the formalities?",
+    "rise": 7.3,
+    "drop": -0.8,
+    "ok": true
+   }
+  ],
+  "duration": 9.43
+ },
+ {
+  "line": "wake",
+  "system": "design",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 36.184599512955174,
+  "notes": [],
+  "file": "sons/wake-design-fr-0.mp3",
+  "heard": "Bonsoir, ici la réception. Monsieur Sorel, le gérant, tu permets que je te tutoie? Il est trois heures du matin, on est entre nous.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu permets que je te tutoie ?",
+    "rise": 11.9,
+    "drop": -2.8,
+    "ok": true
+   }
+  ],
+  "duration": 7.88
+ },
+ {
+  "line": "wake",
+  "system": "design",
+  "lang": "fr",
+  "seed": 1,
+  "generation": 36.5992859529797,
+  "notes": [],
+  "file": "sons/wake-design-fr-1.mp3",
+  "heard": "bonsoir ici la réception monsieur sorel le gérant tu permets que je te tutoie il est trois heures du matin on est entre nous",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu permets que je te tutoie ?",
+    "rise": 6.3,
+    "drop": -0.3,
+    "ok": true
+   }
+  ],
+  "duration": 10.13
+ },
+ {
+  "line": "wake",
+  "system": "design",
+  "lang": "fr",
+  "seed": 2,
+  "generation": 40.31579278304707,
+  "notes": [],
+  "file": "sons/wake-design-fr-2.mp3",
+  "heard": "Bonsoir, ici la réception. Monsieur Sorel, le gérant. Tu permets que je te tutoie? Il est trois heures du matin. On est entre nous.",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu permets que je te tutoie ?",
+    "rise": 9.1,
+    "drop": -1.4,
+    "ok": true
+   }
+  ],
+  "duration": 10.47
+ },
+ {
+  "line": "wake",
+  "system": "hybride",
+  "lang": "fr",
+  "seed": 0,
+  "generation": 25.8101261970005,
+  "notes": [],
+  "file": "sons/wake-hybride-fr-0.mp3",
+  "heard": "bonsoir ici la réception monsieur sorel le gérant tu permets que je te tutoie il est trois heures du matin on est entre nous",
+  "similarity": 1.0,
+  "added": [],
+  "questions": [
+   {
+    "text": "Tu permets que je te tutoie ?",
+    "rise": 5.3,
+    "drop": -2.6,
+    "ok": true
+   }
+  ],
+  "duration": 8.49
+ }
+]

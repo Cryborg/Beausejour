@@ -1,0 +1,41 @@
+{
+  "characters": {
+    "sorel": "A French man in his fifties, native Parisian French accent, the night manager of a decaying old hotel. Deep, smooth baritone voice, slightly nasal, very articulate. He talks down to the listener with theatrical, condescending politeness and enjoys their misfortune.",
+    "nina": "A young French woman in her twenties, native French accent, a hotel housekeeper hiding alone in a dark room from blind monsters that hunt by sound. Light, clear voice."
+  },
+  "tones": {
+    "sarcastique": "He is dry and sarcastic: mock-polite, ironic, lingering on words he doesn't mean. His questions rise clearly at the end, full of irony.",
+    "moqueur": "He is openly mocking and amused, a smirk audible in his voice, teasing the listener like a cat playing with a mouse. His questions rise playfully at the end.",
+    "mielleux": "He is honeyed and falsely warm: slow, soft, unctuous, a creepy concierge pretending to be kind. His questions sound gently curious and rise at the end.",
+    "apeuré": "She is terrified: whispering urgently into the phone, breathless, voice trembling, speaking fast and hushed, close to tears. Her questions are anxious and rise sharply at the end."
+  },
+  "lines": [
+    {"id": "shutter", "who": "sorel", "tone": "sarcastique",
+     "fr": "Tu pars déjà ? Sans régler la note ? Avec ce vacarme, tu ne partiras pas seul.",
+     "en": "Leaving already? Without settling the bill? With all that racket, you won't be leaving alone."},
+    {"id": "camera", "who": "sorel", "tone": "moqueur",
+     "fr": "Tu joues les veilleurs de nuit ? Les caméras marchent encore. Regarde bien qui se promène dans les couloirs.",
+     "en": "Playing night watchman, are we? The cameras still work. Take a good look at who's wandering the halls."},
+    {"id": "safe", "who": "sorel", "tone": "moqueur",
+     "fr": "Tu fouilles les coffres de nos clients ? Je le note sur ta facture.",
+     "en": "Going through our guests' safes? I'll put that on your bill."},
+    {"id": "wake", "who": "sorel", "tone": "mielleux",
+     "fr": "Bonsoir, ici la réception. Monsieur Sorel, le gérant. Tu permets que je te tutoie ? Il est trois heures du matin, on est entre nous.",
+     "en": "Good evening, this is the front desk. Mister Sorel, the manager. Mind if we drop the formalities? It's three in the morning, it's just the two of us."},
+    {"id": "nina", "who": "nina", "tone": "apeuré",
+     "fr": "Allô ? Qui est là ? Tu es vivant ? Parle tout bas, ils entendent le téléphone.",
+     "en": "Hello? Who's there? Are you alive? Keep your voice down, they can hear the phone."},
+    {"id": "ninaBye", "who": "nina", "tone": "apeuré",
+     "fr": "Ils grattent à ma porte. Je raccroche. Ne rappelle pas trop souvent !",
+     "en": "They're scratching at my door. I'm hanging up. Don't call back too often!"},
+    {"id": "ninaAgain", "who": "nina", "tone": "apeuré",
+     "fr": "Encore toi ?",
+     "en": "You again?"},
+    {"id": "code", "who": "nina", "tone": "apeuré",
+     "fr": "Le code de la porte, c'est vingt-deux, trente.",
+     "en": "The code for the door is twenty-two, thirty.",
+     "parts": [{"id": "codeStart22", "fr": "Le code de la porte, c'est vingt-deux,"},
+               {"id": "code30", "fr": "Trente."}],
+     "number": "She forces herself to say the numbers slowly and distinctly."}
+  ]
+}

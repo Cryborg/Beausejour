@@ -111,7 +111,70 @@ voix pour le moment. Une nouvelle tentative devrait d'abord faire décrire ce qu
 
 ## Si Chatterbox ne suffit plus
 
-Qwen3-TTS (Apache 2.0, français) accepte des consignes de jeu en langage naturel avec ses
-modèles VoiceDesign et CustomVoice, mais son modèle de clonage (Base) n'en prend pas. Il faudrait
-alors créer les voix par description plutôt que par clonage, ou s'en servir pour fabriquer des
-extraits de style expressifs donnés ensuite à Chatterbox.
+Qwen3-TTS (Apache 2.0, dix langues dont le français) accepte des consignes de jeu en langage
+naturel avec ses modèles VoiceDesign (la voix et le jeu décrits) et CustomVoice (neuf voix
+préréglées, aucune française, et le jeu en consigne) ; son modèle de clonage (Base) n'en prend
+pas. Essai de novembre 2026 : `tools/essais/qwen3-tts/` (scripts, MP3, `index.html` qui présente
+les prises côte à côte, `mesures.json`).
+
+**Protocole.** Huit répliques : trois questions sarcastiques ou moqueuses de Sorel (`shutter`,
+`camera`, `safe`), une mielleuse (`wake`), trois répliques paniquées de Nina (`nina`, `ninaBye`,
+`ninaAgain`) et son code (`codeStart22` puis `code30`). Modèles 1.7B en bf16, consignes en
+anglais (personnage, puis ton, `repliques.json`), graines différentes, prises brutes sans tri.
+Cinq pistes : la prise Chatterbox du jeu (triée par le générateur), VoiceDesign (3 graines, et 2
+en anglais), CustomVoice (Ryan pour Sorel, Sohee pour Nina, 2 graines), Base clonant une voix de
+référence faite par VoiceDesign sur un ton neutre (2 graines), et la piste hybride : la chaîne
+du jeu telle quelle, extraits de style faits par VoiceDesign. Mesures sur les MP3 : Whisper
+(fidélité), Praat (montée finale d'une question localisée par les horodatages de Whisper ;
+elle passe à 5 demi-tons de montée et 1,5 de retombée au plus), étendue de la mélodie (écart
+entre les 5e et 95e centiles, en demi-tons) et hauteur médiane de chaque prise.
+
+| Piste | Questions Sorel | Questions Nina | Étendue Sorel | Étendue Nina | Hauteur médiane d'une prise à l'autre (Sorel) |
+|---|---|---|---|---|---|
+| Chatterbox, prise du jeu (triée) | 4 / 5 | 3 / 4 | 7,3 | 9,0 | 83 à 85 |
+| VoiceDesign | 9 / 15 | 3 / 12 | 11,9 | 8,0 | 77 à 91 |
+| VoiceDesign, anglais | 4 / 10 | 2 / 8 | 16,0 | 9,3 | 81 à 94 |
+| CustomVoice | 5 / 10 | 0 / 8 | 12,6 | 6,7 | 84 à 92 |
+| Base (clone d'une voix décrite) | 9 / 10 | 4 / 8 | 11,7 | 10,8 | 89 à 93 |
+| Hybride (Chatterbox, styles Qwen) | 4 / 5 | 1 / 4 | 7,2 | 11,8 | 83 à 84 |
+
+Ce qui ressort des chiffres (l'écoute reste à faire par Franck, sur la page de l'essai) :
+
+- **Qwen joue plus large** : sur Sorel, la mélodie couvre 11,7 à 12,6 demi-tons contre 7,3 pour
+  Chatterbox, 16 en anglais. Ses questions montent franchement sans tri : 9 sur 15 en
+  VoiceDesign, 9 sur 10 en clone (les prises de Chatterbox, elles, sont retenues parmi
+  jusqu'à dix essais par morceau).
+- **VoiceDesign seul ne convient pas à un jeu** : la voix est réinventée à chaque appel. La
+  hauteur médiane de Sorel varie de 14 demi-tons d'une prise à l'autre (plus d'une octave),
+  celle de Nina de 7. Le code de Nina, dit en deux enregistrements, enchaînerait deux voix.
+- **Base garde la voix** (4 demi-tons d'écart, autant que Chatterbox) et monte ses questions
+  aussi bien, sans consigne : le texte suffit à Qwen pour l'intonation d'une question. Mais
+  le timbre et le jeu viennent alors de l'extrait de référence, comme chez Chatterbox. La
+  référence neutre essayée sort Sorel trop aigu (médiane de 91 demi-tons contre 84 en jeu).
+- **CustomVoice n'apporte rien** : voix préréglées étrangères (accent probable), Nina plate
+  (étendue de 6,7, aucune question qui monte).
+- **Nina reste le point faible partout** : la consigne « terrified, whispering » donne une voix
+  haute (médiane de 101 demi-tons, 330 Hz) dont les questions ne montent pas (3 sur 12). Le
+  chuchotement efface la mélodie.
+- **La piste hybride ne change presque rien** : la chaîne de Chatterbox remet Sorel à 7,2
+  demi-tons d'étendue, avec des extraits de style Qwen pourtant plus vivants. À abandonner.
+- **Fidélité comparable** : 22 prises VoiceDesign sur 24 au-dessus de 0,90. Ratés propres à
+  Qwen : une reprise qui s'emballe (« … trente, le code, oh, yode », 10,5 s), « Encore toi ? »
+  mal dit une fois sur deux en clone et CustomVoice, « porte » entendu « part » en clone (accent).
+  Le tri automatique du générateur reste donc nécessaire. « Ils grattent » est entendu « Il
+  gratte » partout (homophone, fidélité 0,83).
+- **Coût** : 4 à 5,5 s de calcul par seconde de voix sur la RTX 5060 du portable (8 Go, GPU
+  occupé à 45 % : la boucle autorégressive le bride, sans FlashAttention), environ 4,5 Go de
+  mémoire graphique. Les 245 enregistrements du jeu (10 minutes de voix) prendraient près d'une
+  heure par passe, plusieurs heures avec le tri ; Chatterbox fait une prise courte en 2 à 7 s.
+  Installation à part (`~/.cache/qwen3-tts`, 6,3 Go, `qwen-tts` impose transformers 4.57.3,
+  incompatible avec l'environnement de Chatterbox), plus 4,3 Go par modèle 1.7B.
+
+**Suite conseillée.** Si l'écoute confirme que Qwen joue mieux Sorel : essayer « décrire puis
+cloner par ton », c'est-à-dire une référence VoiceDesign par personnage ET par ton (le jeu dans
+la consigne, voix fixée par la même description et la même graine), clonée par Base pour toutes
+les répliques de ce ton, avec le tri du générateur et `pitch` pour régler le registre. Le
+générateur garderait sa structure (tons, morceaux, contrôles) en changeant de moteur. Abandonner
+la piste hybride et CustomVoice. Pour Nina, aucune piste ne règle les questions : essayer une
+consigne de peur sans chuchotement, et décider si ses questions doivent monter. L'anglais ne
+gagne pas aux mesures ; à juger à l'oreille avant de traduire les voix.

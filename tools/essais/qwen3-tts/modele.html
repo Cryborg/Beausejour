@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Essai Qwen3-TTS</title>
+<style>
+  :root { --bg: #f6f4ef; --fg: #222; --muted: #666; --card: #fff; --line: #ddd; --ok: #1d7a3a; --ko: #b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1a18; --fg: #eee; --muted: #aaa; --card: #262522; --line: #3a3935; --ok: #6fcf8a; --ko: #ff8a80; }
+  }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 1200px; padding: 16px; }
+  h1 { margin-bottom: 0; }
+  section { border-top: 2px solid var(--line); margin-top: 28px; }
+  h2 { margin-bottom: 4px; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  .line { font-size: 17px; margin: 4px 0 8px; }
+  .takes { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .take { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .take audio { width: 100%; margin: 6px 0 2px; }
+  .head, .heard, ul { color: var(--muted); font-size: 13px; }
+  ul { margin: 4px 0 0; padding-left: 18px; }
+  .ok { color: var(--ok); } .ko { color: var(--ko); }
+  details { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Essai Qwen3-TTS contre Chatterbox</h1>
+<p>Mêmes répliques, plusieurs systèmes. Fidélité : Whisper contre le texte (0,90 au moins pour passer
+le générateur du jeu). Questions : montée finale et retombée en demi-tons, mesurées par Praat
+(une question passe à 5 demi-tons de montée au moins, 1,5 de retombée au plus). Le verdict est
+dans <code>docs/voix.md</code>. Sert la page avec <code>./jouer.sh</code> (les sons ne se lisent pas
+toujours en <code>file://</code>), puis <code>/tools/essais/qwen3-tts/</code>.</p>
+<!-- SECTIONS -->
+</body>
+</html>
