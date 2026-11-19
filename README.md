@@ -160,9 +160,9 @@ Où vit chaque texte :
   manette, `<b>` le gras des listes de commandes. `index.html` ne porte que des `data-i18n`.
 - `src/lines.json` : les répliques parlées, un texte par langue dans chaque réplique (`fr`,
   `en` : `text` affiché, `say` lu s'il diffère, `pronounce` pour le générateur).
-- `assets/voix/<langue>/` : les voix enregistrées et leur `manifest.json`. Le français a les
-  siennes ; l'anglais n'en a pas encore (manifeste vide) et passe par la synthèse vocale du
-  navigateur, en anglais.
+- `assets/voix/<langue>/` : les voix enregistrées et leur `manifest.json`, un moteur par
+  langue : Chatterbox pour le français, Qwen3-TTS pour l'anglais. Une réplique sans
+  enregistrement à jour passe par la synthèse vocale du navigateur, dans la langue du jeu.
 
 Ajouter une langue :
 
@@ -179,11 +179,14 @@ Ajouter une langue :
    `node tools/capturer.mjs <dossier> --langue <code>` (les textes du décor, qui ne doivent
    pas déborder).
 
-Générer les voix d'une langue, plus tard : `tools/generer_voix.py` n'enregistre que le
-français (`LANGUAGE`), avec des timbres Piper, des tons et des contrôles (Whisper,
-prononciation) réglés pour lui. Pour une autre langue, il faudra ses timbres de référence, ses
-phrases d'amorce par ton, et la langue donnée à Chatterbox et à Whisper ; il écrira alors dans
-`assets/voix/<code>/`, que le jeu lit déjà.
+Générer les voix : `./tools/generer-voix.sh` (toutes les langues) ou `./tools/generer-voix.sh en`
+(une seule). Chaque langue a son moteur, dans son propre environnement hors du dépôt : le
+français, Chatterbox (`tools/generer_voix.py`, `~/.cache/crunch-chatterbox`, partagé avec
+Crunch) ; l'anglais, Qwen3-TTS (`tools/generer_voix_qwen.py`, `~/.cache/qwen3-tts`). Ce qu'ils
+partagent (découpage, contrôles Whisper et Praat, manifeste) est dans `tools/voix_commun.py`.
+Pour une nouvelle langue, Qwen3-TTS en parle dix : ajouter sa langue à `WHISPER_LANGUAGES` et
+ses nombres à `NUMBERS` de `voix_commun.py`, et lui donner un moteur (le plus simple : celui de
+l'anglais, paramétré par la langue), puis l'ajouter à `generer-voix.sh`.
 
 ## Organisation
 
@@ -240,7 +243,8 @@ phrases d'amorce par ton, et la langue donnée à Chatterbox et à Whisper ; il 
 - `src/i18n.js` et `src/i18n/<langue>.json` : la langue du jeu et tous ses textes (voir
   « Langues »).
 - `src/voice.js` : lecture des voix enregistrées et sous-titres. `tools/` : génération des voix
-  (`./tools/generer-voix.sh`, Chatterbox Multilingual sur GPU NVIDIA ; voir `docs/voix.md`).
+  (`./tools/generer-voix.sh`, sur GPU NVIDIA : Chatterbox Multilingual pour le français,
+  Qwen3-TTS pour l'anglais ; voir `docs/voix.md`).
 - `vendor/` : three.js r170 (licence MIT), et dans `vendor/addons/` les modules d'exemple de la
   même version qui chargent les modèles et font le post-traitement (les passes seules, sans
   `EffectComposer` : `postprocess.js` les enchaîne lui-même).

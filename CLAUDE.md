@@ -405,15 +405,30 @@ s'entend (le son saute). Les mesures et la méthode : `docs/son.md`.
 
 La méthode et ses mesures : `docs/voix.md` (retour d'expérience de Crunch).
 
-- Générées hors ligne par `./tools/generer-voix.sh` (Chatterbox Multilingual sur GPU NVIDIA).
-  L'environnement (~6,5 Go) est partagé avec Crunch dans `~/.cache/crunch-chatterbox`.
+- Générées hors ligne sur GPU NVIDIA par `./tools/generer-voix.sh` (toutes les langues, ou
+  celles données : `fr`, `en`), un moteur par langue, chacun dans son environnement hors du
+  dépôt (leurs versions de transformers s'excluent) :
+  - français : Chatterbox Multilingual (`tools/generer_voix.py`), environnement (~6,5 Go)
+    partagé avec Crunch dans `~/.cache/crunch-chatterbox` ;
+  - anglais : Qwen3-TTS 1.7B (`tools/generer_voix_qwen.py`), environnement dans
+    `~/.cache/qwen3-tts` (~6,3 Go, plus 4,3 Go par modèle).
+  Ce qu'ils partagent (répliques d'une langue, découpage, contrôles, encodage, manifeste) est
+  dans `tools/voix_commun.py`, qui ne dépend d'aucun moteur : une modification qui y touche ne
+  doit changer aucune signature française (sinon tout le français est refait).
   À relancer après toute modification de `src/lines.json` ; seules les répliques modifiées sont
   refaites. Les MP3 et leur `manifest.json` sont versionnés, une langue par dossier
-  (`assets/voix/<langue>/`). Le générateur n'enregistre que le français (`LANGUAGE` de
-  `generer_voix.py`) : l'anglais n'a pas encore de voix (manifeste vide).
-- Personnages (`VOICES` de `tools/generer_voix.py`) : `sorel` (timbre Piper `fr_FR-tom-medium`,
-  plus grave) et `nina` (`fr_FR-siwis-medium`). Tons dans `TONES`. Tout passe par un filtre
-  téléphonique ; une réplique `via: 'pa'` vient des haut-parleurs, annoncée par un carillon.
+  (`assets/voix/<langue>/`).
+- Personnages, en français (`VOICES` de `tools/generer_voix.py`) : `sorel` (timbre Piper
+  `fr_FR-tom-medium`, plus grave) et `nina` (`fr_FR-siwis-medium`). Tons dans `TONES`.
+- En anglais (`CHARACTERS`, `TONES` de `tools/generer_voix_qwen.py`) : VoiceDesign invente une
+  voix par personnage et par ton d'après sa description, Base la clone pour chaque réplique.
+  Jamais VoiceDesign seul : il change de voix à chaque appel. La référence d'un ton est choisie
+  parmi plusieurs graines : la plus proche du registre du personnage pour son ton d'ancrage
+  (premier de `TONES_OF`), la plus proche de la voix de l'ancrage pour les autres. Une question
+  anglaise qui commence par un mot interrogatif (« Who's there? ») descend : elle n'a pas à
+  monter.
+- Tout passe par un filtre téléphonique, quelle que soit la langue ; une réplique `via: 'pa'`
+  vient des haut-parleurs, annoncée par un carillon.
 - Sans enregistrement à jour, une réplique retombe sur la synthèse vocale du navigateur, dans
   la langue du jeu (`utterance.lang`).
 - Une phrase dont une partie est tirée à chaque partie se dit d'une traite, en plusieurs

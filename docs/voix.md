@@ -1,7 +1,9 @@
 # Faire jouer des voix de synthèse : la méthode qui marche
 
 Retour d'expérience de Crunch (repris pour Beauséjour), à réutiliser pour tout jeu three.js qui embarque des répliques
-pré-enregistrées. Le code est dans `tools/generer_voix.py`, les règles dans `CLAUDE.md`.
+pré-enregistrées. Le code est dans `tools/` (`voix_commun.py`, puis un moteur par langue :
+`generer_voix.py` pour le français, `generer_voix_qwen.py` pour l'anglais), les règles dans
+`CLAUDE.md`.
 
 ## La chaîne
 
@@ -10,10 +12,10 @@ pré-enregistrées. Le code est dans `tools/generer_voix.py`, les règles dans `
    (`via`), puis, pour chaque langue du jeu (`fr`, `en`), le texte affiché (`text`), et au
    besoin le texte lu (`say`) et le son exigé (`pronounce`). Les enregistrements d'une langue
    vont dans `assets/voix/<langue>/`, avec leur `manifest.json` ; le jeu lit ceux de sa langue.
-   Le générateur n'enregistre que le français (`LANGUAGE` de `generer_voix.py`) : timbres
-   Piper, tons, Whisper et contrôle de prononciation sont réglés pour lui. Une langue sans
-   enregistrements (l'anglais, pour l'instant, au manifeste vide) passe par la synthèse du
-   navigateur, dans sa langue (`utterance.lang`).
+   Chaque langue a son moteur : Chatterbox pour le français (timbres Piper, extraits de style,
+   contrôle de prononciation), Qwen3-TTS pour l'anglais (voix décrites puis clonées, plus bas).
+   Une réplique sans enregistrement passe par la synthèse du navigateur, dans sa langue
+   (`utterance.lang`).
 2. **Génération hors ligne, sur GPU**, de MP3 versionnés avec un `manifest.json` qui porte une
    signature par réplique. Le jeu ne dépend d'aucun service, et une réplique dont le texte a
    changé sans être réenregistrée retombe sur la synthèse du navigateur.
@@ -176,11 +178,51 @@ Ce qui ressort des chiffres (l'écoute reste à faire par Franck, sur la page de
   Installation à part (`~/.cache/qwen3-tts`, 6,3 Go, `qwen-tts` impose transformers 4.57.3,
   incompatible avec l'environnement de Chatterbox), plus 4,3 Go par modèle 1.7B.
 
-**Suite conseillée.** Si l'écoute confirme que Qwen joue mieux Sorel : essayer « décrire puis
-cloner par ton », c'est-à-dire une référence VoiceDesign par personnage ET par ton (le jeu dans
-la consigne, voix fixée par la même description et la même graine), clonée par Base pour toutes
-les répliques de ce ton, avec le tri du générateur et `pitch` pour régler le registre. Le
-générateur garderait sa structure (tons, morceaux, contrôles) en changeant de moteur. Abandonner
-la piste hybride et CustomVoice. Pour Nina, aucune piste ne règle les questions : essayer une
-consigne de peur sans chuchotement, et décider si ses questions doivent monter. L'anglais ne
-gagne pas aux mesures ; à juger à l'oreille avant de traduire les voix.
+**Décision (Franck, novembre 2026).** Le français garde Chatterbox. L'anglais passe à Qwen3-TTS,
+dont les prises anglaises de l'essai sont « globalement bien » à l'oreille. Piste hybride et
+CustomVoice abandonnées.
+
+## Qwen3-TTS pour l'anglais
+
+`tools/generer_voix_qwen.py`, environnement `~/.cache/qwen3-tts` (`./tools/generer-voix.sh en`).
+Même structure que pour le français (`tools/voix_commun.py` : morceaux, contrôles Whisper,
+`added_speech`, mélodie des questions, plusieurs prises, manifeste réécrit après chaque
+réplique) ; seul le moteur change.
+
+- **Décrire, puis cloner.** VoiceDesign seul change de voix à chaque appel (essai ci-dessus) :
+  il ne sert qu'à fabriquer, pour chaque personnage et chaque ton, un extrait de référence
+  d'une dizaine de secondes (description du personnage et direction du ton en consigne, texte
+  écrit dans ce ton avec une question). Base clone cet extrait pour toutes les répliques du
+  ton. Le jeu vient de l'extrait, la voix ne bouge plus.
+- **Le même personnage d'un ton à l'autre.** Quatre graines par ton. Le ton d'ancrage (le
+  sarcastique pour Sorel) prend l'extrait le plus proche du registre visé ; les autres tons,
+  celui dont l'empreinte vocale (celle que Base extrait pour cloner) est la plus proche de
+  l'ancrage : 0,97 à 0,98 en cosinus pour les trois autres tons de Sorel. Un extrait doit
+  aussi être entendu juste par Whisper (Base lit l'extrait avec son texte) : 20 sur 20.
+- **Questions anglaises.** Une question qui commence par un mot interrogatif (« Who's
+  there? ») descend à la fin en anglais : seules les autres doivent monter.
+- **Nombres.** Whisper écrit les nombres en chiffres : `english_number` les remet en lettres,
+  les centaines comme un numéro de chambre (« three oh four », « four ten »). Sans ça, quatre
+  répliques passaient pour ratées.
+
+Mesures de la première génération (245 répliques, novembre 2026) :
+
+- **Coût** : 40 minutes en tout sur la RTX 5060 du portable, extraits de référence compris
+  (une prise courte de Base se calcule plus vite que celles de VoiceDesign de l'essai).
+- **Prises douteuses** : 8 sur 245 à la génération ; 4 venaient des numéros de chambre
+  (corrigé), 1 de la graphie phonétique (« Bo-say-zhoor » entendu « Beau Sejour », la bonne
+  prononciation), 1 d'un pluriel entendu (« Watchmen »). Restent à écouter `outside-1` (« An
+  outside line? », montée de 4,5 demi-tons) et `nina` (« Are you alive? », 2,9).
+- **Voix stable** : hauteur médiane de Sorel de 78 à 89 demi-tons sur ses 37 répliques, un
+  écart-type de 0,9 à 2,4 par ton. Nina : amorces du code de 95,8 à 102,6 (écart-type 1,7,
+  contre 1,0 en français), répliques de 99,2 à 103,7. Ses nombres seuls varient plus (89,4 à
+  105,8, écart-type 3,8, contre 2,2 en français) et sont dits 4 demi-tons plus bas que les
+  amorces en moyenne : la chute de fin de phrase. Même voix clonée, mais un écart de 13
+  demi-tons entre l'amorce la plus aiguë et le nombre le plus grave : à écouter
+  (`codeStart49` puis `code39`).
+- **Code de Nina** : les nombres anglais sont brefs (« Fifty. » dure 0,34 s). Seul, Whisper
+  entend « Fifteen » et « Tem » pour `code50` et `code10`. Enchaînés comme le jeu les joue
+  (amorce, `BREATH`, nombre), 199 codes sur 200 sont bien entendus, `code50` et `code10`
+  compris ; le dernier (« forty, » puis « Thirty. », entendu « 40. 30. 30. ») est un ajout de
+  Whisper : la même amorce suivie d'un autre nombre passe. Un contrôle des nombres doit donc
+  se faire dans la phrase, pas sur le nombre seul.

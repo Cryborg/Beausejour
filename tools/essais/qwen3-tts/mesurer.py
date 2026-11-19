@@ -140,7 +140,7 @@ def main(work: Path) -> None:
         parts = [part["id"] for part in line.get("parts", [{"id": line["id"]}])]
         takes[f"{line['id']}-chatterbox-fr-0"] = {
             "line": line["id"], "system": "chatterbox", "lang": "fr", "seed": 0, "generation": None,
-            "parts": [str(ROOT / "assets" / "voix" / f"{part}.mp3") for part in parts], "notes": []}
+            "parts": [str(ROOT / "assets" / "voix" / "fr" / f"{part}.mp3") for part in parts], "notes": []}
     judge = Judge()
     results = []
     for name, take in sorted(takes.items()):

@@ -1,1 +1,1472 @@
-{}
+{
+  "wake": {
+    "file": "wake.mp3",
+    "who": "sorel",
+    "text": "Good evening, this is the front desk. Mr. Sorel, the manager. Let's drop the formalities, shall we? It's three in the morning, it's just the two of us.",
+    "signature": "5f5fa3454eb0188d"
+  },
+  "wake2": {
+    "file": "wake2.mp3",
+    "who": "sorel",
+    "text": "Small technical hitch: no power, no elevator. And our other guests have changed a little. They can't see a thing anymore, but they have very sharp ears.",
+    "signature": "82b7c016c48cab35"
+  },
+  "wake3": {
+    "file": "wake3.mp3",
+    "who": "sorel",
+    "text": "Your car is in the parking garage, in the basement. If you make it there, breakfast is on the house. Good night.",
+    "signature": "a00336431729cf08"
+  },
+  "wakeMissed": {
+    "file": "wakeMissed.mp3",
+    "who": "sorel",
+    "text": "Room three oh four, not picking up? Suit yourself. Your car is in the parking garage, in the basement. Good luck, and not a sound.",
+    "signature": "77a90e133c2febcc"
+  },
+  "blocked": {
+    "file": "blocked.mp3",
+    "who": "sorel",
+    "text": "The stairs to the garage? We did a little tidying up. Why not take the elevator? Oh, it's out of order. What a shame.",
+    "signature": "8acabe7d398cdebe"
+  },
+  "liftDead": {
+    "file": "liftDead.mp3",
+    "who": "sorel",
+    "text": "The elevator? Its breaker is on the fifth floor, in the technical room. The fuse, though, I can't for the life of me remember where I put it.",
+    "signature": "26ae8bc561597611"
+  },
+  "ledger": {
+    "file": "ledger.mp3",
+    "who": "sorel",
+    "text": "Reading the register? That's confidential. But go ahead, they won't be filing any complaints.",
+    "signature": "44973d4812d0b57e"
+  },
+  "key307": {
+    "file": "key307.mp3",
+    "who": "sorel",
+    "text": "The technician from three oh seven? Charming young man. He came to fix the elevator. He never left.",
+    "signature": "ad9c40cf471695cb"
+  },
+  "fuse": {
+    "file": "fuse.mp3",
+    "who": "sorel",
+    "text": "The fuse! Well done. All that's left is to climb five floors in the dark. Couldn't be simpler.",
+    "signature": "d0b6ce2c5225c575"
+  },
+  "safe": {
+    "file": "safe.mp3",
+    "who": "sorel",
+    "text": "Going through our guests' safes? I'll put that on your bill.",
+    "signature": "e358861dbe1aad44"
+  },
+  "liftKey": {
+    "file": "liftKey.mp3",
+    "who": "sorel",
+    "text": "You went into my apartment? My elevator key. You've got nerve. I like that in a guest.",
+    "signature": "9dfec7d5b98e2b95"
+  },
+  "remote": {
+    "file": "remote.mp3",
+    "who": "sorel",
+    "text": "The Dufresnes' remote. They won't be needing it anymore, don't you worry.",
+    "signature": "49ed3076bbb87912"
+  },
+  "floor5": {
+    "file": "floor5.mp3",
+    "who": "sorel",
+    "text": "The fifth floor, the suites. Quiet, please. Our guests are sleeping. With their eyes open.",
+    "signature": "554466c82a1663f8"
+  },
+  "power": {
+    "file": "power.mp3",
+    "who": "sorel",
+    "text": "Well, look at that, the lights! You're going to wake everyone up. Then again, they were already awake.",
+    "signature": "3a25bb4732c97875"
+  },
+  "parking": {
+    "file": "parking.mp3",
+    "who": "sorel",
+    "text": "The parking garage. Your car is right there. So is the valet.",
+    "signature": "5539c6efe8987533"
+  },
+  "shutter": {
+    "file": "shutter.mp3",
+    "who": "sorel",
+    "text": "Leaving already? Without settling your bill? With that racket, you won't be leaving alone.",
+    "signature": "3e1391b408c6e501"
+  },
+  "win": {
+    "file": "win.mp3",
+    "who": "sorel",
+    "text": "Thank you for staying at the Hôtel Beauséjour. We're keeping your room. It will be waiting for you.",
+    "signature": "4ab90df0eaeb3807"
+  },
+  "bell": {
+    "file": "bell.mp3",
+    "who": "sorel",
+    "text": "You rang? Coming right up. Well, not me.",
+    "signature": "7f2f0042da36eb4a"
+  },
+  "throw": {
+    "file": "throw.mp3",
+    "who": "sorel",
+    "text": "Nice throw. The breakage will be added to your bill.",
+    "signature": "fe8c8e0544d9a7be"
+  },
+  "camera": {
+    "file": "camera.mp3",
+    "who": "sorel",
+    "text": "Playing night watchman? The cameras still work. Take a good look at who's wandering the halls.",
+    "signature": "70bedb08f1bdad49"
+  },
+  "outside-1": {
+    "file": "outside-1.mp3",
+    "who": "sorel",
+    "text": "An outside line? Sorel speaking. All our lines are busy. With me.",
+    "signature": "1dce39e8acd17542"
+  },
+  "outside-2": {
+    "file": "outside-2.mp3",
+    "who": "sorel",
+    "text": "Calling the police? I'll pass it on. There, passed on. Straight into the trash.",
+    "signature": "8a70b504243644b6"
+  },
+  "outside-3": {
+    "file": "outside-3.mp3",
+    "who": "sorel",
+    "text": "Hello, Mom? No, it's me again. Hang up, you're making noise.",
+    "signature": "2b759cd3868e993f"
+  },
+  "prank-1": {
+    "file": "prank-1.mp3",
+    "who": "sorel",
+    "text": "Room service! Did you order a monster? It's on its way up.",
+    "signature": "2d47f9b5e1e839eb"
+  },
+  "prank-2": {
+    "file": "prank-2.mp3",
+    "who": "sorel",
+    "text": "Front desk here. You do know a ringing phone carries a long way? Just looking out for you.",
+    "signature": "8edf1e419b1f3414"
+  },
+  "prank-3": {
+    "file": "prank-3.mp3",
+    "who": "sorel",
+    "text": "Hello? No, nothing. I just wanted to know if you were still alive.",
+    "signature": "2a39b70b049cc734"
+  },
+  "prank-4": {
+    "file": "prank-4.mp3",
+    "who": "sorel",
+    "text": "You've been hanging around that room for a while. Housekeeping is on its way. Don't say I didn't warn you.",
+    "signature": "1769eac0edf69af0"
+  },
+  "chase-1": {
+    "file": "chase-1.mp3",
+    "who": "sorel",
+    "text": "Run! No, don't run, they can hear it.",
+    "signature": "2d6a9f93ebc225ed"
+  },
+  "chase-2": {
+    "file": "chase-2.mp3",
+    "who": "sorel",
+    "text": "Oh, have you met one of our guests?",
+    "signature": "32fd6c8e868f006e"
+  },
+  "chase-3": {
+    "file": "chase-3.mp3",
+    "who": "sorel",
+    "text": "It found you. Quite a nose, for someone who's blind.",
+    "signature": "0e2c9a1a67b3ca9c"
+  },
+  "death-1": {
+    "file": "death-1.mp3",
+    "who": "sorel",
+    "text": "Another guest who won't be leaving a review.",
+    "signature": "b469469696eab47d"
+  },
+  "death-2": {
+    "file": "death-2.mp3",
+    "who": "sorel",
+    "text": "I told you to walk on tiptoe.",
+    "signature": "b04f7d1653013e22"
+  },
+  "death-3": {
+    "file": "death-3.mp3",
+    "who": "sorel",
+    "text": "Room three oh four is available again. Oh no, you're back. What a shame.",
+    "signature": "87f09526fc61c4d9"
+  },
+  "idle-1": {
+    "file": "idle-1.mp3",
+    "who": "sorel",
+    "text": "A little reminder: breakfast is served from seven to ten. For those who are still around.",
+    "signature": "17ac9f3de7bb32ea"
+  },
+  "idle-2": {
+    "file": "idle-2.mp3",
+    "who": "sorel",
+    "text": "Guests are kindly asked not to run in the hallways. The other guests are hungry.",
+    "signature": "f6759f56d3cbd033"
+  },
+  "idle-3": {
+    "file": "idle-3.mp3",
+    "who": "sorel",
+    "text": "If you hear scratching at your door, don't answer. It's probably room service.",
+    "signature": "98feb6b2b519474a"
+  },
+  "idle-4": {
+    "file": "idle-4.mp3",
+    "who": "sorel",
+    "text": "It's raining. Another lovely night at the Hôtel Beauséjour.",
+    "signature": "45c4576fbbbacdc6"
+  },
+  "nina": {
+    "file": "nina.mp3",
+    "who": "nina",
+    "text": "Hello? Who's there? Are you alive? Keep your voice down, they can hear the phone.",
+    "signature": "7828d5908ba56d44"
+  },
+  "ninaCode": {
+    "file": "ninaCode.mp3",
+    "who": "nina",
+    "text": "The technical room, on the fifth floor.",
+    "signature": "58b13057b4139ba7"
+  },
+  "ninaCodeEnd": {
+    "file": "ninaCodeEnd.mp3",
+    "who": "nina",
+    "text": "Don't forget it.",
+    "signature": "ceb21831aa2b4f1a"
+  },
+  "ninaKey": {
+    "file": "ninaKey.mp3",
+    "who": "nina",
+    "text": "The elevator key, it's at the manager's, in four ten. His own key, I left it on my cart, in the linen room on the fourth floor.",
+    "signature": "e9d8fb8720363623"
+  },
+  "ninaFuse": {
+    "file": "ninaFuse.mp3",
+    "who": "nina",
+    "text": "And there's a fuse missing from the cabinet. The technician was staying in three oh seven.",
+    "signature": "39fabe885642dc9f"
+  },
+  "ninaBye": {
+    "file": "ninaBye.mp3",
+    "who": "nina",
+    "text": "They're scratching at my door. I'm hanging up. Don't call back too often!",
+    "signature": "dc4e00710d96ea3d"
+  },
+  "ninaAgain": {
+    "file": "ninaAgain.mp3",
+    "who": "nina",
+    "text": "You again?",
+    "signature": "5890899f5b380d11"
+  },
+  "ninaAgainEnd": {
+    "file": "ninaAgainEnd.mp3",
+    "who": "nina",
+    "text": "Now leave me alone. They're right outside the door.",
+    "signature": "eba1d7838a8a3d96"
+  },
+  "codeStart00": {
+    "file": "codeStart00.mp3",
+    "who": "nina",
+    "text": "The door code is 00,",
+    "signature": "a7e9c69b79b2e203"
+  },
+  "codeStart01": {
+    "file": "codeStart01.mp3",
+    "who": "nina",
+    "text": "The door code is 01,",
+    "signature": "be435a8c32f9960b"
+  },
+  "codeStart02": {
+    "file": "codeStart02.mp3",
+    "who": "nina",
+    "text": "The door code is 02,",
+    "signature": "6c010dccfc580d22"
+  },
+  "codeStart03": {
+    "file": "codeStart03.mp3",
+    "who": "nina",
+    "text": "The door code is 03,",
+    "signature": "7c862fda019c8ec4"
+  },
+  "codeStart04": {
+    "file": "codeStart04.mp3",
+    "who": "nina",
+    "text": "The door code is 04,",
+    "signature": "e69ef395a8288eb6"
+  },
+  "codeStart05": {
+    "file": "codeStart05.mp3",
+    "who": "nina",
+    "text": "The door code is 05,",
+    "signature": "7fa5cf4cfb27f1e3"
+  },
+  "codeStart06": {
+    "file": "codeStart06.mp3",
+    "who": "nina",
+    "text": "The door code is 06,",
+    "signature": "27c07430ef499040"
+  },
+  "codeStart07": {
+    "file": "codeStart07.mp3",
+    "who": "nina",
+    "text": "The door code is 07,",
+    "signature": "f3869ac5393f61bf"
+  },
+  "codeStart08": {
+    "file": "codeStart08.mp3",
+    "who": "nina",
+    "text": "The door code is 08,",
+    "signature": "bf3251a3f484d420"
+  },
+  "codeStart09": {
+    "file": "codeStart09.mp3",
+    "who": "nina",
+    "text": "The door code is 09,",
+    "signature": "4a8cdc1a4d5ce003"
+  },
+  "codeStart10": {
+    "file": "codeStart10.mp3",
+    "who": "nina",
+    "text": "The door code is 10,",
+    "signature": "d0609a1373ef91a8"
+  },
+  "codeStart11": {
+    "file": "codeStart11.mp3",
+    "who": "nina",
+    "text": "The door code is 11,",
+    "signature": "b6d497b4a39484a2"
+  },
+  "codeStart12": {
+    "file": "codeStart12.mp3",
+    "who": "nina",
+    "text": "The door code is 12,",
+    "signature": "89aee866f2378f6f"
+  },
+  "codeStart13": {
+    "file": "codeStart13.mp3",
+    "who": "nina",
+    "text": "The door code is 13,",
+    "signature": "05ee7ff005250eb3"
+  },
+  "codeStart14": {
+    "file": "codeStart14.mp3",
+    "who": "nina",
+    "text": "The door code is 14,",
+    "signature": "fd98f177ee4b71a4"
+  },
+  "codeStart15": {
+    "file": "codeStart15.mp3",
+    "who": "nina",
+    "text": "The door code is 15,",
+    "signature": "dbed1b8924e2367a"
+  },
+  "codeStart16": {
+    "file": "codeStart16.mp3",
+    "who": "nina",
+    "text": "The door code is 16,",
+    "signature": "c27bacd953b2680c"
+  },
+  "codeStart17": {
+    "file": "codeStart17.mp3",
+    "who": "nina",
+    "text": "The door code is 17,",
+    "signature": "1e90cc7f9f6d6feb"
+  },
+  "codeStart18": {
+    "file": "codeStart18.mp3",
+    "who": "nina",
+    "text": "The door code is 18,",
+    "signature": "41b682ad77dec8d3"
+  },
+  "codeStart19": {
+    "file": "codeStart19.mp3",
+    "who": "nina",
+    "text": "The door code is 19,",
+    "signature": "e945f88bb5130c81"
+  },
+  "codeStart20": {
+    "file": "codeStart20.mp3",
+    "who": "nina",
+    "text": "The door code is 20,",
+    "signature": "d44180efa54dfed9"
+  },
+  "codeStart21": {
+    "file": "codeStart21.mp3",
+    "who": "nina",
+    "text": "The door code is 21,",
+    "signature": "b25cc4735ccc52fb"
+  },
+  "codeStart22": {
+    "file": "codeStart22.mp3",
+    "who": "nina",
+    "text": "The door code is 22,",
+    "signature": "d01e2877174fc3cd"
+  },
+  "codeStart23": {
+    "file": "codeStart23.mp3",
+    "who": "nina",
+    "text": "The door code is 23,",
+    "signature": "5db099068f8f0734"
+  },
+  "codeStart24": {
+    "file": "codeStart24.mp3",
+    "who": "nina",
+    "text": "The door code is 24,",
+    "signature": "1edb081be0aaf40a"
+  },
+  "codeStart25": {
+    "file": "codeStart25.mp3",
+    "who": "nina",
+    "text": "The door code is 25,",
+    "signature": "5f6fbd41f4c9049f"
+  },
+  "codeStart26": {
+    "file": "codeStart26.mp3",
+    "who": "nina",
+    "text": "The door code is 26,",
+    "signature": "7dd123d036922e28"
+  },
+  "codeStart27": {
+    "file": "codeStart27.mp3",
+    "who": "nina",
+    "text": "The door code is 27,",
+    "signature": "58e08214b5fc828b"
+  },
+  "codeStart28": {
+    "file": "codeStart28.mp3",
+    "who": "nina",
+    "text": "The door code is 28,",
+    "signature": "f5bb9c98cc95d556"
+  },
+  "codeStart29": {
+    "file": "codeStart29.mp3",
+    "who": "nina",
+    "text": "The door code is 29,",
+    "signature": "f446db754e6ab3fe"
+  },
+  "codeStart30": {
+    "file": "codeStart30.mp3",
+    "who": "nina",
+    "text": "The door code is 30,",
+    "signature": "92534d24e0d2a6ba"
+  },
+  "codeStart31": {
+    "file": "codeStart31.mp3",
+    "who": "nina",
+    "text": "The door code is 31,",
+    "signature": "1af81a0f9e10725e"
+  },
+  "codeStart32": {
+    "file": "codeStart32.mp3",
+    "who": "nina",
+    "text": "The door code is 32,",
+    "signature": "bb0490f3d75d9eb4"
+  },
+  "codeStart33": {
+    "file": "codeStart33.mp3",
+    "who": "nina",
+    "text": "The door code is 33,",
+    "signature": "2d2416363873260f"
+  },
+  "codeStart34": {
+    "file": "codeStart34.mp3",
+    "who": "nina",
+    "text": "The door code is 34,",
+    "signature": "f8b0abd77276f059"
+  },
+  "codeStart35": {
+    "file": "codeStart35.mp3",
+    "who": "nina",
+    "text": "The door code is 35,",
+    "signature": "19fa6c437da7c6c1"
+  },
+  "codeStart36": {
+    "file": "codeStart36.mp3",
+    "who": "nina",
+    "text": "The door code is 36,",
+    "signature": "99049264b4d5bd06"
+  },
+  "codeStart37": {
+    "file": "codeStart37.mp3",
+    "who": "nina",
+    "text": "The door code is 37,",
+    "signature": "09629e7a4d8d85a9"
+  },
+  "codeStart38": {
+    "file": "codeStart38.mp3",
+    "who": "nina",
+    "text": "The door code is 38,",
+    "signature": "4097dc1e20c40cbb"
+  },
+  "codeStart39": {
+    "file": "codeStart39.mp3",
+    "who": "nina",
+    "text": "The door code is 39,",
+    "signature": "39d698426ff3ae29"
+  },
+  "codeStart40": {
+    "file": "codeStart40.mp3",
+    "who": "nina",
+    "text": "The door code is 40,",
+    "signature": "923fda2666c3336a"
+  },
+  "codeStart41": {
+    "file": "codeStart41.mp3",
+    "who": "nina",
+    "text": "The door code is 41,",
+    "signature": "ea309e2d9b625ad9"
+  },
+  "codeStart42": {
+    "file": "codeStart42.mp3",
+    "who": "nina",
+    "text": "The door code is 42,",
+    "signature": "cff06c9eb5a71107"
+  },
+  "codeStart43": {
+    "file": "codeStart43.mp3",
+    "who": "nina",
+    "text": "The door code is 43,",
+    "signature": "82f73c001f0b6ba4"
+  },
+  "codeStart44": {
+    "file": "codeStart44.mp3",
+    "who": "nina",
+    "text": "The door code is 44,",
+    "signature": "769655e984a16556"
+  },
+  "codeStart45": {
+    "file": "codeStart45.mp3",
+    "who": "nina",
+    "text": "The door code is 45,",
+    "signature": "4bae8a38ab38bbaa"
+  },
+  "codeStart46": {
+    "file": "codeStart46.mp3",
+    "who": "nina",
+    "text": "The door code is 46,",
+    "signature": "e9d581f29348ae5b"
+  },
+  "codeStart47": {
+    "file": "codeStart47.mp3",
+    "who": "nina",
+    "text": "The door code is 47,",
+    "signature": "ae07c629d011e836"
+  },
+  "codeStart48": {
+    "file": "codeStart48.mp3",
+    "who": "nina",
+    "text": "The door code is 48,",
+    "signature": "39614bb096fcbc29"
+  },
+  "codeStart49": {
+    "file": "codeStart49.mp3",
+    "who": "nina",
+    "text": "The door code is 49,",
+    "signature": "3d00e414e13d6903"
+  },
+  "codeStart50": {
+    "file": "codeStart50.mp3",
+    "who": "nina",
+    "text": "The door code is 50,",
+    "signature": "b02481b51711b42d"
+  },
+  "codeStart51": {
+    "file": "codeStart51.mp3",
+    "who": "nina",
+    "text": "The door code is 51,",
+    "signature": "a98dd3463ad40074"
+  },
+  "codeStart52": {
+    "file": "codeStart52.mp3",
+    "who": "nina",
+    "text": "The door code is 52,",
+    "signature": "b27bd41c1df9ba21"
+  },
+  "codeStart53": {
+    "file": "codeStart53.mp3",
+    "who": "nina",
+    "text": "The door code is 53,",
+    "signature": "0b7812c8eb8565f6"
+  },
+  "codeStart54": {
+    "file": "codeStart54.mp3",
+    "who": "nina",
+    "text": "The door code is 54,",
+    "signature": "bdbae17866612ed3"
+  },
+  "codeStart55": {
+    "file": "codeStart55.mp3",
+    "who": "nina",
+    "text": "The door code is 55,",
+    "signature": "97d5d756d8e975b4"
+  },
+  "codeStart56": {
+    "file": "codeStart56.mp3",
+    "who": "nina",
+    "text": "The door code is 56,",
+    "signature": "e6be9f67137cb83b"
+  },
+  "codeStart57": {
+    "file": "codeStart57.mp3",
+    "who": "nina",
+    "text": "The door code is 57,",
+    "signature": "9d505c92693a1c0e"
+  },
+  "codeStart58": {
+    "file": "codeStart58.mp3",
+    "who": "nina",
+    "text": "The door code is 58,",
+    "signature": "60a7a425b0106c2a"
+  },
+  "codeStart59": {
+    "file": "codeStart59.mp3",
+    "who": "nina",
+    "text": "The door code is 59,",
+    "signature": "689f61f9c26e715b"
+  },
+  "codeStart60": {
+    "file": "codeStart60.mp3",
+    "who": "nina",
+    "text": "The door code is 60,",
+    "signature": "f56245c79e50ce6e"
+  },
+  "codeStart61": {
+    "file": "codeStart61.mp3",
+    "who": "nina",
+    "text": "The door code is 61,",
+    "signature": "9029c696df109de2"
+  },
+  "codeStart62": {
+    "file": "codeStart62.mp3",
+    "who": "nina",
+    "text": "The door code is 62,",
+    "signature": "e0e395ed9199b766"
+  },
+  "codeStart63": {
+    "file": "codeStart63.mp3",
+    "who": "nina",
+    "text": "The door code is 63,",
+    "signature": "2fa8ad93fa654336"
+  },
+  "codeStart64": {
+    "file": "codeStart64.mp3",
+    "who": "nina",
+    "text": "The door code is 64,",
+    "signature": "b3c8e0629d75ccb6"
+  },
+  "codeStart65": {
+    "file": "codeStart65.mp3",
+    "who": "nina",
+    "text": "The door code is 65,",
+    "signature": "1285013713022012"
+  },
+  "codeStart66": {
+    "file": "codeStart66.mp3",
+    "who": "nina",
+    "text": "The door code is 66,",
+    "signature": "8108ae4773d39ef6"
+  },
+  "codeStart67": {
+    "file": "codeStart67.mp3",
+    "who": "nina",
+    "text": "The door code is 67,",
+    "signature": "1382ce038b6cb980"
+  },
+  "codeStart68": {
+    "file": "codeStart68.mp3",
+    "who": "nina",
+    "text": "The door code is 68,",
+    "signature": "680a154d229d1eac"
+  },
+  "codeStart69": {
+    "file": "codeStart69.mp3",
+    "who": "nina",
+    "text": "The door code is 69,",
+    "signature": "8650c9201c3fe7dd"
+  },
+  "codeStart70": {
+    "file": "codeStart70.mp3",
+    "who": "nina",
+    "text": "The door code is 70,",
+    "signature": "d1ea7874bbe95482"
+  },
+  "codeStart71": {
+    "file": "codeStart71.mp3",
+    "who": "nina",
+    "text": "The door code is 71,",
+    "signature": "99ea4637217bec1f"
+  },
+  "codeStart72": {
+    "file": "codeStart72.mp3",
+    "who": "nina",
+    "text": "The door code is 72,",
+    "signature": "9c92f7b2428814f9"
+  },
+  "codeStart73": {
+    "file": "codeStart73.mp3",
+    "who": "nina",
+    "text": "The door code is 73,",
+    "signature": "ab6fc00ae0db87f2"
+  },
+  "codeStart74": {
+    "file": "codeStart74.mp3",
+    "who": "nina",
+    "text": "The door code is 74,",
+    "signature": "e3f54460f9f465e8"
+  },
+  "codeStart75": {
+    "file": "codeStart75.mp3",
+    "who": "nina",
+    "text": "The door code is 75,",
+    "signature": "d1310fac67662ad4"
+  },
+  "codeStart76": {
+    "file": "codeStart76.mp3",
+    "who": "nina",
+    "text": "The door code is 76,",
+    "signature": "1e4f9cfe8aeafc93"
+  },
+  "codeStart77": {
+    "file": "codeStart77.mp3",
+    "who": "nina",
+    "text": "The door code is 77,",
+    "signature": "64c53d7427e1c010"
+  },
+  "codeStart78": {
+    "file": "codeStart78.mp3",
+    "who": "nina",
+    "text": "The door code is 78,",
+    "signature": "016c941e226d502a"
+  },
+  "codeStart79": {
+    "file": "codeStart79.mp3",
+    "who": "nina",
+    "text": "The door code is 79,",
+    "signature": "3a5f2f4aabace60b"
+  },
+  "codeStart80": {
+    "file": "codeStart80.mp3",
+    "who": "nina",
+    "text": "The door code is 80,",
+    "signature": "2a3a8c3277e9ae48"
+  },
+  "codeStart81": {
+    "file": "codeStart81.mp3",
+    "who": "nina",
+    "text": "The door code is 81,",
+    "signature": "7260e2ba21a7ca53"
+  },
+  "codeStart82": {
+    "file": "codeStart82.mp3",
+    "who": "nina",
+    "text": "The door code is 82,",
+    "signature": "48ce71d0fc8124ee"
+  },
+  "codeStart83": {
+    "file": "codeStart83.mp3",
+    "who": "nina",
+    "text": "The door code is 83,",
+    "signature": "3c25f30f44d726c3"
+  },
+  "codeStart84": {
+    "file": "codeStart84.mp3",
+    "who": "nina",
+    "text": "The door code is 84,",
+    "signature": "4a642a8c27834e14"
+  },
+  "codeStart85": {
+    "file": "codeStart85.mp3",
+    "who": "nina",
+    "text": "The door code is 85,",
+    "signature": "02af0bd8dad8c24c"
+  },
+  "codeStart86": {
+    "file": "codeStart86.mp3",
+    "who": "nina",
+    "text": "The door code is 86,",
+    "signature": "8ac344d5ce88c634"
+  },
+  "codeStart87": {
+    "file": "codeStart87.mp3",
+    "who": "nina",
+    "text": "The door code is 87,",
+    "signature": "b044e7905fa281c2"
+  },
+  "codeStart88": {
+    "file": "codeStart88.mp3",
+    "who": "nina",
+    "text": "The door code is 88,",
+    "signature": "12ab993e5ade1919"
+  },
+  "codeStart89": {
+    "file": "codeStart89.mp3",
+    "who": "nina",
+    "text": "The door code is 89,",
+    "signature": "7f5d98eb909a4404"
+  },
+  "codeStart90": {
+    "file": "codeStart90.mp3",
+    "who": "nina",
+    "text": "The door code is 90,",
+    "signature": "0bb46cea5f83348f"
+  },
+  "codeStart91": {
+    "file": "codeStart91.mp3",
+    "who": "nina",
+    "text": "The door code is 91,",
+    "signature": "2fa9973351d26e2b"
+  },
+  "codeStart92": {
+    "file": "codeStart92.mp3",
+    "who": "nina",
+    "text": "The door code is 92,",
+    "signature": "c1201a009363765e"
+  },
+  "codeStart93": {
+    "file": "codeStart93.mp3",
+    "who": "nina",
+    "text": "The door code is 93,",
+    "signature": "2b1d2f760d2b3234"
+  },
+  "codeStart94": {
+    "file": "codeStart94.mp3",
+    "who": "nina",
+    "text": "The door code is 94,",
+    "signature": "36cafe9631bf18bc"
+  },
+  "codeStart95": {
+    "file": "codeStart95.mp3",
+    "who": "nina",
+    "text": "The door code is 95,",
+    "signature": "04dfc7b1709fa4f1"
+  },
+  "codeStart96": {
+    "file": "codeStart96.mp3",
+    "who": "nina",
+    "text": "The door code is 96,",
+    "signature": "48f39a9d6cb58b59"
+  },
+  "codeStart97": {
+    "file": "codeStart97.mp3",
+    "who": "nina",
+    "text": "The door code is 97,",
+    "signature": "12da21603f59dbb9"
+  },
+  "codeStart98": {
+    "file": "codeStart98.mp3",
+    "who": "nina",
+    "text": "The door code is 98,",
+    "signature": "504520164c029635"
+  },
+  "codeStart99": {
+    "file": "codeStart99.mp3",
+    "who": "nina",
+    "text": "The door code is 99,",
+    "signature": "d83c18c865970964"
+  },
+  "code00": {
+    "file": "code00.mp3",
+    "who": "nina",
+    "text": "00.",
+    "signature": "42d0a7e0fb50fa56"
+  },
+  "code01": {
+    "file": "code01.mp3",
+    "who": "nina",
+    "text": "01.",
+    "signature": "7102bd6ed1735513"
+  },
+  "code02": {
+    "file": "code02.mp3",
+    "who": "nina",
+    "text": "02.",
+    "signature": "bd035c302b5796eb"
+  },
+  "code03": {
+    "file": "code03.mp3",
+    "who": "nina",
+    "text": "03.",
+    "signature": "25c9d5ce6087a140"
+  },
+  "code04": {
+    "file": "code04.mp3",
+    "who": "nina",
+    "text": "04.",
+    "signature": "9efe0e7b4327cf79"
+  },
+  "code05": {
+    "file": "code05.mp3",
+    "who": "nina",
+    "text": "05.",
+    "signature": "b6bd7552a5cbf402"
+  },
+  "code06": {
+    "file": "code06.mp3",
+    "who": "nina",
+    "text": "06.",
+    "signature": "b2c60748d8296076"
+  },
+  "code07": {
+    "file": "code07.mp3",
+    "who": "nina",
+    "text": "07.",
+    "signature": "9e3c5bdb8de125d4"
+  },
+  "code08": {
+    "file": "code08.mp3",
+    "who": "nina",
+    "text": "08.",
+    "signature": "9d8e288ab1f114dd"
+  },
+  "code09": {
+    "file": "code09.mp3",
+    "who": "nina",
+    "text": "09.",
+    "signature": "2600ad2541392c21"
+  },
+  "code10": {
+    "file": "code10.mp3",
+    "who": "nina",
+    "text": "10.",
+    "signature": "d4e451acea5e0bfb"
+  },
+  "code11": {
+    "file": "code11.mp3",
+    "who": "nina",
+    "text": "11.",
+    "signature": "66f606cf56cc62ca"
+  },
+  "code12": {
+    "file": "code12.mp3",
+    "who": "nina",
+    "text": "12.",
+    "signature": "d74b82ef5edefe88"
+  },
+  "code13": {
+    "file": "code13.mp3",
+    "who": "nina",
+    "text": "13.",
+    "signature": "dc1fe255b2f37f81"
+  },
+  "code14": {
+    "file": "code14.mp3",
+    "who": "nina",
+    "text": "14.",
+    "signature": "670a7d22ceb2ccd7"
+  },
+  "code15": {
+    "file": "code15.mp3",
+    "who": "nina",
+    "text": "15.",
+    "signature": "a256655ede84d751"
+  },
+  "code16": {
+    "file": "code16.mp3",
+    "who": "nina",
+    "text": "16.",
+    "signature": "23cf75faac5c3381"
+  },
+  "code17": {
+    "file": "code17.mp3",
+    "who": "nina",
+    "text": "17.",
+    "signature": "14d6f0b67aa0f56b"
+  },
+  "code18": {
+    "file": "code18.mp3",
+    "who": "nina",
+    "text": "18.",
+    "signature": "0f16e0078252451d"
+  },
+  "code19": {
+    "file": "code19.mp3",
+    "who": "nina",
+    "text": "19.",
+    "signature": "a3a1a1e748d51bef"
+  },
+  "code20": {
+    "file": "code20.mp3",
+    "who": "nina",
+    "text": "20.",
+    "signature": "1ac527b5e939fe89"
+  },
+  "code21": {
+    "file": "code21.mp3",
+    "who": "nina",
+    "text": "21.",
+    "signature": "ea52c35f642091cf"
+  },
+  "code22": {
+    "file": "code22.mp3",
+    "who": "nina",
+    "text": "22.",
+    "signature": "d31bd0824381bc9a"
+  },
+  "code23": {
+    "file": "code23.mp3",
+    "who": "nina",
+    "text": "23.",
+    "signature": "0710e8cbbc4e4c96"
+  },
+  "code24": {
+    "file": "code24.mp3",
+    "who": "nina",
+    "text": "24.",
+    "signature": "b375625121b42ad3"
+  },
+  "code25": {
+    "file": "code25.mp3",
+    "who": "nina",
+    "text": "25.",
+    "signature": "6e0eaacea3b348da"
+  },
+  "code26": {
+    "file": "code26.mp3",
+    "who": "nina",
+    "text": "26.",
+    "signature": "03f3f4027e669877"
+  },
+  "code27": {
+    "file": "code27.mp3",
+    "who": "nina",
+    "text": "27.",
+    "signature": "b81a2d7148c36209"
+  },
+  "code28": {
+    "file": "code28.mp3",
+    "who": "nina",
+    "text": "28.",
+    "signature": "69b0993416a93a0a"
+  },
+  "code29": {
+    "file": "code29.mp3",
+    "who": "nina",
+    "text": "29.",
+    "signature": "e5e21b11d08e6a86"
+  },
+  "code30": {
+    "file": "code30.mp3",
+    "who": "nina",
+    "text": "30.",
+    "signature": "10e1d9d7c1611d9e"
+  },
+  "code31": {
+    "file": "code31.mp3",
+    "who": "nina",
+    "text": "31.",
+    "signature": "19f0b21a97b704e6"
+  },
+  "code32": {
+    "file": "code32.mp3",
+    "who": "nina",
+    "text": "32.",
+    "signature": "6f734ff0eb37daf0"
+  },
+  "code33": {
+    "file": "code33.mp3",
+    "who": "nina",
+    "text": "33.",
+    "signature": "b5ad4e1a535204c4"
+  },
+  "code34": {
+    "file": "code34.mp3",
+    "who": "nina",
+    "text": "34.",
+    "signature": "719a2b61427d609d"
+  },
+  "code35": {
+    "file": "code35.mp3",
+    "who": "nina",
+    "text": "35.",
+    "signature": "808d0844529718d1"
+  },
+  "code36": {
+    "file": "code36.mp3",
+    "who": "nina",
+    "text": "36.",
+    "signature": "e6ca58d3d009501c"
+  },
+  "code37": {
+    "file": "code37.mp3",
+    "who": "nina",
+    "text": "37.",
+    "signature": "27bf1c83f3b6d162"
+  },
+  "code38": {
+    "file": "code38.mp3",
+    "who": "nina",
+    "text": "38.",
+    "signature": "502b3416cf7ed2a5"
+  },
+  "code39": {
+    "file": "code39.mp3",
+    "who": "nina",
+    "text": "39.",
+    "signature": "f3a880ac4227b335"
+  },
+  "code40": {
+    "file": "code40.mp3",
+    "who": "nina",
+    "text": "40.",
+    "signature": "3d6b5c5d56334d00"
+  },
+  "code41": {
+    "file": "code41.mp3",
+    "who": "nina",
+    "text": "41.",
+    "signature": "23110fe71e4572d2"
+  },
+  "code42": {
+    "file": "code42.mp3",
+    "who": "nina",
+    "text": "42.",
+    "signature": "345f31eb1d382d81"
+  },
+  "code43": {
+    "file": "code43.mp3",
+    "who": "nina",
+    "text": "43.",
+    "signature": "cb9dc7014426c6dc"
+  },
+  "code44": {
+    "file": "code44.mp3",
+    "who": "nina",
+    "text": "44.",
+    "signature": "76b8d9f8a19d6f76"
+  },
+  "code45": {
+    "file": "code45.mp3",
+    "who": "nina",
+    "text": "45.",
+    "signature": "e8af8dde21c8ea70"
+  },
+  "code46": {
+    "file": "code46.mp3",
+    "who": "nina",
+    "text": "46.",
+    "signature": "08987d5fc1369667"
+  },
+  "code47": {
+    "file": "code47.mp3",
+    "who": "nina",
+    "text": "47.",
+    "signature": "2a5e15601da16586"
+  },
+  "code48": {
+    "file": "code48.mp3",
+    "who": "nina",
+    "text": "48.",
+    "signature": "33f8ade2a3d9fc3b"
+  },
+  "code49": {
+    "file": "code49.mp3",
+    "who": "nina",
+    "text": "49.",
+    "signature": "c0fafb2534a0f7a0"
+  },
+  "code50": {
+    "file": "code50.mp3",
+    "who": "nina",
+    "text": "50.",
+    "signature": "3152fb7be6417fb1"
+  },
+  "code51": {
+    "file": "code51.mp3",
+    "who": "nina",
+    "text": "51.",
+    "signature": "84904834630a21f1"
+  },
+  "code52": {
+    "file": "code52.mp3",
+    "who": "nina",
+    "text": "52.",
+    "signature": "b054edf2be27a0af"
+  },
+  "code53": {
+    "file": "code53.mp3",
+    "who": "nina",
+    "text": "53.",
+    "signature": "a698162b7c59e949"
+  },
+  "code54": {
+    "file": "code54.mp3",
+    "who": "nina",
+    "text": "54.",
+    "signature": "94456bd43eba0709"
+  },
+  "code55": {
+    "file": "code55.mp3",
+    "who": "nina",
+    "text": "55.",
+    "signature": "0ded07b25b2bbf22"
+  },
+  "code56": {
+    "file": "code56.mp3",
+    "who": "nina",
+    "text": "56.",
+    "signature": "2cdd09f3f5a6e324"
+  },
+  "code57": {
+    "file": "code57.mp3",
+    "who": "nina",
+    "text": "57.",
+    "signature": "ae9d6b6ce1286db3"
+  },
+  "code58": {
+    "file": "code58.mp3",
+    "who": "nina",
+    "text": "58.",
+    "signature": "ee4cb0521fe7d987"
+  },
+  "code59": {
+    "file": "code59.mp3",
+    "who": "nina",
+    "text": "59.",
+    "signature": "594f8992a4fd0dda"
+  },
+  "code60": {
+    "file": "code60.mp3",
+    "who": "nina",
+    "text": "60.",
+    "signature": "19df3992aabf87fc"
+  },
+  "code61": {
+    "file": "code61.mp3",
+    "who": "nina",
+    "text": "61.",
+    "signature": "1f1ae1f175eef459"
+  },
+  "code62": {
+    "file": "code62.mp3",
+    "who": "nina",
+    "text": "62.",
+    "signature": "63b7fade21d747f1"
+  },
+  "code63": {
+    "file": "code63.mp3",
+    "who": "nina",
+    "text": "63.",
+    "signature": "240f18f2abdf0cb0"
+  },
+  "code64": {
+    "file": "code64.mp3",
+    "who": "nina",
+    "text": "64.",
+    "signature": "f4ed9adb0840b306"
+  },
+  "code65": {
+    "file": "code65.mp3",
+    "who": "nina",
+    "text": "65.",
+    "signature": "0a26fed3868b0aa3"
+  },
+  "code66": {
+    "file": "code66.mp3",
+    "who": "nina",
+    "text": "66.",
+    "signature": "b3c206f94dd1686d"
+  },
+  "code67": {
+    "file": "code67.mp3",
+    "who": "nina",
+    "text": "67.",
+    "signature": "66b897028cd250df"
+  },
+  "code68": {
+    "file": "code68.mp3",
+    "who": "nina",
+    "text": "68.",
+    "signature": "9b54bc93fbf3c099"
+  },
+  "code69": {
+    "file": "code69.mp3",
+    "who": "nina",
+    "text": "69.",
+    "signature": "39603fa60a708aeb"
+  },
+  "code70": {
+    "file": "code70.mp3",
+    "who": "nina",
+    "text": "70.",
+    "signature": "e5ae11503acaaed1"
+  },
+  "code71": {
+    "file": "code71.mp3",
+    "who": "nina",
+    "text": "71.",
+    "signature": "6543426cf477d970"
+  },
+  "code72": {
+    "file": "code72.mp3",
+    "who": "nina",
+    "text": "72.",
+    "signature": "2c5849e35779365a"
+  },
+  "code73": {
+    "file": "code73.mp3",
+    "who": "nina",
+    "text": "73.",
+    "signature": "a3854ac11bf15f42"
+  },
+  "code74": {
+    "file": "code74.mp3",
+    "who": "nina",
+    "text": "74.",
+    "signature": "c7eb58b3e6446994"
+  },
+  "code75": {
+    "file": "code75.mp3",
+    "who": "nina",
+    "text": "75.",
+    "signature": "188ff631a70fbec3"
+  },
+  "code76": {
+    "file": "code76.mp3",
+    "who": "nina",
+    "text": "76.",
+    "signature": "3b63782378c6adaa"
+  },
+  "code77": {
+    "file": "code77.mp3",
+    "who": "nina",
+    "text": "77.",
+    "signature": "d5f27ef2b0054a9f"
+  },
+  "code78": {
+    "file": "code78.mp3",
+    "who": "nina",
+    "text": "78.",
+    "signature": "4d8d76b388f85eff"
+  },
+  "code79": {
+    "file": "code79.mp3",
+    "who": "nina",
+    "text": "79.",
+    "signature": "afd0c44f096545c1"
+  },
+  "code80": {
+    "file": "code80.mp3",
+    "who": "nina",
+    "text": "80.",
+    "signature": "cc3a4df26594423d"
+  },
+  "code81": {
+    "file": "code81.mp3",
+    "who": "nina",
+    "text": "81.",
+    "signature": "8c1b68385186609e"
+  },
+  "code82": {
+    "file": "code82.mp3",
+    "who": "nina",
+    "text": "82.",
+    "signature": "36a58cc9c036012a"
+  },
+  "code83": {
+    "file": "code83.mp3",
+    "who": "nina",
+    "text": "83.",
+    "signature": "9284a78d79b392b2"
+  },
+  "code84": {
+    "file": "code84.mp3",
+    "who": "nina",
+    "text": "84.",
+    "signature": "5af3b467b2f6467a"
+  },
+  "code85": {
+    "file": "code85.mp3",
+    "who": "nina",
+    "text": "85.",
+    "signature": "802ef2388e52acf4"
+  },
+  "code86": {
+    "file": "code86.mp3",
+    "who": "nina",
+    "text": "86.",
+    "signature": "6160d904bb094b6a"
+  },
+  "code87": {
+    "file": "code87.mp3",
+    "who": "nina",
+    "text": "87.",
+    "signature": "b55ee2295968c317"
+  },
+  "code88": {
+    "file": "code88.mp3",
+    "who": "nina",
+    "text": "88.",
+    "signature": "0e6bb1faa25ffdd7"
+  },
+  "code89": {
+    "file": "code89.mp3",
+    "who": "nina",
+    "text": "89.",
+    "signature": "6e1b8886969e079c"
+  },
+  "code90": {
+    "file": "code90.mp3",
+    "who": "nina",
+    "text": "90.",
+    "signature": "cea77a7ae2d02805"
+  },
+  "code91": {
+    "file": "code91.mp3",
+    "who": "nina",
+    "text": "91.",
+    "signature": "6d92c20852611c45"
+  },
+  "code92": {
+    "file": "code92.mp3",
+    "who": "nina",
+    "text": "92.",
+    "signature": "0f8dc2c5c953f90f"
+  },
+  "code93": {
+    "file": "code93.mp3",
+    "who": "nina",
+    "text": "93.",
+    "signature": "1ce607731e4d3e69"
+  },
+  "code94": {
+    "file": "code94.mp3",
+    "who": "nina",
+    "text": "94.",
+    "signature": "af9924bf0a48fb8a"
+  },
+  "code95": {
+    "file": "code95.mp3",
+    "who": "nina",
+    "text": "95.",
+    "signature": "1ef48572a7ff6116"
+  },
+  "code96": {
+    "file": "code96.mp3",
+    "who": "nina",
+    "text": "96.",
+    "signature": "2ac327cec7376e8a"
+  },
+  "code97": {
+    "file": "code97.mp3",
+    "who": "nina",
+    "text": "97.",
+    "signature": "d659c0b64c9e895e"
+  },
+  "code98": {
+    "file": "code98.mp3",
+    "who": "nina",
+    "text": "98.",
+    "signature": "f9dcf952731496df"
+  },
+  "code99": {
+    "file": "code99.mp3",
+    "who": "nina",
+    "text": "99.",
+    "signature": "3a16dbc440de5368"
+  }
+}
