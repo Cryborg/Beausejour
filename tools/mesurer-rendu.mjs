@@ -23,7 +23,7 @@ import { loadavg } from 'node:os';
 import { parseArgs } from 'node:util';
 import {
   Chrome, GAME_RENDERER, ROOT, SHOW_VIEW, SOFTWARE_REFUSAL, SOFTWARE_RENDERER, WAIT_FOR_GAME,
-  consoleErrors, decimal, gameServer, optionNumber, parseSize, reportLoad, viewsFrom,
+  consoleErrors, decimal, gamePage, gameServer, optionNumber, parseSize, reportLoad, viewsFrom,
 } from './chrome.mjs';
 
 const { values, positionals } = parseArgs({
@@ -159,7 +159,7 @@ const server = await gameServer({ url: values.url, dir: ROOT });
 const chrome = await Chrome.launch({ width, height, scale, graphics: values.nvidia ? 'nvidia' : 'hardware' });
 let failed = false;
 try {
-  await chrome.navigate(`${server.origin}/?debug`);
+  await chrome.navigate(gamePage(server.origin));
   const setup = await chrome.run(SETUP);
   console.log(`Carte graphique : ${setup.renderer}`);
   if (SOFTWARE_RENDERER.test(setup.renderer)) {

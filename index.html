@@ -28,11 +28,11 @@
     <div id="toast"></div>
     <div id="subtitle"></div>
     <div id="hotbar"><div id="hotbar-name"></div><div id="hotbar-bar"><div id="hotbar-quest"></div><div id="hotbar-slots"></div></div></div>
-    <aside id="help" hidden><h3>Commandes</h3></aside>
+    <aside id="help" hidden><h3 data-i18n="hud.help"></h3></aside>
     <div id="gauges">
-      <div id="help-hint"><span data-device="keyboard">H</span><span data-device="pad"><span data-pad-button="PadY"></span></span> : commandes</div>
-      <div id="battery" class="gauge" hidden><span>Lampe</span><div class="bar"><div id="battery-fill"></div></div></div>
-      <div id="noise" class="gauge"><span>Bruit</span><div class="bar"><div id="noise-fill"></div></div></div>
+      <div id="help-hint"><span data-device="keyboard">H</span><span data-device="pad"><span data-pad-button="PadY"></span></span><span data-i18n="hud.helpHint"></span></div>
+      <div id="battery" class="gauge" hidden><span data-i18n="hud.battery"></span><div class="bar"><div id="battery-fill"></div></div></div>
+      <div id="noise" class="gauge"><span data-i18n="hud.noise"></span><div class="bar"><div id="noise-fill"></div></div></div>
     </div>
   </div>
 
@@ -43,11 +43,11 @@
     <div class="cam-top"><span class="cam-rec">● REC</span><span id="cam-label"></span></div>
     <div class="cam-status"><div id="cam-clock"></div><div id="cam-zoom"></div></div>
     <ul class="cam-keys">
-      <li><b><span data-device="keyboard">Souris · flèches</span><span data-device="pad">Stick droit</span></b> orienter</li>
-      <li data-device="keyboard"><b>Q / D</b> pivoter</li>
-      <li><b><span data-device="keyboard">Molette · Z / S</span><span data-device="pad"><span data-pad-button="PadRT"></span> / <span data-pad-button="PadLT"></span></span></b> zoomer</li>
-      <li id="cam-switch"><b><span data-device="keyboard">Clic · Espace</span><span data-device="pad"><span data-pad-button="PadA"></span></span></b> caméra suivante</li>
-      <li><b><span data-device="keyboard">E</span><span data-device="pad"><span data-pad-button="PadB"></span></span></b> quitter</li>
+      <li><b><span data-device="keyboard" data-i18n="camera.aimKeyboard"></span><span data-device="pad" data-i18n="camera.aimPad"></span></b> <span data-i18n="camera.aim"></span></li>
+      <li data-device="keyboard"><b data-i18n="camera.turnKeyboard"></b> <span data-i18n="camera.turn"></span></li>
+      <li><b><span data-device="keyboard" data-i18n="camera.zoomKeyboard"></span><span data-device="pad"><span data-pad-button="PadRT"></span> / <span data-pad-button="PadLT"></span></span></b> <span data-i18n="camera.zoomHelp"></span></li>
+      <li id="cam-switch"><b><span data-device="keyboard" data-i18n="camera.switchKeyboard"></span><span data-device="pad"><span data-pad-button="PadA"></span></span></b> <span data-i18n="camera.switch"></span></li>
+      <li><b><span data-device="keyboard">E</span><span data-device="pad"><span data-pad-button="PadB"></span></span></b> <span data-i18n="camera.leave"></span></li>
     </ul>
   </div>
 
@@ -55,7 +55,7 @@
     <div class="paper">
       <h2 id="note-title"></h2>
       <p id="note-body"></p>
-      <small><span data-device="keyboard">E ou Espace</span><span data-device="pad"><span data-pad-button="PadA"></span> ou <span data-pad-button="PadB"></span></span> pour fermer</small>
+      <small><span data-device="keyboard" data-i18n="note.closeKeyboard"></span><span data-device="pad" data-i18n="note.closePad"></span> <span data-i18n="note.close"></span></small>
     </div>
   </div>
 
@@ -63,7 +63,7 @@
     <div class="keypad">
       <div class="kp-label" id="keypad-label"></div>
       <div id="keypad-display">____</div>
-      <small><span data-device="keyboard">Chiffres pour saisir · Retour arrière pour effacer · Entrée pour valider · E pour fermer</span><span data-device="pad">Haut et bas pour choisir un chiffre · <span data-pad-button="PadA"></span> pour le taper · <span data-pad-button="PadX"></span> pour effacer · <span data-pad-button="PadY"></span> pour valider · <span data-pad-button="PadB"></span> pour fermer</span></small>
+      <small><span data-device="keyboard" data-i18n="keypad.helpKeyboard"></span><span data-device="pad" data-i18n="keypad.helpPad"></span></small>
     </div>
   </div>
 
@@ -71,66 +71,63 @@
     <div class="keypad">
       <div class="kp-label" id="choice-label"></div>
       <ol id="choice-options"></ol>
-      <small><span data-device="keyboard">Flèches pour choisir · Entrée ou Espace pour valider · E pour fermer</span><span data-device="pad">Haut et bas pour choisir · <span data-pad-button="PadA"></span> pour valider · <span data-pad-button="PadB"></span> pour fermer</span></small>
+      <small><span data-device="keyboard" data-i18n="choice.helpKeyboard"></span><span data-device="pad" data-i18n="choice.helpPad"></span></small>
     </div>
   </div>
 
   <section id="screen-title" class="screen">
     <h1>HÔTEL BEAUSÉJOUR</h1>
-    <p class="pitch">3 h 12. Le téléphone de ta chambre sonne. L'hôtel est plongé dans le noir, l'ascenseur
-      est en panne, et les autres clients ne sont plus vraiment des clients.
-      Ta voiture t'attend au parking, au sous-sol.</p>
+    <p class="pitch" data-i18n="title.pitch"></p>
     <ul class="controls" data-device="keyboard">
-      <li><b>ZQSD / WASD</b> se déplacer</li>
-      <li><b>Souris</b> regarder</li>
-      <li><b>Maj</b> courir (bruyant)</li>
-      <li><b>C</b> s'accroupir ou se relever (silencieux)</li>
-      <li><b>E</b> interagir</li>
-      <li><b>F</b> lampe torche (se recharge sur les prises)</li>
-      <li><b>Clic droit / G</b> lancer un objet (diversion)</li>
-      <li><b>Molette · 1 à 0</b> choisir un objet de l'inventaire</li>
-      <li><b>H</b> afficher ou cacher les commandes</li>
-      <li><b>I</b> afficher ou cacher les images par seconde</li>
-      <li><b>Échap</b> pause</li>
+      <li data-i18n="controls.keyboard.move"></li>
+      <li data-i18n="controls.keyboard.look"></li>
+      <li data-i18n="controls.keyboard.run"></li>
+      <li data-i18n="controls.keyboard.crouch"></li>
+      <li data-i18n="controls.keyboard.interact"></li>
+      <li data-i18n="controls.keyboard.flashlight"></li>
+      <li data-i18n="controls.keyboard.throw"></li>
+      <li data-i18n="controls.keyboard.browse"></li>
+      <li data-i18n="controls.keyboard.help"></li>
+      <li data-i18n="controls.keyboard.frameRate"></li>
+      <li data-i18n="controls.keyboard.pause"></li>
     </ul>
     <ul class="controls" data-device="pad">
-      <li><b>Stick gauche</b> se déplacer</li>
-      <li><b>Stick droit</b> regarder</li>
-      <li><b><span data-pad-button="PadLT"></span> (maintenue)</b> courir (bruyant)</li>
-      <li><b><span data-pad-button="PadB"></span></b> s'accroupir ou se relever (silencieux)</li>
-      <li><b><span data-pad-button="PadA"></span></b> interagir</li>
-      <li><b><span data-pad-button="PadX"></span></b> lampe torche (se recharge sur les prises)</li>
-      <li><b><span data-pad-button="PadRT"></span></b> lancer un objet (diversion)</li>
-      <li><b><span data-pad-button="PadLB"></span> / <span data-pad-button="PadRB"></span> · croix</b> choisir un objet de l'inventaire</li>
-      <li><b><span data-pad-button="PadY"></span></b> afficher ou cacher les commandes</li>
-      <li><b><span data-pad-button="PadBack"></span></b> afficher ou cacher les images par seconde</li>
-      <li><b><span data-pad-button="PadStart"></span></b> pause</li>
+      <li data-i18n="controls.pad.move"></li>
+      <li data-i18n="controls.pad.look"></li>
+      <li data-i18n="controls.pad.run"></li>
+      <li data-i18n="controls.pad.crouch"></li>
+      <li data-i18n="controls.pad.interact"></li>
+      <li data-i18n="controls.pad.flashlight"></li>
+      <li data-i18n="controls.pad.throw"></li>
+      <li data-i18n="controls.pad.browse"></li>
+      <li data-i18n="controls.pad.help"></li>
+      <li data-i18n="controls.pad.frameRate"></li>
+      <li data-i18n="controls.pad.pause"></li>
     </ul>
-    <p class="warn">Ils sont aveugles, mais ils entendent tout. Et un téléphone qui sonne, ça s'entend de loin.
-      Joue au casque.</p>
+    <p class="warn" data-i18n="title.warn"></p>
     <p id="pad-info"></p>
     <!-- Profils de joueur : title-menu.js remplit ce bloc une fois l'hôtel chargé. -->
-    <div id="profiles"><p>Chargement de l'hôtel…</p></div>
+    <div id="profiles"><p data-i18n="title.loading"></p></div>
   </section>
 
   <section id="screen-pause" class="screen" hidden>
-    <h2>Pause</h2>
-    <p><span data-device="keyboard">Clique pour reprendre.</span><span data-device="pad"><span data-pad-button="PadStart"></span> pour reprendre.</span></p>
-    <button id="btn-save" class="secondary" type="button">Sauvegarder la partie</button>
+    <h2 data-i18n="pause.title"></h2>
+    <p><span data-device="keyboard" data-i18n="pause.resumeKeyboard"></span><span data-device="pad" data-i18n="pause.resumePad"></span></p>
+    <button id="btn-save" class="secondary" type="button" data-i18n="pause.save"></button>
     <p id="save-status"></p>
   </section>
 
   <section id="screen-dead" class="screen" hidden>
-    <h2>Ils t'ont entendu.</h2>
-    <button id="btn-retry" type="button">Reprendre à ton arrivée sur l'étage</button>
-    <button id="btn-restart" class="secondary" type="button">Recommencer la partie</button>
+    <h2 data-i18n="dead.title"></h2>
+    <button id="btn-retry" type="button" data-i18n="dead.retry"></button>
+    <button id="btn-restart" class="secondary" type="button" data-i18n="dead.restart"></button>
   </section>
 
   <section id="screen-won" class="screen" hidden>
-    <h2>Tu as quitté l'hôtel Beauséjour.</h2>
+    <h2 data-i18n="won.title"></h2>
     <p id="won-stats"></p>
-    <p class="warn">M. Sorel te souhaite un bon retour. Il garde ta chambre.</p>
-    <button id="btn-replay" type="button">Rejouer</button>
+    <p class="warn" data-i18n="won.warn"></p>
+    <button id="btn-replay" type="button" data-i18n="won.replay"></button>
   </section>
 
   <script type="module" src="src/main.js"></script>

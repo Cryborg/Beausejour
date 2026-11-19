@@ -23,13 +23,14 @@ sinon (jusqu'à MAX_ATTEMPTS, la meilleure prise l'emporte) :
 - un champ `pronounce` (expression régulière sur les phonèmes API reconnus par
   wav2vec2) impose un son, là où Whisper corrige de lui-même une prononciation fausse.
 
-Champs d'une réplique : `who`, `tone` (clé de TONES), `text` (sous-titre), `say` (texte
-lu, en graphie phonétique quand l'orthographe trompe la synthèse : « sprinnte » pour
-« sprint »), `pronounce`.
+Champs d'une réplique : `who`, `tone` (clé de TONES), `via`, puis un texte par langue du
+jeu (`fr`, `en`…) : `text` (sous-titre), `say` (texte lu, en graphie phonétique quand
+l'orthographe trompe la synthèse : « sprinnte » pour « sprint »), `pronounce`.
 
-Écrit un MP3 par réplique dans assets/voix/ et un manifest.json que le jeu lit au
-démarrage. Une réplique n'est régénérée que si son texte ou ses réglages ont changé.
-À lancer via tools/generer-voix.sh, qui prépare l'environnement.
+N'enregistre que la langue LANGUAGE (le français : timbres Piper, tons et contrôles sont
+faits pour lui). Écrit un MP3 par réplique dans assets/voix/<langue>/ et un manifest.json
+que le jeu lit au démarrage. Une réplique n'est régénérée que si son texte ou ses réglages
+ont changé. À lancer via tools/generer-voix.sh, qui prépare l'environnement.
 """
 
 import difflib
@@ -56,7 +57,8 @@ from transformers import AutoModelForCTC, AutoProcessor, pipeline
 
 ROOT = Path(__file__).resolve().parent.parent
 LINES_FILE = ROOT / "src" / "lines.json"
-OUT_DIR = ROOT / "assets" / "voix"
+LANGUAGE = "fr"
+OUT_DIR = ROOT / "assets" / "voix" / LANGUAGE
 MANIFEST = OUT_DIR / "manifest.json"
 
 WHISPER_MODEL = "openai/whisper-large-v3-turbo"
@@ -511,12 +513,21 @@ def check_lines(lines: dict) -> None:
         sys.exit("\n".join(errors))
 
 
+def lines_in(language: str, lines: dict) -> dict:
+    """Les répliques dans `language`, à plat : qui parle, son ton, par où, et ses textes dans cette langue."""
+    missing = [line_id for line_id, line in lines.items() if language not in line]
+    if missing:
+        sys.exit(f"Répliques sans texte « {language} » : {', '.join(missing)}")
+    return {line_id: {key: value for key, value in line.items() if key in ("who", "tone", "via")} | line[language]
+            for line_id, line in lines.items()}
+
+
 def write_manifest(manifest: dict) -> None:
     MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def main(cache: Path) -> None:
-    lines = json.loads(LINES_FILE.read_text(encoding="utf-8"))
+    lines = lines_in(LANGUAGE, json.loads(LINES_FILE.read_text(encoding="utf-8")))
     check_lines(lines)
     previous = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.exists() else {}
     OUT_DIR.mkdir(parents=True, exist_ok=True)

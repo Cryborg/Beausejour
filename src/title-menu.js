@@ -1,21 +1,19 @@
 // Écran titre : les profils de joueur (save.js). On choisit le sien pour reprendre sa partie, en
 // commencer une autre, le renommer ou le supprimer ; un emplacement libre accueille un nouveau
 // joueur, qui se nomme avant d'entrer. Game fait passer d'un bouton à l'autre (Hud.moveFocus) ;
-// à la manette, le nom proposé est gardé.
+// à la manette, le nom proposé est gardé. Le dernier bouton de la liste choisit la langue du
+// jeu, une préférence du navigateur commune à tous les profils (i18n.js).
 import { LEVELS } from './levels.js';
 import { NAME_LENGTH, clearSave, defaultName, deleteProfile, readProfiles, writeProfile } from './save.js';
-
-const START_LABEL = 'Sortir de la chambre 304';
-
-const formatDate = (time) => new Date(time).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+import { LANGUAGES, chooseLanguage, formatDate, language, t } from './i18n.js';
 
 /** Où en est la partie sauvegardée `data` : « 2e étage, le 14/11/2026 22:10 ». */
-const progress = (data) => `${LEVELS[data.floor].name}, le ${formatDate(data.savedAt)}`;
+const progress = (data) => t('title.progress', { floor: t(`floor.${LEVELS[data.floor].label}`), date: formatDate(data.savedAt) });
 
 /** Ce que le bouton d'un profil dit de sa partie (`save` de readProfiles). */
 function status(save) {
-  if (save === null) return 'pas de partie en cours';
-  return save.error ? 'sauvegarde illisible' : progress(save.data);
+  if (save === null) return t('title.noGame');
+  return save.error ? t('title.unreadable') : progress(save.data);
 }
 
 export class TitleMenu {
@@ -42,27 +40,60 @@ export class TitleMenu {
       return;
     }
     this.#render({
-      text: 'Qui joue ?',
-      buttons: profiles.map((profile, i) => (profile
-        ? { label: `${profile.name} · ${status(profile.save)}`, action: () => this.#showProfile(profile) }
-        : { label: 'Nouveau joueur', action: () => this.#askName(i + 1), secondary: true })),
+      text: t('title.whoPlays'),
+      buttons: [
+        ...profiles.map((profile, i) => (profile
+          ? { label: `${profile.name} · ${status(profile.save)}`, action: () => this.#showProfile(profile) }
+          : { label: t('title.newPlayer'), action: () => this.#askName(i + 1), secondary: true })),
+        this.#languageButton(),
+      ],
+    });
+  }
+
+  /** Bouton de la langue, en bas de la liste des profils : il mène au choix de la langue. */
+  #languageButton() {
+    return { label: t('title.language', { language: LANGUAGES[language].name }), action: () => this.#chooseLanguage(), secondary: true };
+  }
+
+  /**
+   * Choix de la langue : un bouton par langue, chacune à son nom dans la langue même, et Retour.
+   * En choisir une autre l'enregistre et recharge la page (les textures se dessinent au chargement).
+   */
+  #chooseLanguage() {
+    this.#render({
+      text: t('title.chooseLanguage'),
+      buttons: [
+        ...Object.entries(LANGUAGES).map(([code, { name }]) => ({
+          label: name,
+          action: () => {
+            if (code === language) {
+              this.#showList();
+              return;
+            }
+            chooseLanguage(code);
+            window.location.reload();
+          },
+          secondary: code !== language,
+        })),
+        { label: t('title.back'), action: () => this.#showList(), secondary: true },
+      ],
     });
   }
 
   #showProfile(profile) {
     const { slot, name, save } = profile;
     const others = [
-      { label: 'Renommer', action: () => this.#askName(slot, profile), secondary: true },
-      { label: 'Supprimer', action: () => this.#confirmDelete(profile), secondary: true },
-      { label: 'Retour', action: () => this.#showList(), secondary: true },
+      { label: t('title.rename'), action: () => this.#askName(slot, profile), secondary: true },
+      { label: t('title.delete'), action: () => this.#confirmDelete(profile), secondary: true },
+      { label: t('title.back'), action: () => this.#showList(), secondary: true },
     ];
     if (save?.data) {
       this.#render({
         heading: name,
-        text: `Partie sauvegardée : ${progress(save.data)}.`,
+        text: t('title.savedGame', { progress: progress(save.data) }),
         buttons: [
-          { label: 'Continuer la partie', action: () => this.#enter(slot, save.data) },
-          { label: 'Nouvelle partie', action: () => this.#confirmNewGame(profile), secondary: true },
+          { label: t('title.continue'), action: () => this.#enter(slot, save.data) },
+          { label: t('title.newGame'), action: () => this.#confirmNewGame(profile), secondary: true },
           ...others,
         ],
       });
@@ -70,19 +101,19 @@ export class TitleMenu {
     }
     this.#render({
       heading: name,
-      text: save ? `Sauvegarde illisible (${save.error}) : une nouvelle partie la remplacera.` : 'Pas de partie en cours.',
-      buttons: [{ label: START_LABEL, action: () => this.#newGame(slot) }, ...others],
+      text: save ? t('title.unreadableSave', { reason: save.error }) : t('title.noGameYet'),
+      buttons: [{ label: t('title.start'), action: () => this.#newGame(slot) }, ...others],
     });
   }
 
   #confirmNewGame(profile) {
     this.#render({
       heading: profile.name,
-      text: `Effacer ta partie (${progress(profile.save.data)}) pour en commencer une autre ?`,
+      text: t('title.confirmNewGame', { progress: progress(profile.save.data) }),
       // Annuler d'abord : c'est le bouton choisi d'office, à la manette comme à la touche Entrée.
       buttons: [
-        { label: 'Annuler', action: () => this.#showProfile(profile) },
-        { label: 'Effacer et recommencer', action: () => this.#newGame(profile.slot), secondary: true },
+        { label: t('title.cancel'), action: () => this.#showProfile(profile) },
+        { label: t('title.eraseAndRestart'), action: () => this.#newGame(profile.slot), secondary: true },
       ],
     });
   }
@@ -93,9 +124,11 @@ export class TitleMenu {
    */
   #offerUnsaved(error, back) {
     console.error(error);
-    const buttons = [{ label: 'Jouer sans sauvegarde', action: () => this.#enter(null, null) }];
-    if (back) buttons.push({ label: 'Retour', action: () => this.#showList(), secondary: true });
-    this.#render({ text: `Impossible de garder ta partie : ${reason(error)}.`, buttons });
+    const buttons = [{ label: t('title.playUnsaved'), action: () => this.#enter(null, null) }];
+    if (back) buttons.push({ label: t('title.back'), action: () => this.#showList(), secondary: true });
+    // La langue reste à portée : le stockage refusé, elle ne se gardera pas, mais son erreur s'affiche.
+    buttons.push(this.#languageButton());
+    this.#render({ text: t('title.cannotKeep', { reason: reason(error) }), buttons });
   }
 
   #newGame(slot) {
@@ -113,10 +146,8 @@ export class TitleMenu {
     this.onBegin(slot, data).catch((error) => {
       console.error(error);
       this.#render({
-        text: data
-          ? `Impossible de reprendre ta partie : ${reason(error)}. Recharge la page ; si ça se reproduit, lance une nouvelle partie.`
-          : `Impossible d'entrer dans l'hôtel : ${reason(error)}. Recharge la page.`,
-        buttons: [{ label: 'Recharger la page', action: () => window.location.reload() }],
+        text: t(data ? 'title.cannotResume' : 'title.cannotEnter', { reason: reason(error) }),
+        buttons: [{ label: t('title.reload'), action: () => window.location.reload() }],
       });
     });
   }
@@ -124,10 +155,10 @@ export class TitleMenu {
   #confirmDelete(profile) {
     this.#render({
       heading: profile.name,
-      text: `Supprimer ce joueur${profile.save ? ' et sa partie' : ''} ? C'est définitif.`,
+      text: t(profile.save ? 'title.confirmDeleteWithGame' : 'title.confirmDelete'),
       buttons: [
-        { label: 'Annuler', action: () => this.#showProfile(profile) },
-        { label: 'Supprimer', action: () => { deleteProfile(profile.slot); this.#showList(); }, secondary: true },
+        { label: t('title.cancel'), action: () => this.#showProfile(profile) },
+        { label: t('title.delete'), action: () => { deleteProfile(profile.slot); this.#showList(); }, secondary: true },
       ],
     });
   }
@@ -139,14 +170,14 @@ export class TitleMenu {
     field.maxLength = NAME_LENGTH;
     field.value = profile?.name ?? defaultName(slot);
     field.placeholder = defaultName(slot);
-    field.setAttribute('aria-label', 'Nom du joueur');
+    field.setAttribute('aria-label', t('title.nameField'));
     this.#render({
-      heading: profile ? `Renommer ${profile.name}` : 'Nouveau joueur',
-      text: 'Ton nom :',
+      heading: profile ? t('title.renameHeading', { name: profile.name }) : t('title.newPlayer'),
+      text: t('title.yourName'),
       field,
       buttons: [
         {
-          label: profile ? 'Valider' : START_LABEL,
+          label: t(profile ? 'title.confirm' : 'title.start'),
           submit: true,
           action: () => {
             if (profile) {
@@ -165,7 +196,7 @@ export class TitleMenu {
             this.#enter(slot, null);
           },
         },
-        { label: 'Retour', action: () => (profile ? this.#showProfile(profile) : this.#showList()), secondary: true },
+        { label: t('title.back'), action: () => (profile ? this.#showProfile(profile) : this.#showList()), secondary: true },
       ],
     });
   }
@@ -182,7 +213,7 @@ export class TitleMenu {
         action();
       } catch (failure) {
         console.error(failure);
-        error.textContent = `Impossible : ${reason(failure)}.`;
+        error.textContent = t('title.failed', { reason: reason(failure) });
       }
     };
     const form = document.createElement('form');
@@ -213,7 +244,7 @@ export class TitleMenu {
 }
 
 /** Message d'une erreur, à placer dans une phrase : sans le point final que portent ceux du navigateur. */
-const reason = (error) => (error instanceof Error ? error.message : '').replace(/[.\s]+$/, '') || 'erreur inconnue';
+const reason = (error) => (error instanceof Error ? error.message : '').replace(/[.\s]+$/, '') || t('title.unknownError');
 
 function element(tag, className, text = '') {
   const el = document.createElement(tag);

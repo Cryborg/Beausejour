@@ -25,7 +25,7 @@ const { CELL, DOOR_HEIGHT, MONSTER_GAITS, PLAYER, THROW } = await import(`${root
 const NEVER_OPENED = new Set(['508']);
 
 let problems = 0;
-const report = (level, message) => { problems++; console.log(`${level.name} : ${message}`); };
+const report = (level, message) => { problems++; console.log(`étage ${level.label} : ${message}`); };
 
 /** Marge (m) tolérée entre l'empreinte d'un meuble et un mur, contre lequel on le plaque. */
 const WALL_SLACK = 0.05;
@@ -77,7 +77,7 @@ LEVELS.forEach((level, index) => {
     if (wall) {
       // Un objet mural s'accroche à un mur, une fenêtre ou le linteau d'une porte (au-dessus de
       // DOOR_HEIGHT), jamais en travers d'un passage, et sa face donne sur une case libre.
-      const what = `${def.type}${def.text ? ` « ${def.text} »` : ''} ${where}`;
+      const what = `${def.type}${def.text ?? def.sign ? ` « ${def.text ?? def.sign} »` : ''} ${where}`;
       const onLintel = grid.isDoor(...def.cell) && def.y >= DOOR_HEIGHT;
       const onWall = FULL_HEIGHT.has(grid.char(...def.cell));
       if (!onLintel && !onWall) report(level, `${what} accroché ailleurs que sur un mur`);

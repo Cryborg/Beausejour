@@ -2,6 +2,7 @@
 // ZQSD sur AZERTY et WASD sur QWERTY donnent les mêmes codes. Les boutons de la manette
 // prennent des codes du même genre (`PadA`, `PadStart`…), lus avec les mêmes méthodes.
 import { PAD, PLAYER } from './config.js';
+import { t } from './i18n.js';
 
 const DIGIT_CODES = new Map();
 for (let d = 0; d <= 9; d++) {
@@ -42,12 +43,15 @@ const PAD_FAMILIES = {
 /** Une manette Nintendo se reconnaît à son nom ou à l'identifiant de fabricant 057e. */
 const NINTENDO = /nintendo|057e/i;
 
-/** Commande de chaque action citée à l'écran : au clavier, puis à la manette (selon ses noms). */
+/**
+ * Commande de chaque action citée à l'écran : au clavier, puis à la manette (selon ses noms).
+ * Lues à chaque fois : les touches nommées en toutes lettres sont dans la langue du jeu.
+ */
 const LABELS = {
-  interact: ['E', (n) => n.PadA],
-  flashlight: ['F', (n) => n.PadX],
-  throw: ['Clic droit ou G', (n) => n.PadRT],
-  browse: ['Molette ou 1 à 0', (n) => `${n.PadLB} et ${n.PadRB}`],
+  interact: [() => 'E', (n) => n.PadA],
+  flashlight: [() => 'F', (n) => n.PadX],
+  throw: [() => t('keys.throw'), (n) => n.PadRT],
+  browse: [() => t('keys.browse'), (n) => t('keys.browsePad', { previous: n.PadLB, next: n.PadRB })],
 };
 
 const STILL = Object.freeze({ x: 0, y: 0 });
@@ -124,7 +128,7 @@ export class Input {
   /** La commande de l'action `action` (voir LABELS) sur l'appareil en main. */
   label(action) {
     const [keyboard, pad] = LABELS[action];
-    return this.usingPad ? pad(this.padNames) : keyboard;
+    return this.usingPad ? pad(this.padNames) : keyboard();
   }
 
   /** Noms imprimés sur les boutons de la manette en main, par code `Pad…`. */

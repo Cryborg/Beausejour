@@ -48,6 +48,12 @@
 // torche. Il y en a une dans chaque chambre et chaque local, et d'autres sur les murs du hall,
 // du restaurant et du parking, dont certaines sur la ronde d'un monstre ou près d'un client
 // assis. Jamais dans un couloir : Franck ne trouve pas ça logique.
+//
+// Aucun texte affiché n'est écrit ici, seulement des clés de src/i18n/<langue>.json : le nom
+// d'un étage vient de son `label` (`floor.<label>`), le nom d'une pièce sans numéro de son
+// `name` (`room.<name>`), un panneau de son `sign` (`sign.<sign>`), le lieu filmé par une
+// caméra de son `place` (`camera.place.<place>`). Le nom d'un monstre (`name`) ne sert qu'aux
+// messages des outils et des tests.
 
 /**
  * Mobilier tiré des modèles 3D : fichier, échelle qui le ramène à sa taille réelle, et
@@ -302,7 +308,7 @@ function standardRooms(floor, layouts, extras = {}) {
 }
 
 /** La lingerie de l'étage, au nord du palier de l'ascenseur. */
-const LINEN = { number: null, name: 'Lingerie', door: [22, 4], layout: 'linen' };
+const LINEN = { number: null, name: 'linen', door: [22, 4], layout: 'linen' };
 
 /** Néons de secours du couloir et du palier : faibles, ambrés, capricieux. */
 const corridorLights = (modes) => [
@@ -318,14 +324,13 @@ const corridorSigns = (floor) => [
   // Bloc SORTIE sur le linteau de la porte coupe-feu, côté couloir.
   { type: 'exit', cell: [5, 5], face: 'E', y: 2.7 },
   { type: 'roomRange', text: `${floor}01 · ${floor}10`, cell: [6, 6], face: 'N', y: 2.25 },
-  { type: 'sign', text: 'LINGERIE', cell: [21, 4], face: 'S', y: 2.2 },
+  { type: 'sign', sign: 'linen', cell: [21, 4], face: 'S', y: 2.2 },
   { type: 'liftSign', cell: [24, 6], face: 'W', y: 1.7 },
 ];
 
 export const LEVELS = [
   // --- Parking (-1) ------------------------------------------------------------
   {
-    name: 'Parking (-1)',
     label: '-1',
     style: 'parking',
     map: [
@@ -357,7 +362,7 @@ export const LEVELS = [
     props: [
       { type: 'exit', cell: [5, 5], face: 'E', y: 2.7 },
       { type: 'liftSign', cell: [24, 6], face: 'W', y: 1.7 },
-      { type: 'sign', text: 'SORTIE VÉHICULES', cell: [13, 10], face: 'N', y: 2.5 },
+      { type: 'sign', sign: 'vehicleExit', cell: [13, 10], face: 'N', y: 2.5 },
       { type: 'shutterBox', id: 'shutterBox', cell: [17, 10], face: 'N', y: 1.35 },
       // Prises : deux le long de la ronde du voiturier (murs ouest et est), une au fond.
       socket([5, 7], 'E'),
@@ -394,15 +399,14 @@ export const LEVELS = [
       { look: 'chef', name: 'le chef', cell: [15, 9], guard: 'S' },
     ],
     securityCameras: [
-      { place: 'ALLÉES', cell: [6, 0], face: 'S', y: 2.6, from: [23, 9], to: [15, 10] },
+      { place: 'aisles', cell: [6, 0], face: 'S', y: 2.6, from: [23, 9], to: [15, 10] },
       // La sortie : on y voit qui garde le rideau.
-      { place: 'SORTIE', cell: [24, 3], face: 'W', y: 2.6, from: [15, 10], to: [7, 5] },
+      { place: 'exit', cell: [24, 3], face: 'W', y: 2.6, from: [15, 10], to: [7, 5] },
     ],
   },
 
   // --- Rez-de-chaussée -----------------------------------------------------------
   {
-    name: 'Rez-de-chaussée',
     label: '0',
     style: 'lobby',
     map: [
@@ -438,9 +442,9 @@ export const LEVELS = [
     props: [
       { type: 'exit', cell: [5, 5], face: 'E', y: 2.7 },
       { type: 'liftSign', cell: [24, 6], face: 'W', y: 1.7 },
-      { type: 'sign', text: 'SÉCURITÉ', cell: [6, 4], face: 'S', y: 2.2 },
-      { type: 'sign', text: 'BAGAGERIE', cell: [10, 4], face: 'S', y: 2.2 },
-      { type: 'sign', text: 'RESTAURANT', cell: [8, 6], face: 'N', y: 2.2 },
+      { type: 'sign', sign: 'security', cell: [6, 4], face: 'S', y: 2.2 },
+      { type: 'sign', sign: 'luggage', cell: [10, 4], face: 'S', y: 2.2 },
+      { type: 'sign', sign: 'restaurant', cell: [8, 6], face: 'N', y: 2.2 },
       { type: 'hotelSign', cell: [16, 0], face: 'S', y: 2.35 },
       // Prises : derrière la réception, près de l'ascenseur (sur la ronde du groom, à deux pas
       // du client du fauteuil), au bar, au PC sécurité et à la bagagerie. Aucune dans le couloir.
@@ -489,7 +493,7 @@ export const LEVELS = [
       { type: 'painting', cell: [12, 9], face: 'E', y: 1.7 },
       { type: 'painting', cell: [21, 8], face: 'W', y: 1.8 },
       { type: 'storefront', cell: [16, 10] },
-      { type: 'sign', text: 'SORTIE BLOQUÉE', cell: [16, 10], face: 'N', y: 2.6 },
+      { type: 'sign', sign: 'blockedExit', cell: [16, 10], face: 'N', y: 2.6 },
       // L'escalier du parking, bouché par un amas de meubles.
       { f: 'tableLong', cell: [2, 5], angle: 80, offset: [0.2, 0] },
       { f: 'wingChair', cell: [3, 5], angle: 35, offset: [0, 0.1] },
@@ -550,13 +554,12 @@ export const LEVELS = [
       { look: 'tourist', name: 'le client du bar', cell: [7, 8], seated: true },
     ],
     securityCameras: [
-      { place: 'HALL', cell: [24, 2], face: 'W', y: 2.6, from: [13, 1], to: [13, 9] },
+      { place: 'hall', cell: [24, 2], face: 'W', y: 2.6, from: [13, 1], to: [13, 9] },
     ],
   },
 
   // --- 1er étage -----------------------------------------------------------------
   {
-    name: '1er étage',
     label: '1',
     style: 'hotel',
     map: [
@@ -589,13 +592,12 @@ export const LEVELS = [
       { look: 'tourist', name: 'la cliente de la 108', cell: [16, 8], gait: 'crawl', sensitivity: 1.1 },
     ],
     securityCameras: [
-      { place: 'COULOIR', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
+      { place: 'corridor', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
     ],
   },
 
   // --- 2e étage ------------------------------------------------------------------
   {
-    name: '2e étage',
     label: '2',
     style: 'hotel',
     map: [
@@ -617,8 +619,7 @@ export const LEVELS = [
       // post-it le suggère sans le dire.
       { type: 'wallSafe', id: 'safe', cell: [17, 8], face: 'W', y: 1.45, along: 0.4 },
       { type: 'hingedPainting', id: 'safePainting', cell: [17, 8], face: 'W', y: 1.45, along: 0.4 },
-      { type: 'postit', id: 'safePostit', cell: [15, 6], face: 'S', y: 1.45, along: 0.4,
-        lines: ['Code du coffre :', 'la première chose', 'que je vois', 'chaque matin.'] },
+      { type: 'postit', id: 'safePostit', cell: [15, 6], face: 'S', y: 1.45, along: 0.4 },
       { f: 'plantTall', cell: [20, 5], offset: [0.5, -0.75] },
       { type: 'stain', cell: [6, 5], size: 1.3 },
     ],
@@ -635,13 +636,12 @@ export const LEVELS = [
       { look: 'bather', name: 'le client de la 208', cell: [16, 9], asleep: true },
     ],
     securityCameras: [
-      { place: 'COULOIR', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
+      { place: 'corridor', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
     ],
   },
 
   // --- 3e étage (départ, chambre 304) ----------------------------------------------
   {
-    name: '3e étage',
     label: '3',
     style: 'hotel',
     map: [
@@ -680,13 +680,12 @@ export const LEVELS = [
       { look: 'bather', name: 'le client de la 301', cell: [6, 2], sensitivity: 0.9 },
     ],
     securityCameras: [
-      { place: 'COULOIR', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
+      { place: 'corridor', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
     ],
   },
 
   // --- 4e étage ------------------------------------------------------------------
   {
-    name: '4e étage',
     label: '4',
     style: 'hotel',
     map: [
@@ -723,15 +722,14 @@ export const LEVELS = [
       { look: 'maid', name: 'la gouvernante adjointe', cell: [20, 5], guard: 'W' },
     ],
     securityCameras: [
-      { place: 'COULOIR', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
+      { place: 'corridor', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
       // La lingerie, plongée dans le noir : la vision nocturne y montre le chariot de Nina.
-      { place: 'LINGERIE', cell: [21, 0], face: 'S', y: 2.6, from: [22, 2], to: [23, 3] },
+      { place: 'linen', cell: [21, 0], face: 'S', y: 2.6, from: [22, 2], to: [23, 3] },
     ],
   },
 
   // --- 5e étage (suites, local technique) -------------------------------------------
   {
-    name: '5e étage',
     label: '5',
     style: 'hotel',
     map: [
@@ -751,27 +749,27 @@ export const LEVELS = [
     ],
     rooms: [
       { number: '501', door: [6, 4], layout: 'suiteLounge' },
-      { name: 'Chambre de la 501', door: [8, 2], side: 'E', layout: 'suiteBedroom' },
+      { name: 'suiteBedroom', door: [8, 2], side: 'E', layout: 'suiteBedroom' },
       { number: '503', door: [12, 4], layout: 'suiteLounge' },
-      { name: 'Chambre de la 503', door: [14, 2], side: 'E', layout: 'suiteBedroom' },
+      { name: 'suiteBedroom', door: [14, 2], side: 'E', layout: 'suiteBedroom' },
       { number: '505', door: [18, 4], layout: 'double' },
       { number: '502', door: [7, 6], layout: 'double' },
       { number: '504', door: [10, 6], layout: 'ravaged' },
       { number: '506', door: [16, 6], layout: 'suiteLounge' },
-      { name: 'Chambre de la 506', door: [14, 8], side: 'W', layout: 'suiteBedroom' },
+      { name: 'suiteBedroom', door: [14, 8], side: 'W', layout: 'suiteBedroom' },
       // Nina s'y est barricadée : on ne l'atteint que par téléphone.
       { number: '508', door: [19, 6], layout: 'twin' },
-      { number: null, name: 'Local technique', door: [22, 4], layout: 'technical' },
+      { number: null, name: 'technical', door: [22, 4], layout: 'technical' },
     ],
     lights: [...corridorLights(['flicker', 'steady', 'dying', 'dying', 'flicker'])],
     props: [
-      ...corridorSigns('5').filter((p) => p.type !== 'roomRange' && p.text !== 'LINGERIE'),
+      ...corridorSigns('5').filter((p) => p.type !== 'roomRange' && p.sign !== 'linen'),
       { type: 'roomRange', text: '501 · 508', cell: [6, 6], face: 'N', y: 2.25 },
       // La volée montante mène au toit : fermée par une grille côté palier. Ses marches restent,
       // car c'est par elles qu'on redescend au 4e depuis le palier intermédiaire.
       { type: 'roofGate', cell: [3, 4], offset: [0.95, 0] },
-      { type: 'sign', text: 'LOCAL TECHNIQUE', cell: [21, 4], face: 'S', y: 2.2 },
-      { type: 'sign', text: 'PRIVÉ', cell: [23, 4], face: 'S', y: 2.2 },
+      { type: 'sign', sign: 'technical', cell: [21, 4], face: 'S', y: 2.2 },
+      { type: 'sign', sign: 'private', cell: [23, 4], face: 'S', y: 2.2 },
       { type: 'keypadBox', id: 'techKeypad', cell: [23, 4], face: 'S', y: 1.35 },
       // Local technique : l'armoire électrique de l'ascenseur, à qui il manque un fusible.
       { type: 'panel', id: 'panel', cell: [22, 0], face: 'S', y: 0 },
@@ -793,7 +791,7 @@ export const LEVELS = [
       { look: 'tourist', name: 'le client de la 501', cell: [9, 2], gait: 'jerky', sensitivity: 1.2 },
     ],
     securityCameras: [
-      { place: 'COULOIR', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
+      { place: 'corridor', cell: [10, 4], face: 'S', y: 2.6, from: [23, 5], to: [6, 5] },
     ],
   },
 ];

@@ -5,13 +5,16 @@
 // (messages à l'écran : Nina au téléphone, radio-réveil), descend et monte l'escalier en
 // marchant, prend l'ascenseur par son panneau et sort en passant sous le rideau.
 //
-// usage : node tools/jouer-partie.mjs [--mortel] [--graine <n>] [--logiciel] [--url <adresse>] [--dossier-jeu <dossier>]
+// usage : node tools/jouer-partie.mjs [--mortel] [--graine <n>] [--langue <code>] [--logiciel] [--url <adresse>] [--dossier-jeu <dossier>]
 //   --mortel : les monstres peuvent tuer le robot (sinon leur portée de contact est mise à
 //   -1 dans la page, `MONSTER.catchDistance` : ils vivent, entendent, accourent, défoncent les
 //   portes, mais n'attrapent personne). Une mort fait alors échouer l'étape.
 //   --graine : graine de Math.random, pour rejouer les mêmes codes et les mêmes tirages ; sans
 //   elle, une graine tirée au hasard, affichée. Les monstres, eux, avancent au temps réel : leurs
 //   rondes ne se rejouent pas à l'identique.
+//   --langue : la langue de la partie (`fr` par défaut, `en` ; LANGUAGES de src/i18n.js). Le
+//   robot lit les invites, les messages et les boutons dans cette langue, par leurs textes
+//   (`t` d'i18n.js, dans la page) : une traduction qui casse la partie le fait échouer.
 //   --logiciel : WebGL en logiciel (machine sans carte graphique ; plus lent).
 //   --url : viser un serveur déjà lancé ; --dossier-jeu : servir ce dossier plutôt que le dépôt
 //   (un export d'une autre révision, par exemple).
@@ -26,12 +29,13 @@
 // la marche, c'est tools/verifier-niveaux.mjs), ni que la partie est jouable avec les monstres
 // (sauf --mortel, et encore : il ne s'en cache pas).
 import { parseArgs } from 'node:util';
-import { Chrome, GAME_RENDERER, ROOT, START_GAME, WAIT_FOR_GAME, consoleErrors, gameServer, sleep } from './chrome.mjs';
+import { Chrome, GAME_RENDERER, ROOT, START_GAME, WAIT_FOR_GAME, consoleErrors, gamePage, gameServer, sleep } from './chrome.mjs';
 
 const { values } = parseArgs({
   options: {
     mortel: { type: 'boolean', default: false },
     graine: { type: 'string' },
+    langue: { type: 'string', default: 'fr' },
     logiciel: { type: 'boolean', default: false },
     url: { type: 'string' },
     'dossier-jeu': { type: 'string' },
@@ -228,6 +232,22 @@ async function type(digits) {
   await press('Enter');
 }
 
+/** Le texte `key` (src/i18n/<langue>.json) dans la langue de la partie, tel que le jeu l'affiche. */
+const text = (key, params = {}) => page(`return (await import('/src/i18n.js')).t(${JSON.stringify(key)}, ${JSON.stringify(params)});`);
+
+/**
+ * Expression régulière qui reconnaît le texte `key` à l'écran : chaque valeur de `groups`
+ * (« { code: '(\\d{4})' } ») y prend la place de ce qu'insère le texte.
+ */
+async function textPattern(key, groups) {
+  const marker = (i) => `\u0000${i}\u0000`;
+  const names = Object.keys(groups);
+  let source = (await text(key, Object.fromEntries(names.map((name, i) => [name, marker(i)]))))
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  names.forEach((name, i) => { source = source.replace(marker(i), groups[name]); });
+  return new RegExp(source);
+}
+
 /** Échoue si le joueur vient de mourir : la vraie cause de ce qui suit. */
 async function assertAlive() {
   if (await page('return hotel.state;') === 'dead') fail(`le robot a été tué (monstre le plus proche : ${await page('return robot.nearestMonster();')})`);
@@ -263,10 +283,12 @@ async function drainScreen() {
  * `object`, évaluée dans la page), le vise jusqu'à ce que l'invite à l'écran le propose, puis
  * appuie sur E. Les portes fermées du chemin sont d'abord ouvertes, comme le ferait le joueur.
  * `wait` : secondes à attendre que l'objet propose ce libellé (un téléphone qui va sonner).
+ * `label` peut être une promesse (`text`).
  */
-async function use(label, { object = null, wait = 0 } = {}) {
+async function use(pendingLabel, { object = null, wait = 0 } = {}) {
+  const label = await pendingLabel;
   const found = await waitFor(`robot.entries(${JSON.stringify(label)}, ${object ?? 'null'}).length`, wait,
-    `aucun objet « ${label} » sur l'étage ${await page('return hotel.floor.level.name;')}`);
+    `aucun objet « ${label} » sur l'étage ${await page('return hotel.floor.level.label;')}`);
   if (found > 1) fail(`${found} objets « ${label} » sur l'étage : lequel ?`);
   const target = `robot.center(robot.entries(${JSON.stringify(label)}, ${object ?? 'null'})[0].object)`;
   const points = await page(`return robot.standPoints(${target});`);
@@ -290,12 +312,15 @@ async function use(label, { object = null, wait = 0 } = {}) {
 /** Ouvre, dans l'ordre, les portes fermées du chemin, chacune depuis la case qui la précède. */
 async function openDoorsOn(path) {
   const doors = await page(`return robot.closedDoors(${JSON.stringify(path)});`);
+  if (doors.length === 0) return;
+  const opens = [new RegExp(`\\] ${(await text('door.open')).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`),
+    new RegExp(`\\] ${(await textPattern('door.openNumber', { number: '\\d+' })).source}$`)];
   for (const { from, door } of doors) {
     await page(`robot.place(${from[0] * 2 + 1}, ${from[1] * 2 + 1}); robot.aim(${JSON.stringify(door)});`);
     await frames(2);
     await assertAlive();
     const prompt = await page('return robot.prompt();');
-    if (!/\] Ouvrir la porte/.test(prompt)) fail(`une porte fermée barre le chemin, et son invite dit « ${prompt} »`);
+    if (!opens.some((open) => open.test(prompt))) fail(`une porte fermée barre le chemin, et son invite dit « ${prompt} »`);
     await press('KeyE');
     console.log(`      (ouvre la porte en ${from.join(', ')})`);
   }
@@ -337,8 +362,9 @@ async function takeStairs(up) {
   await frames(10);
 }
 
-/** Choisit `text` dans le panneau ouvert (haut et bas, puis Entrée). */
-async function choose(text) {
+/** Choisit le bouton `pendingText` (un texte ou sa promesse) dans le panneau ouvert (haut et bas, puis Entrée). */
+async function choose(pendingText) {
+  const text = await pendingText;
   const options = await waitFor('robot.choice()', 2, 'le panneau ne s\'ouvre pas');
   const wanted = options.findIndex((o) => o.text === text);
   if (wanted < 0) fail(`pas de bouton « ${text} » : ${options.map((o) => o.text).join(', ')}`);
@@ -383,53 +409,54 @@ const STEPS = [
   ['Entrer dans l\'hôtel (nouveau joueur)', false, async () => {
     await page(START_GAME).catch((error) => fail(error.message));
   }],
-  ['Décrocher le téléphone de la 304', false, () => use('Décrocher le téléphone', { wait: 10 })],
-  ['Prendre la lampe de poche', true, () => use('Prendre la lampe de poche')],
+  ['Décrocher le téléphone de la 304', false, () => use(text('phone.answer'), { wait: 10 })],
+  ['Prendre la lampe de poche', true, () => use(text('take.flashlight'))],
   ['Descendre au 2e', false, () => takeStairs(false)],
   ['Descendre au 1er', false, () => takeStairs(false)],
   ['Descendre au rez-de-chaussée', true, () => takeStairs(false)],
-  ['Lire le mot de Nina', true, async () => { await use('Lire le mot'); await readNote(); }],
-  ['Lire le registre', true, async () => { await use('Lire le registre'); await readNote(); }],
-  ['Prendre la clé 307 au tableau', false, () => use('Prendre la clé 307')],
-  ['Prendre le sac à dos de la bagagerie', false, () => use('Prendre le sac à dos')],
+  ['Lire le mot de Nina', true, async () => { await use(text('lobby.readNote')); await readNote(); }],
+  ['Lire le registre', true, async () => { await use(text('lobby.readLedger')); await readNote(); }],
+  ['Prendre la clé 307 au tableau', false, () => use(text('take.key', { number: '307' }))],
+  ['Prendre le sac à dos de la bagagerie', false, () => use(text('take.backpack'))],
   ['Appeler Nina (508) depuis la réception', true, async () => {
-    await use('Téléphone de la réception : appeler');
+    await use(text('phone.callFromReception'));
     await typeCode('508');
-    await waitFor('/code \\d{4}/.test(robot.objective())', 25, 'Nina décroche et dicte le code');
+    // Le code (4 chiffres) paraît dans l'objectif, où rien d'autre n'en a quatre.
+    await waitFor('/\\b\\d{4}\\b/.test(robot.objective())', 25, 'Nina décroche et dicte le code');
     await drainScreen();
-    codes.tech = lastHeard(/Code du local technique \(5e\) : (\d{4})/, 'code du local technique')[1];
+    codes.tech = lastHeard(await textPattern('tip.techCode', { code: '(\\d{4})' }), 'code du local technique')[1];
     console.log(`      code du local technique lu à l'écran : ${codes.tech}`);
   }],
   ['Monter au 1er', false, () => takeStairs(true)],
   ['Monter au 2e', false, () => takeStairs(true)],
-  ['Lire le post-it de la 208', false, async () => { await use('Lire le post-it'); await readNote(); }],
+  ['Lire le post-it de la 208', false, async () => { await use(text('safeFloor.readPostit')); await readNote(); }],
   ['Regarder le radio-réveil de la 208', false, async () => {
-    await use('Regarder le radio-réveil');
+    await use(text('safeFloor.lookAlarm'));
     await frames(2);
     await drainScreen();
-    const [, hours, minutes] = lastHeard(/Il affiche (\d\d):(\d\d)/, 'heure du radio-réveil');
+    const [, hours, minutes] = lastHeard(await textPattern('safeFloor.alarmShows', { time: '(\\d\\d):(\\d\\d)' }), 'heure du radio-réveil');
     codes.safe = hours + minutes;
     console.log(`      code du coffre lu sur le radio-réveil : ${codes.safe}`);
   }],
-  ['Redresser le tableau de travers', false, async () => { await use('Redresser le tableau de travers'); await sleep(1500); }],
+  ['Redresser le tableau de travers', false, async () => { await use(text('safeFloor.straighten')); await sleep(1500); }],
   ['Ouvrir le coffre', false, async () => {
-    await use('Coffre-fort (code à 4 chiffres)');
+    await use(text('safeFloor.safe'));
     await typeCode(codes.safe);
     await sleep(1500);
   }],
-  ['Prendre la clé 105 dans le coffre', false, () => use('Prendre la clé 105')],
+  ['Prendre la clé 105 dans le coffre', false, () => use(text('take.key', { number: '105' }))],
   ['Descendre au 1er', false, () => takeStairs(false)],
-  ['Ouvrir la 105 avec sa clé', false, () => use('Ouvrir la chambre 105 avec sa clé')],
-  ['Prendre le bip du parking', true, () => use('Prendre le bip du parking')],
+  ['Ouvrir la 105 avec sa clé', false, () => use(text('door.unlockWithKey', { number: '105' }))],
+  ['Prendre le bip du parking', true, () => use(text('take.remote'))],
   ['Monter au 2e', false, () => takeStairs(true)],
   ['Monter au 3e', false, () => takeStairs(true)],
-  ['Ouvrir la 307 avec sa clé', false, () => use('Ouvrir la chambre 307 avec sa clé')],
-  ['Prendre le fusible', true, () => use('Prendre le fusible de l\'ascenseur')],
+  ['Ouvrir la 307 avec sa clé', false, () => use(text('door.unlockWithKey', { number: '307' }))],
+  ['Prendre le fusible', true, () => use(text('take.fuse'))],
   ['Recharger la lampe sur la prise la plus proche', false, async () => {
     // La lampe est allumée depuis qu'on l'a prise : sa batterie a baissé.
     const before = await page('robot.socket = robot.nearestSocket(); return hotel.player.battery;');
     if (!(before < 1)) fail(`la batterie de la lampe n'a pas baissé depuis qu'on l'a prise (${before})`);
-    await use('Recharger la lampe', { object: 'robot.socket' });
+    await use(text('socket.charge'), { object: 'robot.socket' });
     await waitFor('hotel.charging !== null && !hotel.player.flashlightOn', 1, 'la lampe se branche et s\'éteint');
     console.log(`      batterie à ${Math.round(before * 100)} % : en charge`);
     // Débranchée, elle se rallume et s'use déjà : pleine à un rien près.
@@ -437,31 +464,31 @@ const STEPS = [
     if (!await page('return hotel.player.flashlightOn;')) fail('la lampe ne s\'est pas rallumée une fois chargée');
   }],
   ['Monter au 4e', false, () => takeStairs(true)],
-  ['Prendre la clé 410 à la lingerie', false, () => use('Prendre la clé 410')],
-  ['Ouvrir la 410 avec sa clé', false, () => use('Ouvrir la chambre 410 avec sa clé')],
-  ['Prendre la clé de manœuvre', true, () => use('Prendre la clé de manœuvre de l\'ascenseur')],
+  ['Prendre la clé 410 à la lingerie', false, () => use(text('take.key', { number: '410' }))],
+  ['Ouvrir la 410 avec sa clé', false, () => use(text('door.unlockWithKey', { number: '410' }))],
+  ['Prendre la clé de manœuvre', true, () => use(text('take.liftKey'))],
   ['Monter au 5e', false, () => takeStairs(true)],
   ['Ouvrir le local technique au digicode', true, async () => {
-    await use('Digicode du local technique');
+    await use(text('topFloor.keypad'));
     await typeCode(codes.tech);
   }],
-  ['Remettre le fusible', false, () => use('Remettre le fusible de l\'ascenseur')],
+  ['Remettre le fusible', false, () => use(text('topFloor.putFuse'))],
   ['Relever le levier général', true, async () => {
-    await use('Relever le levier général');
+    await use(text('topFloor.lever'));
     await waitFor('hotel.powered', 2, 'le courant revient');
   }],
   ['Appeler l\'ascenseur', false, async () => {
-    await use('Appeler l\'ascenseur');
+    await use(text('lift.call'));
     await waitFor('hotel.floor.elevator.isOpen', 8, 'l\'ascenseur arrive et s\'ouvre');
   }],
   ['Descendre au parking en ascenseur', true, async () => {
-    await use('Panneau de la cabine', { object: 'hotel.floor.elevator.insidePanel' });
-    await choose('Parking (-1)');
+    await use(text('lift.panel'), { object: 'hotel.floor.elevator.insidePanel' });
+    await choose(text('floor.-1'));
     await waitFor('hotel.floor.level.label === "-1" && hotel.state !== "cutscene"', 30, 'la cabine arrive au parking');
     await resumeIfPaused();
   }],
   ['Ouvrir le rideau avec le bip', true, async () => {
-    await use('Ouvrir le rideau avec le bip');
+    await use(text('parking.openShutter'));
     await waitFor('hotel.floor.grid.shutterOpen', 20, 'le rideau se lève assez pour passer');
   }],
   ['Passer sous le rideau', false, async () => {
@@ -497,9 +524,9 @@ const started = Date.now();
 try {
   // La page garde le focus : une perte de focus mettrait le jeu en pause (game.js).
   await chrome.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-  await chrome.navigate(`${server.origin}/?debug`);
+  await chrome.navigate(gamePage(server.origin, values.langue));
   await page(INSTALL_HELPERS);
-  console.log(`Graine ${seed} · ${await page(`return ${GAME_RENDERER};`)}`);
+  console.log(`Graine ${seed} · langue ${values.langue} · ${await page(`return ${GAME_RENDERER};`)}`);
   console.log(values.mortel ? 'Monstres mortels.' : 'Monstres inoffensifs (MONSTER.catchDistance à -1 dans la page).');
   let objective = '';
   for (const [index, [name, advances, run]] of STEPS.entries()) {
@@ -532,7 +559,7 @@ if (failure) {
   console.error(`\nÉCHEC à l'étape ${step} : ${error.message}`);
   if (!(error instanceof StepFailure)) console.error(error.stack);
   if (where) console.error(`État : ${where.state}, étage ${where.floor}, joueur en (${where.x.toFixed(1)}, ${where.z.toFixed(1)}).`);
-  console.error(`Pour rejouer avec les mêmes codes : node tools/jouer-partie.mjs --graine ${seed}${values.mortel ? ' --mortel' : ''}`);
+  console.error(`Pour rejouer avec les mêmes codes : node tools/jouer-partie.mjs --graine ${seed} --langue ${values.langue}${values.mortel ? ' --mortel' : ''}`);
   process.exit(1);
 }
 console.log(`\nPartie gagnée en ${seconds} s (graine ${seed}).`);

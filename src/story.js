@@ -1,17 +1,33 @@
 // Scénario : répliques, énigmes, objets interactifs et déclencheurs de l'hôtel.
 // Le jeu (game.js) fournit la mécanique ; ce module décide de ce qui se raconte.
 // Les étages sont désignés par leur nom court (`label` de levels.js), jamais par un objet gardé.
+// Ce qui s'affiche passe par `t` (i18n.js), ce qui se dit par `lineOf` (répliques de lines.json).
 import { CHATTER, HANDSET, INVENTORY, NOISE, PHONE } from './config.js';
 import { ITEMS, roomKey, throwableItem } from './inventory.js';
 import { LEVELS } from './levels.js';
 import { SAFE_CODE, TECH_CODE, ALARM_TIME } from './puzzle.js';
-import { THROWABLES, WALL_SAFE_DEPTH, buildKey } from './props.js';
+import { WALL_SAFE_DEPTH, buildKey } from './props.js';
 import { applyZones } from './lighting.js';
+import { language, t } from './i18n.js';
 import LINES from './lines.json' with { type: 'json' };
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const floorIndex = (label) => LEVELS.findIndex((level) => level.label === label);
+const floorName = (index) => t(`floor.${LEVELS[index].label}`);
+
+// Chaque réplique a son texte dans chaque langue du jeu : sinon, le jeu ne démarre pas.
+const untranslated = Object.keys(LINES).filter((id) => !LINES[id][language]?.text);
+if (untranslated.length > 0) throw new Error(`Répliques sans texte « ${language} » : ${untranslated.join(', ')}`);
+
+/**
+ * La réplique `id` dans la langue du jeu, telle que la lit Voice.say : qui parle, par où, et
+ * son texte (`text` à l'écran, `say` lu s'il diffère).
+ */
+const lineOf = (id) => {
+  const { who, via, [language]: { text, say } } = LINES[id];
+  return { id, who, via, text, say };
+};
 
 /**
  * Variantes `key-1`, `key-2`… d'une réplique tirée au hasard. L'identifiant d'une réplique
@@ -23,37 +39,25 @@ function variantsOf(key) {
   return ids;
 }
 
-const NOTES = {
-  nina: {
-    title: 'Mot laissé sur le comptoir',
-    body: [
-      'À qui lira ça :',
-      '',
-      'Je suis Nina, la gouvernante. Je me suis enfermée à la 508.',
-      'Ne frappe surtout pas à ma porte : ILS entendent tout.',
-      '',
-      'Appelle-moi plutôt. N\'importe quel téléphone de chambre :',
-      'compose 508. Je décrocherai.',
-      '',
-      'N.',
-    ].join('\n'),
-  },
-  ledger: {
-    title: 'Registre de la réception',
-    body: [
-      '105 : M. et Mme Dufresne. Véhicule au parking (bip remis).',
-      '      Double de la clé confié à leur fille, ch. 208.',
-      '208 : Mme Arnoux (née Dufresne). Coffre utilisé.',
-      '304 : toi. Arrivée tardive, pluie.',
-      '307 : M. Garnier, technicien ascenseurs. Intervention',
-      '      en cours, fusible de rechange à disposition.',
-      '410 : appartement de la direction (M. Sorel).',
-      '508 : réservée au personnel.',
-      '',
-      'En marge, au crayon : « Ascenseur au -1 : clé de manœuvre',
-      'obligatoire la nuit. Voir M. Sorel. »',
-    ].join('\n'),
-  },
+/** Une note qu'on lit : son titre et son texte, `note.<nom>.title` et `note.<nom>.body`. */
+const note = (name) => ({ title: t(`note.${name}.title`), body: t(`note.${name}.body`) });
+
+/**
+ * Les objets pris s'appelaient jadis par leur invite en français (« 3:Prendre la lampe de
+ * poche ») : une partie sauvée alors se reprend sous leur nom d'aujourd'hui, `<étage>:<objet>`.
+ */
+const LEGACY_PICKUPS = {
+  'Prendre la lampe de poche': 'flashlight',
+  'Prendre le fusible de l\'ascenseur': 'fuse',
+  'Prendre la clé 307': 'key307',
+  'Prendre la clé 105': 'key105',
+  'Prendre la clé 410': 'key410',
+  'Prendre le bip du parking': 'remote',
+  'Prendre la clé de manœuvre de l\'ascenseur': 'liftKey',
+};
+const currentPickupName = (name) => {
+  const [floor, label] = name.split(/:(.*)/s);
+  return label in LEGACY_PICKUPS ? `${floor}:${LEGACY_PICKUPS[label]}` : name;
 };
 
 /**
@@ -87,7 +91,7 @@ export function installStory(game) {
    * même que la fois d'avant) ; null quand elles sont épuisées.
    */
   const draw = (key) => {
-    if (key in LINES) return { id: key, ...LINES[key] };
+    if (key in LINES) return lineOf(key);
     if (exhausted(key)) return null;
     const ids = variantsOf(key);
     const fewest = Math.min(...ids.map(timesSaid));
@@ -96,7 +100,7 @@ export function installStory(game) {
     const id = pick(fresh.length > 0 ? fresh : pool);
     said.set(id, timesSaid(id) + 1);
     lastVariant.set(key, id);
-    return { id, ...LINES[id] };
+    return lineOf(id);
   };
   const say = (key, options) => {
     const line = draw(key);
@@ -123,8 +127,8 @@ export function installStory(game) {
   });
   const holds = (id) => game.inventory.has(id);
   /**
-   * Objets ramassables, par un nom stable (`<étage>:<libellé>`), et ceux déjà pris : une partie
-   * reprise retire du décor ce que le joueur avait emporté.
+   * Objets ramassables, par un nom stable dans toutes les langues (`<étage>:<objet>`), et ceux
+   * déjà pris : une partie reprise retire du décor ce que le joueur avait emporté.
    */
   const pickables = new Map();
   const taken = new Set();
@@ -140,7 +144,7 @@ export function installStory(game) {
    * décor, puis `then` raconte la suite.
    */
   const pickup = (floor, object, label, item, then) => {
-    const name = `${floor.index}:${label}`;
+    const name = `${floor.index}:${item.id}`;
     pickables.set(name, game.addInteractable(floor, object, {
       label: () => label,
       use: () => {
@@ -163,9 +167,10 @@ export function installStory(game) {
       game.addInteractable(floor, door.object, {
         label: () => {
           if (door.locked) return lockedLabel(door);
-          const name = door.room?.number ? ` ${door.room.number}` : '';
-          if (!door.isOpen) return `Ouvrir la porte${name}`;
-          return door.obstructs(game.player.position) ? null : `Fermer la porte${name}`;
+          const number = door.room?.number;
+          if (!door.isOpen) return number ? t('door.openNumber', { number }) : t('door.open');
+          if (door.obstructs(game.player.position)) return null;
+          return number ? t('door.closeNumber', { number }) : t('door.close');
         },
         use: () => (door.locked ? useLockedDoor(door) : game.toggleDoor(door)),
       });
@@ -174,9 +179,9 @@ export function installStory(game) {
 
   const lockedLabel = (door) => {
     const number = door.room?.number;
-    if (number === '508') return 'Chambre 508 : barricadée';
-    if (!number) return door.room?.name ? `${door.room.name} : verrouillé` : 'Porte verrouillée';
-    return holds(roomKey(number).id) ? `Ouvrir la chambre ${number} avec sa clé` : `Chambre ${number} : fermée à clé`;
+    if (number === '508') return t('door.barricaded', { number });
+    if (!number) return door.room?.name ? t('door.roomLocked', { room: t(`room.${door.room.name}`) }) : t('door.locked');
+    return t(holds(roomKey(number).id) ? 'door.unlockWithKey' : 'door.keyLocked', { number });
   };
 
   function useLockedDoor(door) {
@@ -185,7 +190,7 @@ export function installStory(game) {
       // On frappe : Nina chuchote, mais les coups s'entendent.
       game.audio.door(false);
       game.emitNoise(game.player.position, 6, { fromPlayer: true });
-      game.hud.toast('Une voix étouffée, derrière la porte : « Ne frappe pas ! Appelle-moi au téléphone, 508 ! »', 5);
+      game.hud.toast(t('door.knock'), 5);
       flags.ninaNote = true;
       return;
     }
@@ -198,10 +203,10 @@ export function installStory(game) {
       return;
     }
     if (door.room?.layout === 'technical') {
-      rattle('Le local technique s\'ouvre avec un digicode, sur le boîtier à côté de la porte.');
+      rattle(t('door.technical'));
       return;
     }
-    rattle(number ? `Fermée à clé. Il faudrait la clé de la ${number}.` : 'Verrouillée.');
+    rattle(number ? t('door.needKey', { number }) : t('door.lockedShort'));
   }
 
   /** Objets à lancer : on les ramasse (dans la limite de ce qu'on peut porter). */
@@ -209,13 +214,13 @@ export function installStory(game) {
     floor.throwables.forEach(({ object, kind }, i) => {
       const name = `${floor.index}:objet ${i}`;
       pickables.set(name, game.addInteractable(floor, object, {
-        label: () => `Prendre ${THROWABLES[kind].label}`,
+        label: () => t(`take.${kind}`),
         use: () => {
-          if (!game.carry(throwableItem(kind, THROWABLES[kind].name))) return;
+          if (!game.carry(throwableItem(kind))) return;
           take(name);
           if (!spoken.has('throwTip')) {
             spoken.add('throwTip');
-            game.hud.toast(`${game.input.label('throw')} : lancer l'objet pour faire diversion. Ça casse, et ça s'entend.`, 5);
+            game.hud.toast(t('tip.throw', { throw: game.input.label('throw') }), 5);
           }
         },
       }));
@@ -228,19 +233,19 @@ export function installStory(game) {
       const pluggedHere = () => game.charging?.socket === socket;
       game.addInteractable(floor, socket, {
         label: () => {
-          if (!holds(ITEMS.flashlight.id)) return 'Prise de courant';
-          if (pluggedHere()) return 'Débrancher la lampe';
-          return game.player.battery < 1 ? 'Recharger la lampe' : 'Prise de courant (la lampe est chargée)';
+          if (!holds(ITEMS.flashlight.id)) return t('socket.label');
+          if (pluggedHere()) return t('socket.unplug');
+          return t(game.player.battery < 1 ? 'socket.charge' : 'socket.charged');
         },
         use: () => {
-          if (!holds(ITEMS.flashlight.id)) game.hud.toast('Une prise de courant. Tu n\'as rien à y brancher.', 3);
+          if (!holds(ITEMS.flashlight.id)) game.hud.toast(t('socket.nothing'), 3);
           else if (pluggedHere()) game.unplugFlashlight();
-          else if (game.player.battery === 1) game.hud.toast('La batterie de la lampe est déjà pleine.', 3);
+          else if (game.player.battery === 1) game.hud.toast(t('socket.alreadyFull'), 3);
           else {
             game.plugFlashlight(socket);
             if (spoken.has('chargeTip')) return;
             spoken.add('chargeTip');
-            game.hud.toast(`La lampe charge, éteinte : reste près de la prise. ${game.input.label('interact')} ou ${game.input.label('flashlight')} pour la débrancher.`, 6);
+            game.hud.toast(t('tip.charge', { interact: game.input.label('interact'), flashlight: game.input.label('flashlight') }), 6);
           }
         },
       });
@@ -251,7 +256,10 @@ export function installStory(game) {
   function installPhones(floor) {
     for (const phone of floor.phones) {
       game.addInteractable(floor, phone.object, {
-        label: () => (phone.ringing ? 'Décrocher le téléphone' : `Téléphone${phone.room ? ` de la ${phone.number}` : ' de la réception'} : appeler`),
+        label: () => {
+          if (phone.ringing) return t('phone.answer');
+          return phone.room ? t('phone.callFromRoom', { number: phone.number }) : t('phone.callFromReception');
+        },
         use: () => {
           if (phone.ringing) {
             game.audio.click();
@@ -267,7 +275,7 @@ export function installStory(game) {
   function dial(from) {
     game.audio.handset('dial', 1.2);
     game.openKeypad({
-      label: 'TÉLÉPHONE · chambre (3 chiffres), 0 réception, 9 extérieur',
+      label: t('phone.keypad'),
       length: 3,
       onKey: (digit) => game.audio.keyTone(digit),
       submit: (number) => {
@@ -286,13 +294,13 @@ export function installStory(game) {
     }
     if (number === from.number) {
       game.audio.handset('busy', 2);
-      game.hud.toast('Occupé : c\'est ta propre ligne.');
+      game.hud.toast(t('phone.busy'));
       return;
     }
     const target = game.phones.find(({ phone }) => phone.number === number);
     if (!target) {
       game.audio.handset('dead');
-      game.hud.toast('« Le numéro que vous avez demandé n\'est pas attribué. »', 3.5);
+      game.hud.toast(t('phone.unassigned'), 3.5);
       return;
     }
     if (number === '508') {
@@ -302,15 +310,15 @@ export function installStory(game) {
     }
     game.audio.handset('ringback', 6);
     game.ringPhone(target.phone);
-    const where = LEVELS[target.floor.index].name.toLowerCase();
-    const place = number === '0' ? 'à la réception' : `dans la chambre ${number} (${where})`;
-    game.hud.toast(`Ça sonne ${place}. Personne ne décroche… mais tout ce qui rôde autour l'entend.`, 5);
+    game.hud.toast(number === '0'
+      ? t('phone.ringingReception')
+      : t('phone.ringingRoom', { number, floor: floorName(target.floor.index).toLowerCase() }), 5);
   }
 
   /**
    * Nina décroche : elle dicte le code du local technique en deux nombres, d'une seule phrase
-   * (« Le code de la porte, c'est 22, 30. » : `codeStart<paire>` amène la première paire de
-   * chiffres, `code<paire>` dit la seconde), puis ses conseils.
+   * (« Le code de la porte, c'est 22, 30. », « The door code is 22, 30. » : `codeStart<paire>`
+   * amène la première paire de chiffres, `code<paire>` dit la seconde), puis ses conseils.
    */
   function ninaCall() {
     const again = flags.ninaCalled;
@@ -326,22 +334,22 @@ export function installStory(game) {
       say('ninaFuse', essential);
       say('ninaBye', essential);
     }
-    game.hud.toast(`Code du local technique (5e) : ${TECH_CODE}`, 8);
+    game.hud.toast(t('tip.techCode', { code: TECH_CODE }), 8);
   }
 
   /** Ascenseur : bouton d'appel sur le palier, panneau des étages dans la cabine. */
   function installElevator(floor) {
     const lift = floor.elevator;
     game.addInteractable(floor, lift.outsidePanel, {
-      label: () => (game.powered ? (lift.isOpen ? null : 'Appeler l\'ascenseur') : 'Ascenseur : hors service'),
+      label: () => (game.powered ? (lift.isOpen ? null : t('lift.call')) : t('lift.outOfService')),
       use: () => {
         if (!game.powered) {
-          rattle('Le bouton ne s\'allume pas. Plus de courant dans l\'ascenseur.');
+          rattle(t('lift.noPower'));
           once('liftDead');
           return;
         }
         game.audio.beep();
-        game.hud.toast('L\'ascenseur arrive.');
+        game.hud.toast(t('lift.coming'));
         setTimeout(() => {
           if (lift.isOpen) return;
           game.audio.ding(lift.doorPosition);
@@ -351,17 +359,17 @@ export function installStory(game) {
       },
     });
     game.addInteractable(floor, lift.insidePanel, {
-      label: () => (lift.contains(game.player.position) ? 'Panneau de la cabine' : null),
+      label: () => (lift.contains(game.player.position) ? t('lift.panel') : null),
       use: () => {
         if (!game.powered) {
-          rattle('Rien ne s\'allume. Pas de courant.');
+          rattle(t('lift.dead'));
           return;
         }
         // Le dernier étage en haut du panneau, comme dans une vraie cabine.
         const floors = game.floors.toReversed();
         game.openChoice({
-          label: 'ASCENSEUR · choisis un étage',
-          options: floors.map((to) => ({ text: to.level.name, ...floorButton(floor, to) })),
+          label: t('lift.choose'),
+          options: floors.map((to) => ({ text: floorName(to.index), ...floorButton(floor, to) })),
           choose: (i) => {
             game.audio.beep();
             game.ride(floors[i]);
@@ -373,8 +381,8 @@ export function installStory(game) {
 
   /** Bouton d'étage du panneau : éteint pour l'étage où l'on est, et pour le -1 sans la clé de manœuvre. */
   function floorButton(from, to) {
-    if (to === from) return { disabled: true, note: 'Tu y es.' };
-    if (to.level.label === '-1' && !holds(ITEMS.liftKey.id)) return { disabled: true, note: 'La nuit, il faut la clé de manœuvre.' };
+    if (to === from) return { disabled: true, note: t('lift.here') };
+    if (to.level.label === '-1' && !holds(ITEMS.liftKey.id)) return { disabled: true, note: t('lift.needKey') };
     return {};
   }
 
@@ -383,30 +391,30 @@ export function installStory(game) {
   function installLobby(lobby) {
     const board = prop(lobby, 'keyBoard');
     game.addInteractable(lobby, board, {
-      label: () => 'Tableau des clés',
-      use: () => game.hud.toast('Presque tous les crochets sont vides.', 3),
+      label: () => t('lobby.keyBoard'),
+      use: () => game.hud.toast(t('lobby.hooksEmpty'), 3),
     });
-    pickup(lobby, board.userData.keys.get('307'), 'Prendre la clé 307', roomKey('307'), () => once('key307'));
+    pickup(lobby, board.userData.keys.get('307'), t('take.key', { number: '307' }), roomKey('307'), () => once('key307'));
     // Le sac à dos oublié dans la bagagerie : de quoi porter plus.
     const bagName = `${lobby.index}:sac à dos`;
     pickables.set(bagName, game.addInteractable(lobby, prop(lobby, 'backpack'), {
-      label: () => 'Prendre le sac à dos',
+      label: () => t('take.backpack'),
       use: () => {
         take(bagName);
         game.audio.pickup();
         game.inventory.enlarge(INVENTORY.bagSlots);
-        game.hud.toast(`Un sac à dos : tu peux maintenant porter ${INVENTORY.bagSlots} objets à lancer.`, 4);
+        game.hud.toast(t('backpack.taken', { slots: INVENTORY.bagSlots }), 4);
       },
     }));
-    readable(lobby, prop(lobby, 'ninaNote'), 'Lire le mot', NOTES.nina, () => { flags.ninaNote = true; });
-    readable(lobby, prop(lobby, 'ledger'), 'Lire le registre', NOTES.ledger, () => {
+    readable(lobby, prop(lobby, 'ninaNote'), t('lobby.readNote'), note('nina'), () => { flags.ninaNote = true; });
+    readable(lobby, prop(lobby, 'ledger'), t('lobby.readLedger'), note('ledger'), () => {
       flags.ledgerRead = true;
       once('ledger');
     });
     // La sonnette du comptoir : un tintement clair qui porte loin. Une diversion, ou une bêtise.
     const bell = prop(lobby, 'bell');
     game.addInteractable(lobby, bell, {
-      label: () => 'Sonner',
+      label: () => t('lobby.bell'),
       use: () => {
         // Le groupe d'un étage reste à l'origine : la position de la sonnette est sa place dans le monde.
         game.audio.ding(bell.position);
@@ -415,7 +423,7 @@ export function installStory(game) {
       },
     });
     game.addInteractable(lobby, prop(lobby, 'monitor'), {
-      label: () => 'Consulter les caméras de l\'hôtel',
+      label: () => t('lobby.cameras'),
       use: () => {
         game.enterCamera();
         once('camera');
@@ -424,26 +432,27 @@ export function installStory(game) {
     const landing = lobby.grid.cellsOf('L');
     game.addTrigger(lobby, { x: [landing[0][0], landing[0][0]], z: [Math.min(...landing.map(([, z]) => z)), Math.max(...landing.map(([, z]) => z))] }, () => {
       flags.lobbySeen = true;
-      game.hud.toast('L\'escalier du parking est encombré de meubles : impossible de passer.', 4.5);
+      game.hud.toast(t('lobby.blocked'), 4.5);
       once('blocked');
     });
     game.addTrigger(lobby, { x: [13, 23], z: [1, 9] }, () => { flags.lobbySeen = true; });
   }
 
   function installStartFloor(floor) {
-    pickup(floor, prop(floor, 'flashlight'), 'Prendre la lampe de poche', ITEMS.flashlight, () => {
+    pickup(floor, prop(floor, 'flashlight'), t('take.flashlight'), ITEMS.flashlight, () => {
       game.player.setFlashlight(true);
       const { input } = game;
-      game.hud.toast(`${input.label('flashlight')} : allumer ou éteindre la lampe (un léger clic). Sa batterie s'use : elle se recharge sur les prises de courant, il y en a une dans chaque chambre. ${input.label('browse')} : parcourir ce que tu portes.`, 9);
+      game.hud.toast(t('tip.flashlight', { flashlight: input.label('flashlight'), browse: input.label('browse') }), 9);
     });
-    pickup(floor, prop(floor, 'fuse'), 'Prendre le fusible de l\'ascenseur', ITEMS.fuse, () => once('fuse'));
+    pickup(floor, prop(floor, 'fuse'), t('take.fuse'), ITEMS.fuse, () => once('fuse'));
   }
 
   function installSafeFloor(floor) {
-    readable(floor, prop(floor, 'safePostit'), 'Lire le post-it', { title: 'Post-it', body: LEVELS[floor.index].props.find((p) => p.id === 'safePostit').lines.join('\n') });
+    // Le post-it du décor porte le même texte (world.js).
+    readable(floor, prop(floor, 'safePostit'), t('safeFloor.readPostit'), note('postit'));
     game.addInteractable(floor, prop(floor, 'alarmClock'), {
-      label: () => 'Regarder le radio-réveil',
-      use: () => game.hud.toast(`Le radio-réveil marche sur piles. Il affiche ${ALARM_TIME}.`, 4),
+      label: () => t('safeFloor.lookAlarm'),
+      use: () => game.hud.toast(t('safeFloor.alarmShows', { time: ALARM_TIME }), 4),
     });
     // Un tableau de travers, monté sur charnières, cache un coffre mural.
     const painting = prop(floor, 'safePainting');
@@ -453,18 +462,18 @@ export function installStory(game) {
       swing(painting.userData.pivot, -1.9, 0.9);
     };
     const paintingEntry = game.addInteractable(floor, painting, {
-      label: () => 'Redresser le tableau de travers',
+      label: () => t('safeFloor.straighten'),
       use: () => {
         openPainting();
         game.audio.door(true);
-        game.hud.toast('Le tableau pivote sur des charnières : il cachait un coffre-fort.', 4);
+        game.hud.toast(t('safeFloor.paintingSwings'), 4);
       },
     });
     const safe = prop(floor, 'safe');
     const safeEntry = game.addInteractable(floor, safe, {
-      label: () => 'Coffre-fort (code à 4 chiffres)',
+      label: () => t('safeFloor.safe'),
       use: () => game.openKeypad({
-        label: 'COFFRE-FORT · code à 4 chiffres',
+        label: t('safeFloor.safeKeypad'),
         length: 4,
         submit: (code) => {
           if (code !== SAFE_CODE) {
@@ -473,7 +482,7 @@ export function installStory(game) {
           }
           game.audio.clunk(safe.position);
           openSafe();
-          game.hud.toast('Le coffre s\'ouvre. Il y a une clé dedans.');
+          game.hud.toast(t('safeFloor.safeOpens'));
           once('safe');
           return true;
         },
@@ -500,18 +509,18 @@ export function installStory(game) {
     key.position.set(0, -0.2, WALL_SAFE_DEPTH / 2);
     applyZones(key);
     safe.add(key);
-    pickup(floor, key, 'Prendre la clé 105', roomKey('105'));
-    game.hud.toast('Le coffre s\'ouvre. Il y a une clé dedans.');
+    pickup(floor, key, t('take.key', { number: '105' }), roomKey('105'));
+    game.hud.toast(t('safeFloor.safeOpens'));
   }
 
   function installRemoteFloor(floor) {
-    pickup(floor, prop(floor, 'remote'), 'Prendre le bip du parking', ITEMS.remote, () => once('remote'));
+    pickup(floor, prop(floor, 'remote'), t('take.remote'), ITEMS.remote, () => once('remote'));
   }
 
   function installLiftKeyFloor(floor) {
-    pickup(floor, prop(floor, 'key410'), 'Prendre la clé 410', roomKey('410'));
-    pickup(floor, prop(floor, 'liftKey'), 'Prendre la clé de manœuvre de l\'ascenseur', ITEMS.liftKey, () => {
-      game.hud.toast('Avec la clé de manœuvre, l\'ascenseur pourra descendre au -1.', 4);
+    pickup(floor, prop(floor, 'key410'), t('take.key', { number: '410' }), roomKey('410'));
+    pickup(floor, prop(floor, 'liftKey'), t('take.liftKey'), ITEMS.liftKey, () => {
+      game.hud.toast(t('liftKey.taken'), 4);
       once('liftKey');
     });
   }
@@ -519,9 +528,9 @@ export function installStory(game) {
   function installTopFloor(floor) {
     const techDoor = floor.doors.find((door) => door.room?.layout === 'technical');
     game.addInteractable(floor, prop(floor, 'techKeypad'), {
-      label: () => (flags.techOpen ? null : 'Digicode du local technique'),
+      label: () => (flags.techOpen ? null : t('topFloor.keypad')),
       use: () => game.openKeypad({
-        label: 'LOCAL TECHNIQUE · code à 4 chiffres',
+        label: t('topFloor.keypadLabel'),
         length: 4,
         submit: (code) => {
           if (code !== TECH_CODE) {
@@ -541,13 +550,13 @@ export function installStory(game) {
     game.addInteractable(floor, panel, {
       label: () => {
         if (game.powered) return null;
-        if (!flags.fuseInstalled) return holds(ITEMS.fuse.id) ? 'Remettre le fusible de l\'ascenseur' : 'Armoire électrique de l\'ascenseur';
-        return 'Relever le levier général';
+        if (!flags.fuseInstalled) return t(holds(ITEMS.fuse.id) ? 'topFloor.putFuse' : 'topFloor.panel');
+        return t('topFloor.lever');
       },
       use: () => {
         if (!flags.fuseInstalled) {
           if (!holds(ITEMS.fuse.id)) {
-            rattle('Le logement du fusible de l\'ascenseur est vide.');
+            rattle(t('topFloor.noFuse'));
             return;
           }
           game.inventory.remove(ITEMS.fuse.id);
@@ -558,7 +567,7 @@ export function installStory(game) {
         }
         leverUp();
         game.restorePower();
-        game.hud.toast('Le courant revient dans tout l\'hôtel. L\'ascenseur est en service.', 5);
+        game.hud.toast(t('topFloor.power'), 5);
         say('power');
       },
     });
@@ -576,16 +585,16 @@ export function installStory(game) {
 
   function installParking(parking) {
     game.addInteractable(parking, prop(parking, 'shutterBox'), {
-      label: () => (flags.shutterOpen ? null : holds(ITEMS.remote.id) ? 'Ouvrir le rideau avec le bip' : 'Boîtier du rideau métallique'),
+      label: () => (flags.shutterOpen ? null : t(holds(ITEMS.remote.id) ? 'parking.openShutter' : 'parking.shutterBox')),
       use: () => {
         if (!holds(ITEMS.remote.id)) {
-          rattle('Le rideau s\'ouvre avec le bip des clients, ou une clé que tu n\'as pas.');
+          rattle(t('parking.needRemote'));
           return;
         }
         flags.shutterOpen = true;
         game.audio.beep();
         game.openShutter(parking);
-        game.hud.toast('Le rideau se lève, lentement. Très bruyamment.', 4);
+        game.hud.toast(t('parking.shutterRising'), 4);
         say('shutter');
       },
     });
@@ -652,29 +661,27 @@ export function installStory(game) {
       const liftKey = holds(ITEMS.liftKey.id);
       const remote = holds(ITEMS.remote.id);
       const fuse = holds(ITEMS.fuse.id) || flags.fuseInstalled;
-      if (!holds(ITEMS.flashlight.id)) return ['Le téléphone t\'a réveillé. Prends la lampe de poche, sur le bureau de ta chambre.'];
+      if (!holds(ITEMS.flashlight.id)) return [t('objective.wake')];
       if (game.floor === game.floors[floorIndex('-1')]) {
-        return [flags.shutterOpen
-          ? 'Le rideau se lève. Passe dessous et sors !'
-          : 'Ouvre le rideau métallique du parking : son boîtier est à gauche de la sortie.'];
+        return [t(flags.shutterOpen ? 'objective.shutterOpen' : 'objective.shutter')];
       }
       if (!flags.lobbySeen && !game.powered) {
-        return ['Descends au rez-de-chaussée par l\'escalier, au bout du couloir (porte SORTIE).'];
+        return [t('objective.goDown')];
       }
       if (game.powered) {
         return [
-          'Le courant est revenu. Prends l\'ascenseur jusqu\'au parking (-1).',
-          has(liftKey, liftKey ? 'Clé de manœuvre (pour le -1)' : 'Clé de manœuvre : chez le gérant, chambre 410'),
-          has(remote, remote ? 'Bip du rideau du parking' : 'Bip du parking : chambre 105'),
+          t('objective.powered'),
+          has(liftKey, t(liftKey ? 'objective.liftKeyHave' : 'objective.liftKeyWhere')),
+          has(remote, t(remote ? 'objective.remote' : 'objective.remoteWhere')),
         ];
       }
-      const code = flags.ninaCalled ? `code ${TECH_CODE}` : flags.ninaNote ? 'code : appelle Nina, 508' : 'code inconnu';
+      const code = flags.ninaCalled ? t('objective.code', { code: TECH_CODE }) : t(flags.ninaNote ? 'objective.codeCallNina' : 'objective.codeUnknown');
       return [
-        'L\'escalier du parking est bouché. Il te faut l\'ascenseur :',
-        has(fuse, fuse ? 'Fusible de l\'ascenseur' : flags.ledgerRead || flags.ninaCalled ? 'Fusible : le technicien de la 307' : 'Fusible de l\'ascenseur (registre de la réception ?)'),
-        has(flags.techOpen, `Local technique du 5e (${code})`),
-        has(liftKey, liftKey ? 'Clé de manœuvre, pour le -1' : flags.ninaCalled ? 'Clé de manœuvre : chez le gérant, 410 (sa clé : lingerie du 4e)' : 'Clé de manœuvre, pour descendre au -1'),
-        has(remote, remote ? 'Bip du rideau du parking' : flags.ledgerRead ? 'Bip du parking : chambre 105 (double de la clé : coffre de la 208)' : 'Bip du rideau du parking'),
+        t('objective.stairsBlocked'),
+        has(fuse, t(fuse ? 'objective.fuse' : flags.ledgerRead || flags.ninaCalled ? 'objective.fuseTechnician' : 'objective.fuseLedger')),
+        has(flags.techOpen, t('objective.techRoom', { code })),
+        has(liftKey, t(liftKey ? 'objective.liftKeyFor' : flags.ninaCalled ? 'objective.liftKeyNina' : 'objective.liftKeyNeeded')),
+        has(remote, t(remote || !flags.ledgerRead ? 'objective.remote' : 'objective.remoteLedger')),
       ];
     },
 
@@ -687,12 +694,12 @@ export function installStory(game) {
       saved.spoken.forEach((key) => spoken.add(key));
       // Les sauvegardes d'avant le compte des variantes n'en ont pas : rien n'avait été compté.
       for (const [id, times] of Object.entries(saved.said ?? {})) {
-        if (!(id in LINES)) throw new Error(`réplique inconnue « ${id} » dans la sauvegarde`);
+        if (!(id in LINES)) throw new Error(t('save.unknownLine', { id }));
         said.set(id, times);
       }
       onRestore.forEach((restore) => restore());
-      for (const name of saved.taken) {
-        if (!pickables.has(name)) throw new Error(`objet inconnu « ${name} » dans la sauvegarde`);
+      for (const name of saved.taken.map(currentPickupName)) {
+        if (!pickables.has(name)) throw new Error(t('save.unknownObject', { name }));
         take(name);
       }
     },

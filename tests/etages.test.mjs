@@ -100,7 +100,7 @@ function simulate(index) {
       previous[i] = grid.char(...m.walker.cell);
     });
   }
-  return { name: world.level.name, faults };
+  return { name: `étage ${world.level.label}`, faults };
 }
 
 for (let index = 0; index < FLOOR_COUNT; index++) {

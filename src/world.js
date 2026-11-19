@@ -12,6 +12,7 @@ import { buildStairTower } from './stairs.js';
 import { buildTrim } from './trim.js';
 import { findRooms, region } from './rooms.js';
 import { SEAT_EXITS } from './resting.js';
+import { t } from './i18n.js';
 import * as P from './props.js';
 import * as T from './textures.js';
 
@@ -732,14 +733,14 @@ function makeWallProp(floor, def) {
     case 'socket': return addSocket(floor);
     case 'exit': return P.buildExitSign();
     case 'sign':
-    case 'roomRange': return P.plaque(T.signTexture(def.text), 0.9, 0.22);
+    case 'roomRange': return P.plaque(T.signTexture(def.text ?? t(`sign.${def.sign}`)), 0.9, 0.22);
     case 'hotelSign': return P.plaque(T.hotelSignTexture(), 2.4, 0.6);
     case 'liftSign': return P.plaque(T.liftSignTexture(), 0.6, 0.3);
     case 'keyBoard': return P.buildKeyBoard(['307']);
     case 'painting': return P.buildPainting(paintingIndex++);
     case 'hingedPainting': return P.buildHingedPainting(paintingIndex++);
     case 'wallSafe': return P.buildWallSafe();
-    case 'postit': return P.addHitbox(P.plaque(T.postitTexture(def.lines), 0.14, 0.14), 0.35, 0.35, 0.1);
+    case 'postit': return P.addHitbox(P.plaque(T.postitTexture(t('note.postit.body').split('\n')), 0.14, 0.14), 0.35, 0.35, 0.1);
     case 'shutterBox': return P.buildWallBox('shutter');
     case 'keypadBox': return P.buildWallBox('code');
     default: return null;

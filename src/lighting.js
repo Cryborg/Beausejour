@@ -178,7 +178,7 @@ function inReach(lamp, movers) {
 export function illuminate(floor, eye, motion = UNKNOWN_MOTION) {
   const { lamps } = floor;
   if (lamps.length > pointLights.length) {
-    throw new Error(`${floor.level.name} : ${lamps.length} lampes, ${pointLights.length} au plus (LIGHTS_PER_FLOOR)`);
+    throw new Error(`étage ${floor.level.label} : ${lamps.length} lampes, ${pointLights.length} au plus (LIGHTS_PER_FLOOR)`);
   }
   uniforms.zoneMap.value = floor.zones.texture;
   uniforms.zoneMapSize.value.copy(floor.zones.size);

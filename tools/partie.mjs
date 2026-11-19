@@ -4,7 +4,7 @@
 // aussi les outils qui ne lancent jamais la partie (captures, vues immobiles, son).
 //
 // Le son tourne, réel ; il ne sort sur aucun haut-parleur (`--mute-audio` du socle).
-import { GAME_RENDERER, START_GAME, WAIT_FOR_GAME } from './chrome.mjs';
+import { GAME_RENDERER, START_GAME, WAIT_FOR_GAME, gamePage } from './chrome.mjs';
 
 /**
  * Dans la page, `RENDER` importé : fige le cran `step` du régulateur. Le régulateur garde ses
@@ -30,7 +30,7 @@ const PIN_STEP = (step) => `
 export async function startLiveGame(chrome, origin, { step = null } = {}) {
   // La page garde le focus : une perte de focus mettrait le jeu en pause (game.js).
   await chrome.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-  await chrome.navigate(`${origin}/?debug`);
+  await chrome.navigate(gamePage(origin));
   return chrome.run(`
     ${WAIT_FOR_GAME}
     const { MONSTER, RENDER } = await import('/src/config.js');

@@ -1,22 +1,25 @@
 // Répliques parlées et sous-titres.
-// Les voix sont enregistrées à l'avance (tools/generer-voix.sh) dans assets/voix/.
-// Une réplique sans enregistrement à jour retombe sur la synthèse vocale du
-// navigateur, et les sous-titres suffisent si aucune voix n'existe.
+// Les voix sont enregistrées à l'avance (tools/generer-voix.sh), une langue par dossier :
+// assets/voix/<langue>/, avec son manifest.json. Le jeu lit celles de sa langue (i18n.js). Une
+// réplique sans enregistrement à jour retombe sur la synthèse vocale du navigateur, dans cette
+// langue, et les sous-titres suffisent si aucune voix n'existe.
 //
 // Une seule réplique à la fois : la suivante attend la fin RÉELLE de la lecture
 // (fin du fichier, fin de la synthèse), jamais une durée estimée, qu'une pause
 // ou un chargement en retard rendraient fausse.
+import { language, locale, t } from './i18n.js';
 
 /**
  * Tous parlent au bout du fil (filtre téléphonique). Le gérant passe aussi par les
- * haut-parleurs de l'hôtel : ces répliques (`via: 'pa'`) s'annoncent d'un carillon.
+ * haut-parleurs de l'hôtel : ces répliques (`via: 'pa'`) s'annoncent d'un carillon. Le nom
+ * affiché sous le sous-titre est le texte `voice.<personnage>`.
  */
 const SPEAKERS = {
-  sorel: { label: 'M. Sorel, le gérant', pitch: 0.6, rate: 0.95 },
-  nina: { label: 'Nina (téléphone)', pitch: 1.3, rate: 1.05 },
+  sorel: { pitch: 0.6, rate: 0.95 },
+  nina: { pitch: 1.3, rate: 1.05 },
 };
 
-const VOICE_DIR = 'assets/voix/';
+const VOICE_DIR = `assets/voix/${language}/`;
 /** Délai entre le carillon de l'interphone et la parole (ms). */
 const INTERCOM_LEAD = 700;
 /** Silence entre deux répliques (ms). */
@@ -35,11 +38,12 @@ export class Voice {
     this.current = null;
     this.readyAt = 0;
     this.clips = new Map();
-    this.frenchVoice = null;
+    /** Voix de synthèse du navigateur dans la langue du jeu (null : celle par défaut). */
+    this.synthVoice = null;
     this.synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
     if (this.synth) {
       const pickVoice = () => {
-        this.frenchVoice = this.synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith('fr')) ?? null;
+        this.synthVoice = this.synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith(language)) ?? null;
       };
       pickVoice();
       this.synth.addEventListener('voiceschanged', pickVoice);
@@ -96,7 +100,7 @@ export class Voice {
     if (this.current || this.queue.length === 0 || performance.now() < this.readyAt) return;
     const line = this.queue.shift();
     const { who, via } = line.parts[0];
-    const speaker = SPEAKERS[who];
+    const speaker = { ...SPEAKERS[who], label: t(`voice.${who}`) };
     // Un enregistrement dont le texte a changé depuis la génération est ignoré.
     const recordings = line.parts.map(({ id, text }) => {
       const clip = this.clips.get(id);
@@ -157,8 +161,8 @@ export class Voice {
       return;
     }
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'fr-FR';
-    if (this.frenchVoice) utterance.voice = this.frenchVoice;
+    utterance.lang = locale;
+    if (this.synthVoice) utterance.voice = this.synthVoice;
     utterance.pitch = speaker.pitch;
     utterance.rate = speaker.rate;
     utterance.onend = done;
