@@ -410,16 +410,24 @@ export const GAME_RENDERER = `(() => {
 })()`;
 
 /**
- * Lance la partie comme un joueur, jeu prêt : « Nouveau joueur », puis « Sortir de la chambre
- * 304 » à l'écran titre, et attend l'état `play` (quinze secondes au plus, sinon une erreur
- * qui dit l'état).
+ * Adresse du jeu servi à `origin`, exposé dans la console (`?debug`), dans la langue `language`
+ * (i18n.js) : le français par défaut, quelle que soit celle de Chrome. Une révision d'avant les
+ * langues ignore le paramètre : elle n'existait qu'en français.
+ */
+export const gamePage = (origin, language = 'fr') => `${origin}/?debug&lang=${language}`;
+
+/**
+ * Lance la partie comme un joueur, jeu prêt : dans un profil de Chrome tout neuf, le premier
+ * bouton de l'écran titre accueille un nouveau joueur (« Nouveau joueur »), et le premier de
+ * la vue suivante entre dans l'hôtel (« Sortir de la chambre 304 »), dans toutes les langues.
+ * Attend ensuite l'état `play` (quinze secondes au plus, sinon une erreur qui dit l'état).
  */
 export const START_GAME = `
-  const button = (label) => [...document.querySelectorAll('#profiles button')].find((b) => b.textContent.startsWith(label));
-  for (let i = 0; i < 100 && !button('Nouveau joueur'); i++) await new Promise((r) => setTimeout(r, 100));
-  if (!button('Nouveau joueur')) throw new Error('pas de bouton « Nouveau joueur » à l\\'écran titre');
-  button('Nouveau joueur').click();
-  button('Sortir de la chambre 304').click();
+  const first = () => document.querySelector('#profiles form button');
+  for (let i = 0; i < 100 && !first(); i++) await new Promise((r) => setTimeout(r, 100));
+  if (!first()) throw new Error('pas de bouton « Nouveau joueur » à l\\'écran titre');
+  first().click();
+  document.querySelector('#profiles form button[type="submit"]').click();
   for (let i = 0; i < 150 && hotel.state !== 'play'; i++) await new Promise((r) => setTimeout(r, 100));
   if (hotel.state !== 'play') throw new Error('la partie ne commence pas (état ' + hotel.state + ')');
 `;
@@ -470,9 +478,9 @@ export const SHOW_VIEW = ({ floor, cx, cz, yaw, pitch, torch, backup }) => `
   hotel.dust.update(0.016, hotel.camera, floor, hotel.player.flashlight, hotel.renderer.domElement.height);
 `;
 
-/** Ouvre le jeu servi à `origin` et le prépare à montrer des vues (voir SHOW_VIEW). */
-export async function openForViews(chrome, origin) {
-  await chrome.navigate(`${origin}/?debug`);
+/** Ouvre le jeu servi à `origin`, dans la langue `language`, et le prépare à montrer des vues (voir SHOW_VIEW). */
+export async function openForViews(chrome, origin, language = 'fr') {
+  await chrome.navigate(gamePage(origin, language));
   await chrome.run(PREPARE_VIEWS);
 }
 

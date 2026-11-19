@@ -29,6 +29,7 @@ import { PostProcess } from './postprocess.js';
 import { ResolutionRegulator, allowedPixelRatio } from './resolution.js';
 import { GpuTimer } from './gpu-timer.js';
 import { FrameRate } from './frame-rate.js';
+import { t } from './i18n.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -183,7 +184,7 @@ export class Game {
     const cameras = this.floors
       .flatMap((floor) => (floor.level.securityCameras ?? []).map((def) => ({ def, floor })))
       .map(({ def, floor }, i) => {
-        const label = `CAM ${i + 1} · ${floor.level.name.toUpperCase()} · ${def.place}`;
+        const label = `CAM ${i + 1} · ${t(`floor.${floor.level.label}`).toUpperCase()} · ${t(`camera.place.${def.place}`)}`;
         return Object.assign(new SecurityCamera({ ...def, label }, floor.group), { floor });
       });
     const home = this.floors.find((floor) => floor.props.has('monitor'));
@@ -372,7 +373,7 @@ export class Game {
       this.unplugFlashlight();
       return;
     }
-    if (player.battery === 0) this.hud.toast('La batterie de la lampe est à plat. Recharge-la sur une prise de courant.', 4);
+    if (player.battery === 0) this.hud.toast(t('flashlight.empty'), 4);
     else player.setFlashlight(!player.flashlightOn);
     this.#clickFlashlight(player.position);
   }
@@ -387,19 +388,19 @@ export class Game {
       const { x, z } = this.charging.socket.position;
       if (Math.hypot(player.position.x - x, player.position.z - z) > FLASHLIGHT.cord) {
         this.unplugFlashlight();
-        hud.toast('Tu t\'éloignes de la prise : la lampe se débranche.', 3);
+        hud.toast(t('flashlight.unpluggedAway'), 3);
       } else if (player.chargeFlashlight(dt)) {
         this.unplugFlashlight();
-        hud.toast('La lampe est chargée.', 3);
+        hud.toast(t('flashlight.charged'), 3);
       }
       if (player.battery > FLASHLIGHT.low) this.lowBatteryWarned = false;
       return;
     }
     if (player.drainFlashlight(dt, time)) {
-      hud.toast('La lampe s\'éteint : batterie à plat. Recharge-la sur une prise de courant.', 5);
+      hud.toast(t('flashlight.died'), 5);
     } else if (player.flashlightOn && player.battery < FLASHLIGHT.low && !this.lowBatteryWarned) {
       this.lowBatteryWarned = true;
-      hud.toast('La lampe faiblit. Recharge-la sur une prise de courant : il y en a dans chaque chambre.', 5);
+      hud.toast(t('flashlight.low'), 5);
     }
   }
 
@@ -528,13 +529,13 @@ export class Game {
     document.exitPointerLock();
     this.hud.showHud(false);
     const seconds = Math.round((performance.now() - this.stats.startedAt) / 1000);
-    let stats = `Temps : ${Math.floor(seconds / 60)} min ${seconds % 60} s   ·   Morts : ${this.stats.deaths}   ·   Objets lancés : ${this.stats.thrown}`;
+    let stats = t('won.stats', { minutes: Math.floor(seconds / 60), seconds: seconds % 60, deaths: this.stats.deaths, thrown: this.stats.thrown });
     // La partie est finie : plus rien à reprendre (le profil garde son nom).
     try {
       if (this.profile !== null) clearSave(this.profile);
     } catch (error) {
       console.error(error);
-      stats += '   ·   Ta partie n\'a pas pu être effacée : l\'écran titre la proposera encore.';
+      stats += `   ·   ${t('won.notCleared')}`;
     }
     this.hud.showWon(stats);
   }
@@ -547,7 +548,7 @@ export class Game {
    * n'y sont pas : à la reprise, ils retournent à leur poste. Renvoie un message d'erreur, ou null.
    */
   saveGame() {
-    if (this.profile === null) return 'Tu joues sans sauvegarde : rien n\'est enregistré.';
+    if (this.profile === null) return t('save.noProfile');
     const { x, z } = this.player.position;
     try {
       writeSave(this.profile, {
@@ -566,7 +567,7 @@ export class Game {
       return null;
     } catch (error) {
       console.error(error);
-      return `Sauvegarde impossible : ${error.message}`;
+      return t('save.failed', { reason: error.message });
     }
   }
 
@@ -589,11 +590,11 @@ export class Game {
     this.#saveCheckpoint();
     this.inventory.restore(data.inventory);
     const { battery, on } = data.lamp ?? {};
-    if (!(battery >= 0 && battery <= 1)) throw new Error('charge de la lampe illisible dans la sauvegarde');
+    if (!(battery >= 0 && battery <= 1)) throw new Error(t('save.badLamp'));
     this.player.battery = battery;
     this.player.setFlashlight(on === true && this.inventory.has(ITEMS.flashlight.id));
     data.doors.forEach((doors, i) => {
-      if (doors.length !== this.floors[i].doors.length) throw new Error(`sauvegarde faite sur un autre plan du ${LEVELS[i].name}`);
+      if (doors.length !== this.floors[i].doors.length) throw new Error(t('save.otherPlan', { floor: t(`floor.${LEVELS[i].label}`) }));
       doors.forEach((state, j) => this.floors[i].doors[j].restore(state));
     });
     if (data.powered) this.#power();
@@ -999,7 +1000,7 @@ export class Game {
    */
   carry(item) {
     if (!this.inventory.add(item)) {
-      this.hud.toast(`Tes poches sont pleines (${this.inventory.slots} objets à lancer). Lances-en un pour faire de la place.`, 4);
+      this.hud.toast(t('inventory.full', { slots: this.inventory.slots }), 4);
       return false;
     }
     this.audio.pickup();
@@ -1020,8 +1021,8 @@ export class Game {
     const kind = this.inventory.takeSelected();
     if (!kind) {
       this.hud.toast(this.inventory.throwables.length === 0
-        ? 'Tu n\'as rien à lancer.'
-        : `Cette case est vide. ${this.input.label('browse')} : choisir l'objet à lancer.`);
+        ? t('throw.nothing')
+        : t('throw.emptySlot', { browse: this.input.label('browse') }));
       return;
     }
     this.stats.thrown++;
@@ -1214,7 +1215,7 @@ export class Game {
     // Le son et la capture de la souris exigent un premier geste du joueur sur la page, que
     // tous les navigateurs n'accordent pas à la manette.
     if (this.state === 'title' && navigator.userActivation?.hasBeenActive === false) {
-      hud.setPadStatus('Ton navigateur attend un premier clic ou une touche du clavier avant d\'autoriser le son. Ensuite, tout se joue à la manette.');
+      hud.setPadStatus(t('pad.needGesture'));
       return;
     }
     hud.pressFocused();
@@ -1224,14 +1225,19 @@ export class Game {
   #onPadChange(pad) {
     this.hud.setPadNames(this.input.padNames);
     if (pad) {
-      const name = pad.id.replace(/\s*\(.*\)\s*$/, '') || 'manette';
-      const warning = pad.mapping === 'standard' ? '' : ' Sa disposition n\'est pas reconnue : ses boutons risquent d\'être mélangés.';
-      this.hud.setPadStatus(`Manette connectée : ${name}.${warning}`);
-      if (warning) this.hud.toast(warning.trim(), 6);
+      const name = pad.id.replace(/\s*\(.*\)\s*$/, '') || t('pad.unnamed');
+      const connected = t('pad.connected', { name });
+      if (pad.mapping === 'standard') {
+        this.hud.setPadStatus(connected);
+        return;
+      }
+      const warning = t('pad.unknownLayout');
+      this.hud.setPadStatus(`${connected} ${warning}`);
+      this.hud.toast(warning, 6);
       return;
     }
     this.hud.setPadStatus('');
-    this.hud.toast('Manette déconnectée.', 4);
+    this.hud.toast(t('pad.disconnected'), 4);
     if (!this.input.locked && ACTIVE_STATES.has(this.state)) this.#pause();
   }
 
@@ -1289,7 +1295,7 @@ export class Game {
     document.getElementById('btn-save').addEventListener('click', (event) => {
       // Le clic ne doit pas reprendre la partie (l'écran de pause entier le fait).
       event.stopPropagation();
-      document.getElementById('save-status').textContent = this.saveGame() ?? 'Partie sauvegardée.';
+      document.getElementById('save-status').textContent = this.saveGame() ?? t('save.done');
     });
     document.getElementById('btn-retry').addEventListener('click', () => this.respawn());
     document.getElementById('btn-restart').addEventListener('click', () => window.location.reload());

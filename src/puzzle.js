@@ -3,6 +3,7 @@
 // Les codes sont des liaisons vivantes : les modules qui les importent lisent toujours ceux du
 // dernier tirage. Ils valent null avant le premier : n'en rien lire au chargement d'un module.
 import { PUZZLE } from './config.js';
+import { t } from './i18n.js';
 
 const randInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 
@@ -38,7 +39,7 @@ const twoDigits = (n) => String(n).padStart(2, '0');
  */
 export function drawPuzzle(saved) {
   if (saved !== null) {
-    if (!isPuzzle(saved)) throw new Error('codes de la partie sauvegardée illisibles');
+    if (!isPuzzle(saved)) throw new Error(t('save.badCodes'));
     TECH_CODE = saved.techCode;
     ALARM_TIME = saved.alarmTime;
   } else {

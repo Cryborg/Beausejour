@@ -9,6 +9,7 @@
 // d'un bruit fractal (`grain`), jamais de pixels isolés : c'est ce qui donnait aux murs
 // et aux sols un air de jeu de cubes.
 import * as THREE from 'three';
+import { t } from './i18n.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -868,16 +869,16 @@ export const hotelSignTexture = () => cachedTexture('hotelSign', () => canvasTex
   ctx.font = 'bold 40px Georgia, serif';
   ctx.fillText('HÔTEL BEAUSÉJOUR', w / 2, 70);
   ctx.font = '22px Georgia, serif';
-  ctx.fillText('★ ★ ★   depuis 1952   ★ ★ ★', w / 2, 108);
+  ctx.fillText(t('texture.hotelSince'), w / 2, 108);
 }, { detail: 1 }));
 
-/** Bloc de secours vert « SORTIE », lumineux. */
+/** Bloc de secours vert « SORTIE » (dans la langue du jeu), lumineux. */
 export const exitSignTexture = () => cachedTexture('exit', () => canvasTexture(128, 48, (ctx, w, h) => {
   ctx.fillStyle = '#0d5a26';
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = '#e8ffe8';
   ctx.font = 'bold 22px sans-serif';
-  ctx.fillText('SORTIE', 46, 32);
+  ctx.fillText(t('texture.exit'), 46, 32);
   // Petit bonhomme qui court vers la porte.
   ctx.beginPath();
   ctx.arc(21, 13, 3, 0, Math.PI * 2);
@@ -909,7 +910,7 @@ export const liftSignTexture = () => cachedTexture('liftSign', () => canvasTextu
   ctx.fillStyle = '#d8b660';
   ctx.font = 'bold 18px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('ASCENSEUR', w / 2, 22);
+  ctx.fillText(t('texture.lift'), w / 2, 22);
   ctx.beginPath();
   ctx.moveTo(w / 2 - 22, 46); ctx.lineTo(w / 2 - 12, 34); ctx.lineTo(w / 2 - 2, 46); ctx.fill();
   ctx.beginPath();
@@ -923,12 +924,10 @@ export const outOfOrderTexture = () => cachedTexture('outOfOrder', () => canvasT
   ctx.fillStyle = '#b01010';
   ctx.font = 'bold 20px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('HORS', w / 2, 30);
-  ctx.fillText('SERVICE', w / 2, 54);
+  t('texture.outOfOrder').split('\n').forEach((line, i) => ctx.fillText(line, w / 2, 30 + i * 24));
   ctx.fillStyle = '#333';
   ctx.font = '11px sans-serif';
-  ctx.fillText('Disjoncteur : local', w / 2, 74);
-  ctx.fillText('technique, 5e étage', w / 2, 88);
+  t('texture.outOfOrderNote').split('\n').forEach((line, i) => ctx.fillText(line, w / 2, 74 + i * 14));
   ctx.fillStyle = 'rgba(220, 220, 180, 0.6)';
   ctx.fillRect(4, 0, 24, 6);
   ctx.fillRect(w - 28, 0, 24, 6);
@@ -1085,12 +1084,12 @@ export const mirrorTexture = (variant) => cachedTexture(`mirror|${variant % 4}`,
     }
     case 2:
     {
-      const words = ['ILS', 'ENTENDENT', 'TOUT'];
+      const words = t('texture.graffiti').split('\n');
       ctx.fillStyle = 'rgba(170, 20, 30, 0.9)';
       ctx.textAlign = 'center';
       // Le mot le plus long doit tenir dans la largeur du verre, une marge de chaque côté.
       ctx.font = 'bold 10px "Comic Sans MS", cursive';
-      const size = Math.min(10, Math.floor(10 * (w - 6) / ctx.measureText('ENTENDENT').width));
+      const size = Math.min(10, Math.floor(10 * (w - 6) / Math.max(...words.map((word) => ctx.measureText(word).width))));
       ctx.font = `bold ${size}px "Comic Sans MS", cursive`;
       words.forEach((word, i) => ctx.fillText(word, w / 2 + rand(-1, 1), 30 + i * (size + 4)));
       break;
@@ -1142,7 +1141,7 @@ export const breakerTexture = () => cachedTexture('breaker', () => canvasTexture
   ctx.fillStyle = '#111';
   ctx.font = 'bold 8px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('ASCENSEUR', w / 2, 114, w - 20);
+  ctx.fillText(t('texture.lift'), w / 2, 114, w - 20);
   stain(ctx, rand(10, w - 10), rand(10, h - 10), 8, GRIME, 0.2);
 }, { detail: 2 }));
 

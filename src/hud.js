@@ -1,4 +1,7 @@
 // Interface en surimpression (DOM). Le texte n'est réécrit que s'il change.
+import { formatNumber, t } from './i18n.js';
+import { itemName } from './inventory.js';
+
 const $ = (id) => document.getElementById(id);
 
 /** Icônes des objets de l'inventaire (`icon` des objets d'inventory.js), en SVG 16 × 16. */
@@ -113,7 +116,7 @@ export class Hud {
       slot.dataset.key = String((i + 1) % 10);
       return slot;
     }));
-    this.el.hotbarName.textContent = throwables[selected]?.name ?? '';
+    this.el.hotbarName.textContent = throwables[selected] ? itemName(throwables[selected]) : '';
   }
 
   /** Une case de la barre, avec l'icône de son objet (et le numéro d'une clé) s'il y en a un. */
@@ -124,14 +127,14 @@ export class Hud {
     if (!ICONS[item.icon]) throw new Error(`Icône d'inventaire inconnue : ${item.icon}`);
     slot.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[item.icon]}</svg>`;
     if (item.tag) slot.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: item.tag }));
-    slot.title = item.name;
+    slot.title = itemName(item);
     return slot;
   }
 
   /** Affiche une réplique jusqu'à `hideSubtitle` : sa durée est celle de la voix. */
   subtitle(speaker, text) {
     const { subtitle } = this.el;
-    subtitle.replaceChildren(Object.assign(document.createElement('b'), { textContent: `${speaker} : ` }), text);
+    subtitle.replaceChildren(Object.assign(document.createElement('b'), { textContent: t('hud.speaker', { name: speaker }) }), text);
     subtitle.classList.add('visible');
   }
 
@@ -292,7 +295,7 @@ export class Hud {
   setCameraLabel(label) { this.#setText('camLabel', label); }
 
   /** `magnification` : grossissement par rapport au grand angle. */
-  setCameraZoom(magnification) { this.#setText('camZoom', `ZOOM ×${magnification.toFixed(1).replace('.', ',')}`); }
+  setCameraZoom(magnification) { this.#setText('camZoom', t('camera.zoom', { zoom: formatNumber(magnification, 1) })); }
 
   /** Horloge de surveillance : l'heure de la nuit avance avec la partie. */
   setCameraClock(elapsedSeconds) {
@@ -311,7 +314,7 @@ export class Hud {
    * échange l'une contre l'autre.
    */
   setFrameRate(fps, width, height, scale) {
-    this.#setText('frameRate', `${Math.round(fps)} images/s · rendu ${width} × ${height} (${Math.round(scale * 100)} %)`);
+    this.#setText('frameRate', t('hud.frameRate', { fps: Math.round(fps), width, height, percent: Math.round(scale * 100) }));
   }
 
   showHud(visible) { this.el.hud.hidden = !visible; }

@@ -3,25 +3,35 @@
 //   servent d'eux-mêmes quand il le faut ;
 // - les objets à lancer : une case chacun, une case choisie qu'on fait défiler, et c'est son
 //   objet qu'on lance.
+// Un objet ne porte pas son nom : il se lit dans la langue du jeu (`itemName`), si bien qu'une
+// partie sauvée dans une langue se reprend dans une autre.
+import { t } from './i18n.js';
 
-/** Objets du scénario : leur nom et leur icône (dessinée par hud.js). */
+/** Objets du scénario : leur identifiant (qui donne leur nom, `item.<id>`) et leur icône (dessinée par hud.js). */
 export const ITEMS = {
-  flashlight: { id: 'flashlight', name: 'Lampe de poche', icon: 'flashlight' },
-  fuse: { id: 'fuse', name: 'Fusible de l\'ascenseur', icon: 'fuse' },
-  liftKey: { id: 'liftKey', name: 'Clé de manœuvre', icon: 'liftKey' },
-  remote: { id: 'remote', name: 'Bip du parking', icon: 'remote' },
+  flashlight: { id: 'flashlight', icon: 'flashlight' },
+  fuse: { id: 'fuse', icon: 'fuse' },
+  liftKey: { id: 'liftKey', icon: 'liftKey' },
+  remote: { id: 'remote', icon: 'remote' },
 };
 
 /** Clé d'une chambre, son numéro sur l'étiquette. */
-export const roomKey = (number) => ({ id: `key${number}`, name: `Clé de la ${number}`, icon: 'key', tag: number });
+export const roomKey = (number) => ({ id: `key${number}`, icon: 'key', tag: number });
 
 /**
  * Objet à lancer (`kind` : clé de THROWABLES), chacun dans sa case. Son identifiant est tiré au
  * hasard : il ne doit pas croiser ceux d'un inventaire rechargé d'une sauvegarde.
  */
-export const throwableItem = (kind, name) => ({
-  id: `throwable-${Math.random().toString(36).slice(2, 10)}`, name, icon: kind, throwable: kind,
+export const throwableItem = (kind) => ({
+  id: `throwable-${Math.random().toString(36).slice(2, 10)}`, icon: kind, throwable: kind,
 });
+
+/** Nom d'un objet, dans la langue du jeu. */
+export function itemName(item) {
+  if (item.throwable) return t(`throwable.${item.throwable}`);
+  if (item.icon === 'key') return t('item.roomKey', { number: item.tag });
+  return t(`item.${item.id}`);
+}
 
 export class Inventory {
   /** `slots` : cases des objets à lancer. */

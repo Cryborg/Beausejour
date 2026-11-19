@@ -21,7 +21,8 @@ vérifient ne tient pas, ou quand ils ne peuvent pas conclure.
 | Moteur de son (`src/audio.js`) censé ne rien changer à l'oreille | `node tools/comparer-son.mjs`, puis `node tools/mesurer-son.mjs` |
 | Tout ce qui touche au coût du son | `node tools/mesurer-son.mjs` |
 | Nouveau modèle 3D | `node tools/mesurer-modeles.mjs <identifiant>`, puis `verifier-niveaux.mjs` |
-| Répliques (`src/lines.json`) | `./tools/generer-voix.sh` |
+| Répliques (`src/lines.json`) | `./tools/generer-voix.sh` (voix françaises), puis `node tools/jouer-partie.mjs` dans chaque langue |
+| Texte affiché, traduction (`src/i18n/<langue>.json`, `index.html`) | `node tools/jouer-partie.mjs`, puis `--langue en` (et chaque autre langue) ; `node tools/capturer.mjs --langue en` pour les textes du décor |
 
 ## Le socle commun
 
@@ -30,7 +31,9 @@ vérifient ne tient pas, ou quand ils ne peuvent pas conclure.
   fermeture, console de la page relevée), le hasard à graine fixe, les vues et ce qu'il faut
   exécuter dans la page pour en montrer une ou pour lancer la partie (`START_GAME`), les
   options et l'avertissement de charge des outils de mesure. Tout outil qui ouvre le jeu
-  passe par lui.
+  passe par lui, et l'ouvre dans une langue imposée par l'adresse (`gamePage`, `?lang=fr` par
+  défaut) : celle de Chrome ne décide de rien. `START_GAME` presse les boutons de l'écran
+  titre par leur place, pas par leur texte : il marche dans toutes les langues.
 - `tools/partie.mjs` : ce que partagent les deux outils qui mesurent en pleine partie
   (`mesurer-partie.mjs`, `chiffrer-rendu.mjs`) : la partie lancée avec des monstres
   inoffensifs, le cran du régulateur figé, l'arrivée sur un étage, le courant et la torche,
@@ -115,12 +118,13 @@ au plus). Le son que le joueur entend (volume derrière les murs) n'est pas test
 
 ## `capturer.mjs` : voir une vue
 
-`node tools/capturer.mjs <dossier> [--graine <n>] [vue...]` : une capture `<dossier>/<nom>.png`
+`node tools/capturer.mjs <dossier> [--graine <n>] [--langue <code>] [vue...]` : une capture `<dossier>/<nom>.png`
 par vue (toutes les vues de référence sans argument), en 1280 × 720, WebGL logiciel. La partie
 n'est pas lancée : écran titre masqué, monstres posés à leur poste (couchés ou assis pour ceux
 qui se reposent), rien ne bouge.
 `--graine` fixe `Math.random` (sinon les taches, dalles et teintes changent d'une capture à
-l'autre). Les erreurs de la console sont affichées.
+l'autre). `--langue` choisit la langue des textes dessinés dans le décor (enseignes, panneaux,
+post-it, feuille « HORS SERVICE »), `fr` par défaut. Les erreurs de la console sont affichées.
 
 Limites : images fidèles, vitesse sans valeur. La vue des caméras de surveillance, le HUD en
 partie et les monstres en mouvement ne s'y voient pas.
@@ -392,7 +396,7 @@ son, et quand, n'y passe pas.
 
 ## `jouer-partie.mjs` : un robot joue le scénario
 
-`node tools/jouer-partie.mjs [--mortel] [--graine <n>] [--logiciel] [--dossier-jeu <dossier>]`
+`node tools/jouer-partie.mjs [--mortel] [--graine <n>] [--langue <code>] [--logiciel] [--dossier-jeu <dossier>]`
 
 Joue la partie du réveil à la sortie du parking : entrée par l'écran titre (nouveau joueur),
 téléphone de la 304, lampe, escalier jusqu'au rez-de-chaussée, mot de Nina, registre, clé
@@ -407,6 +411,12 @@ poche`), puis appuie sur E par le protocole de débogage, comme un clavier. Il t
 au clavier, choisit l'étage de l'ascenseur aux flèches, monte et descend l'escalier en
 marchant (touche Z maintenue), sort en passant sous le rideau. Les codes, il les lit à l'écran,
 là où un joueur les lit : le message qu'affiche l'appel de Nina, celui du radio-réveil.
+
+`--langue` (`fr` par défaut, `en`) joue la partie dans une autre langue. Le robot ne connaît
+aucun texte : il demande à la page ceux qu'il attend (`t` d'`i18n.js`, « Prendre la lampe de
+poche », « Take the flashlight ») et en tire les motifs où lire les codes. Une traduction qui
+casse une étape (un libellé qui en double un autre, un code que le message ne montre plus) le
+fait échouer. Après toute retouche d'un texte ou d'une réplique, il se lance dans chaque langue.
 
 Lecture : le fil des étapes, avec sous chacune ce que le joueur a vu et entendu (messages,
 sous-titres des voix, notes), les portes ouvertes en chemin et l'objectif quand il change. À
@@ -423,7 +433,7 @@ Trois points résolus depuis l'outil, sans toucher au jeu :
 - **Les voix** n'arrêtent rien : le scénario n'attend jamais la fin d'une réplique (seule la
   file des répliques l'attend, `voice.js`). Le son tourne, muet (`--mute-audio`), et les
   sous-titres passent comme en jeu, en retard sur le robot, qui va plus vite qu'un joueur.
-  Une voix qui manque (404 sur un MP3 cité par `assets/voix/manifest.json`) est une erreur de
+  Une voix qui manque (404 sur un MP3 cité par `assets/voix/<langue>/manifest.json`) est une erreur de
   console : le robot échoue.
 - **Les monstres** vivent, entendent et accourent, mais par défaut n'attrapent personne : la
   page met `MONSTER.catchDistance` à -1 (le réglage, pas le code). `--mortel` les laisse
@@ -452,7 +462,8 @@ Il ne sauvegarde ni ne reprend une partie.
   partagée avec le vérificateur.
 - `convertir-texture.py <nom> <image.png> <largeur> [--fondre PX]` : range une image générée
   dans `assets/textures/<nom>.webp` (Python, numpy, Pillow). Vérifier le raccord en 2 × 2.
-- `generer-voix.sh` (et `generer_voix.py`) : enregistre les répliques modifiées de
-  `src/lines.json` (GPU NVIDIA, environnement partagé avec Crunch ; voir `docs/voix.md`).
+- `generer-voix.sh` (et `generer_voix.py`) : enregistre les répliques françaises modifiées de
+  `src/lines.json` dans `assets/voix/fr/` (GPU NVIDIA, environnement partagé avec Crunch ;
+  voir `docs/voix.md`).
 - `publier-site.sh` : copie le jeu dans le dépôt du site ; la mise en ligne se fait depuis ce
   dépôt (voir `README.md`).

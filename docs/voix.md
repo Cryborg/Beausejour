@@ -6,8 +6,14 @@ pré-enregistrées. Le code est dans `tools/generer_voix.py`, les règles dans `
 ## La chaîne
 
 1. **Une seule source pour les répliques** : `src/lines.json`, lu par le jeu (sous-titres) et
-   par le générateur. Chaque réplique déclare qui parle (`who`), son ton (`tone`), le texte
-   affiché (`text`), et au besoin le texte lu (`say`) et le son exigé (`pronounce`).
+   par le générateur. Chaque réplique déclare qui parle (`who`), son ton (`tone`), par où
+   (`via`), puis, pour chaque langue du jeu (`fr`, `en`), le texte affiché (`text`), et au
+   besoin le texte lu (`say`) et le son exigé (`pronounce`). Les enregistrements d'une langue
+   vont dans `assets/voix/<langue>/`, avec leur `manifest.json` ; le jeu lit ceux de sa langue.
+   Le générateur n'enregistre que le français (`LANGUAGE` de `generer_voix.py`) : timbres
+   Piper, tons, Whisper et contrôle de prononciation sont réglés pour lui. Une langue sans
+   enregistrements (l'anglais, pour l'instant, au manifeste vide) passe par la synthèse du
+   navigateur, dans sa langue (`utterance.lang`).
 2. **Génération hors ligne, sur GPU**, de MP3 versionnés avec un `manifest.json` qui porte une
    signature par réplique. Le jeu ne dépend d'aucun service, et une réplique dont le texte a
    changé sans être réenregistrée retombe sur la synthèse du navigateur.

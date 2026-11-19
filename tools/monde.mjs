@@ -91,11 +91,11 @@ export function floorWorld(index) {
   const grids = LEVELS.map((l) => new Grid(l.map));
   const grid = grids[index];
   const rooms = findRooms(grid, level.rooms);
-  for (const room of rooms) if (!ROOM_LAYOUTS[room.layout]) throw new Error(`${level.name} : aménagement inconnu ${room.layout}`);
+  for (const room of rooms) if (!ROOM_LAYOUTS[room.layout]) throw new Error(`étage ${level.label} : aménagement inconnu ${room.layout}`);
   const beds = [];
   const seats = [];
   for (const placed of furnishings(level, rooms)) {
-    if (placed.problem) throw new Error(`${level.name} : ${placed.problem}`);
+    if (placed.problem) throw new Error(`étage ${level.label} : ${placed.problem}`);
     if (placed.solid) grid.addObstacle(placed.box);
     if (placed.bed) beds.push(placed.bed);
     if (placed.seat) seats.push(placed.seat);

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flat, material } from './materials.js';
 import * as T from './textures.js';
+import { t } from './i18n.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -176,13 +177,13 @@ export function buildSecurityDesk(screenMaterial) {
 // --- Objets à lancer ----------------------------------------------------------------------
 
 /**
- * Objets qu'on ramasse pour les lancer : leur nom dans l'inventaire, leur complément (« Prendre
- * la tasse »), leur maillage et leur bruit de casse.
+ * Objets qu'on ramasse pour les lancer : leur maillage et leur bruit de casse. Leur nom dans
+ * l'inventaire est le texte `throwable.<sorte>`, l'invite qui les prend `take.<sorte>`.
  */
 export const THROWABLES = {
-  mug: { name: 'Tasse', label: 'la tasse', sound: 'ceramic', build: buildMug },
-  bottle: { name: 'Bouteille', label: 'la bouteille', sound: 'glass', build: buildBottle },
-  vase: { name: 'Vase', label: 'le vase', sound: 'ceramic', build: buildVase },
+  mug: { sound: 'ceramic', build: buildMug },
+  bottle: { sound: 'glass', build: buildBottle },
+  vase: { sound: 'ceramic', build: buildVase },
 };
 
 export function buildMug() {
@@ -521,7 +522,7 @@ export function buildRoofGate() {
   parts.add(turned(new THREE.TorusGeometry(0.05, 0.012, 4, 8), MAT.chrome, 0.05, 1.05, 0.1));
   parts.add(block(0.06, 0.08, 0.05, MAT.brass, 0.07, 0.98, 0.1));
   const gate = mergeByMaterial(parts);
-  const sign = plaque(T.signTexture('ACCÈS TOIT'), 0.7, 0.17);
+  const sign = plaque(T.signTexture(t('sign.roofAccess')), 0.7, 0.17);
   sign.position.set(0.05, 1.5, 0);
   sign.rotation.y = Math.PI / 2;
   gate.add(sign);

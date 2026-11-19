@@ -4,6 +4,7 @@
 // quoi mettre dans une partie, title-menu.js gère les profils.
 import { LEVELS } from './levels.js';
 import { isPuzzle } from './puzzle.js';
+import { t } from './i18n.js';
 
 /** Nombre d'emplacements de joueur, numérotés de 1 à PROFILE_COUNT. */
 export const PROFILE_COUNT = 3;
@@ -23,7 +24,7 @@ const LEGACY_KEY = 'beausejour.partie';
 const VERSION = 3;
 
 /** Nom proposé pour l'emplacement `slot`, et pris si le joueur n'en donne pas. */
-export const defaultName = (slot) => `Joueur ${slot}`;
+export const defaultName = (slot) => t('title.defaultName', { number: slot });
 
 /**
  * Les emplacements, de 1 à PROFILE_COUNT : null s'il est libre, sinon `{ slot, name, save }`,
@@ -71,7 +72,7 @@ function browserStorage() {
   try {
     return window.localStorage;
   } catch (error) {
-    throw new Error(`stockage du navigateur indisponible (${error.message})`, { cause: error });
+    throw new Error(t('save.storageUnavailable', { reason: error.message }), { cause: error });
   }
 }
 
@@ -84,13 +85,13 @@ function parseSave(raw) {
   if (raw === null) return null;
   try {
     const data = JSON.parse(raw);
-    if (data.version !== VERSION) return { error: `sauvegarde d'une autre version du jeu (${data.version})` };
-    if (!Number.isInteger(data.floor) || !LEVELS[data.floor]) return { error: `étage inconnu (${data.floor})` };
-    if (!Number.isFinite(new Date(data.savedAt).getTime())) return { error: 'date de la sauvegarde illisible' };
-    if (!isPuzzle(data.puzzle)) return { error: 'codes de la partie illisibles' };
+    if (data.version !== VERSION) return { error: t('save.otherVersion', { version: data.version }) };
+    if (!Number.isInteger(data.floor) || !LEVELS[data.floor]) return { error: t('save.unknownFloor', { floor: data.floor }) };
+    if (!Number.isFinite(new Date(data.savedAt).getTime())) return { error: t('save.badDate') };
+    if (!isPuzzle(data.puzzle)) return { error: t('save.badCodes') };
     return { data };
   } catch (error) {
-    return { error: `sauvegarde abîmée (${error.message})` };
+    return { error: t('save.damaged', { reason: error.message }) };
   }
 }
 
