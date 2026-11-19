@@ -6,10 +6,23 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 
 ## Langue et ton
 
-- Tout ce que voit le joueur est en français, au tutoiement. M. Sorel, le gérant, est
-  sarcastique et tutoie le joueur ; Nina, la gouvernante, a peur.
-- Jamais de tiret cadratin dans le texte affiché (interface, répliques, notes, sous-titres) :
-  reformuler avec deux points, une virgule, un point ou des parenthèses.
+- Le jeu se traduit ; le français est la langue de référence, l'anglais la deuxième. En
+  français, on tutoie le joueur ; dans toutes les langues, M. Sorel, le gérant, est sarcastique
+  et familier, Nina, la gouvernante, a peur. Le nom « Hôtel Beauséjour » ne se traduit pas.
+- Aucun texte affiché n'est écrit dans le code ni dans la page : il passe par `t(clé)`
+  d'`src/i18n.js` (la page, par `data-i18n`), qui lit `src/i18n/<langue>.json` ; les
+  répliques, par `src/lines.json`. Une clé manquante, en trop, ou un texte qui n'insère pas les
+  mêmes `{valeurs}` que le français fait échouer le démarrage, le message à l'écran. Seuls les
+  messages d'erreur des bugs et des données du niveau (modèle absent, invariant violé) restent
+  en français, écrits dans le code : le joueur ne les provoque pas.
+- La langue se fixe au chargement de la page (préférence enregistrée, sinon celle du
+  navigateur si le jeu la parle, sinon le français ; `?lang=en` l'impose sans l'enregistrer)
+  et ne change plus : les textures dessinent leurs textes au chargement des modules. Le bouton
+  de la langue, en bas de l'écran titre, l'enregistre (préférence du navigateur, commune aux
+  profils) et recharge la page. Une partie sauvée se reprend dans une autre langue : la
+  sauvegarde ne garde aucun texte (objets pris par `rang:objet`, inventaire sans noms).
+- Jamais de tiret cadratin dans le texte affiché (interface, répliques, notes, sous-titres),
+  dans aucune langue : reformuler avec deux points, une virgule, un point ou des parenthèses.
 - Pas de nappe sonore continue (pluie, souffle, bruit blanc) : Franck la trouve désagréable,
   pas angoissante. La tension vient des sons ponctuels (pas, portes, sonneries, monstres).
   Les bruits lointains de l'hôtel (`#distantEvent` d'`audio.js`, réglés par `DISTANT_SOUNDS` :
@@ -34,12 +47,19 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
     accessoires, lumières, pièces noires, monstres, caméras). Collisions, chemins A*, son,
     éclairage et rendu en découlent tous ;
   - les réglages d'équilibrage : `src/config.js` ;
-  - les répliques : `src/lines.json` (lues par le jeu ET par le générateur de voix) ;
+  - les textes affichés : `src/i18n/<langue>.json` (une source par langue, clés à plat ;
+    `LANGUAGES` d'`src/i18n.js` les déclare). Les données ne portent que des clés : nom d'un
+    étage (`floor.<label>`), d'une pièce (`room.<name>`), panneau (`sign.<sign>`), lieu d'une
+    caméra (`camera.place.<place>`), objet (`item.<id>`, `throwable.<sorte>`) ;
+  - les répliques : `src/lines.json` (lues par le jeu ET par le générateur de voix), une entrée
+    par réplique (`who`, `tone`, `via`) avec son texte dans chaque langue (`fr`, `en` : `text`,
+    `say`, `pronounce`) ;
   - les énigmes tirées à chaque partie : `src/puzzle.js` (code du local technique, que Nina
     dicte en deux nombres, « 22, 30 » ; heure du radio-réveil de la 208, qui ouvre son coffre).
     `drawPuzzle` les tire à l'entrée dans l'hôtel, ou reprend ceux de la partie sauvegardée ;
-  - les objets portables : `ITEMS` et `roomKey` de `src/inventory.js` (nom, icône) ; leurs
-    icônes SVG dans `ICONS` de `hud.js`, qui refuse une icône inconnue ;
+  - les objets portables : `ITEMS` et `roomKey` de `src/inventory.js` (identifiant, icône ; leur
+    nom dans la langue du jeu, `itemName`) ; leurs icônes SVG dans `ICONS` de `hud.js`, qui
+    refuse une icône inconnue ;
   - les pièces se déduisent de la carte (`src/rooms.js`), partagé par le jeu et le vérificateur :
     une pièce est ce qui se trouve derrière sa porte. Une porte entre deux pièces (celle de la
     chambre d'une suite, côté salon) dit de quel côté est sa pièce (`side`) ; elle s'ouvre vers
@@ -74,7 +94,7 @@ le lire d'abord. Ce fichier-ci donne les règles et les invariants à respecter 
 - **Sauvegarde** (`save.js`, `Game.saveGame`) : automatique à l'arrivée sur un étage, ou depuis
   la pause. Elle tient en données simples : étage et position, inventaire, lampe (charge,
   allumée ou non), état des portes, courant, rideaux, et ce que `story.js` déclare (`save` / `restore` : drapeaux, objets pris,
-  par nom stable `rang:libellé`). Tout nouvel état du scénario passe par là, sinon il se perd
+  par nom stable `rang:objet`, le même dans toutes les langues). Tout nouvel état du scénario passe par là, sinon il se perd
   au rechargement. Une sauvegarde illisible est signalée à l'écran titre, jamais ignorée.
   Jusqu'à `PROFILE_COUNT` profils de joueur, chacun son nom et sa partie : l'écran titre
   (`title-menu.js`) demande qui joue, et `Game.profile` dit dans quel emplacement on sauve.
@@ -388,17 +408,22 @@ La méthode et ses mesures : `docs/voix.md` (retour d'expérience de Crunch).
 - Générées hors ligne par `./tools/generer-voix.sh` (Chatterbox Multilingual sur GPU NVIDIA).
   L'environnement (~6,5 Go) est partagé avec Crunch dans `~/.cache/crunch-chatterbox`.
   À relancer après toute modification de `src/lines.json` ; seules les répliques modifiées sont
-  refaites. Les MP3 et `assets/voix/manifest.json` sont versionnés.
+  refaites. Les MP3 et leur `manifest.json` sont versionnés, une langue par dossier
+  (`assets/voix/<langue>/`). Le générateur n'enregistre que le français (`LANGUAGE` de
+  `generer_voix.py`) : l'anglais n'a pas encore de voix (manifeste vide).
 - Personnages (`VOICES` de `tools/generer_voix.py`) : `sorel` (timbre Piper `fr_FR-tom-medium`,
   plus grave) et `nina` (`fr_FR-siwis-medium`). Tons dans `TONES`. Tout passe par un filtre
   téléphonique ; une réplique `via: 'pa'` vient des haut-parleurs, annoncée par un carillon.
-- Sans enregistrement à jour, une réplique retombe sur la synthèse vocale du navigateur.
+- Sans enregistrement à jour, une réplique retombe sur la synthèse vocale du navigateur, dans
+  la langue du jeu (`utterance.lang`).
 - Une phrase dont une partie est tirée à chaque partie se dit d'une traite, en plusieurs
   enregistrements enchaînés : `Voice.say` prend alors un tableau de répliques (un seul
   sous-titre, une pause de virgule entre elles, `BREATH`, sans grésillement). Le code de Nina :
   `codeStart<paire>` (« Le code de la porte, c'est 60, », la virgule finale laisse la voix en
   suspens) puis `code<paire>` (« 64. »). On coupe la phrase là où une pause est naturelle, et
-  on n'enregistre jamais un nombre seul précédé d'une amorce qui finit par un point.
+  on n'enregistre jamais un nombre seul précédé d'une amorce qui finit par un point. En
+  anglais, même découpage : « The door code is twenty-two, » puis « Thirty. » (« zero five »
+  pour une paire qui commence par zéro).
 - Le générateur rejette une prise où Whisper entend plus que le texte (`added_speech` : la
   fin d'une phrase redite, « … de nuit ? De nuit. », que la fidélité seule laissait passer).
 - Un mot que la synthèse prononce mal s'écrit en graphie phonétique dans `say` (le texte lu, par
@@ -424,6 +449,9 @@ clair, quand ce qu'il vérifie ne tient pas ou qu'il ne peut pas conclure. Aprè
 - le scénario, une interaction, une énigme, un objectif (`story.js`, `puzzle.js`, `game.js`) :
   `node tools/jouer-partie.mjs`, le robot qui joue la partie du réveil à la sortie (« Partie
   gagnée ») ;
+- un texte affiché, une traduction, une réplique (`src/i18n/`, `index.html`, `lines.json`) :
+  `node tools/jouer-partie.mjs` dans chaque langue (`--langue en`), et
+  `node tools/capturer.mjs --langue en` pour les textes du décor (rien ne doit déborder) ;
 - le moteur de son (`audio.js`) : `node tools/comparer-son.mjs` (copie de travail contre
   `HEAD`, la même partition rendue hors temps réel et comparée échantillon par échantillon),
   puis `node tools/mesurer-son.mjs` (ce que le graphe coûte au fil audio, ce que laissent les

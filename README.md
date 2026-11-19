@@ -144,6 +144,47 @@ dans le profil qui joue (la charge de la lampe en fait partie). À l'écran titr
 commencer une nouvelle ; les codes tirés au hasard sont gardés avec la partie. Une partie qui ne
 se relit pas (format d'une autre version, données abîmées) est signalée à l'écran titre.
 
+## Langues
+
+Le jeu parle français et anglais. Au premier lancement, il prend la langue du navigateur s'il
+la connaît, sinon le français ; le bouton « Langue » en bas de l'écran titre (au clavier comme
+à la manette) en choisit une autre, qui se garde dans le navigateur pour tous les profils, et
+recharge la page. `?lang=en` dans l'adresse impose une langue sans la garder. Une partie
+sauvée se reprend dans n'importe quelle langue.
+
+Où vit chaque texte :
+
+- `src/i18n/<langue>.json` : tout ce qui s'affiche (page, HUD, écran titre, objectifs, notes,
+  invites, messages, noms des objets, des étages et des pièces, panneaux et textes dessinés
+  dans le décor), une clé par texte ; `{nom}` marque ce qui s'insère, `[PadA]` un bouton de
+  manette, `<b>` le gras des listes de commandes. `index.html` ne porte que des `data-i18n`.
+- `src/lines.json` : les répliques parlées, un texte par langue dans chaque réplique (`fr`,
+  `en` : `text` affiché, `say` lu s'il diffère, `pronounce` pour le générateur).
+- `assets/voix/<langue>/` : les voix enregistrées et leur `manifest.json`. Le français a les
+  siennes ; l'anglais n'en a pas encore (manifeste vide) et passe par la synthèse vocale du
+  navigateur, en anglais.
+
+Ajouter une langue :
+
+1. Copier `src/i18n/fr.json` en `src/i18n/<code>.json` et tout traduire (mêmes clés, mêmes
+   `{valeurs}`, jamais de tiret cadratin), puis la déclarer dans `LANGUAGES` d'`src/i18n.js`
+   (son nom dans la langue même, son code régional).
+2. Ajouter à chaque réplique de `src/lines.json` son entrée `<code>` (`text`, et `say` quand la
+   synthèse lit mal un mot : « Hotel Bo-say-zhoor »). Le code de Nina se coupe là où la voix
+   marque une pause : `codeStart<paire>` (« The door code is twenty-two, ») puis
+   `code<paire>` (« Thirty. »).
+3. Créer `assets/voix/<code>/manifest.json` (`{}` tant qu'il n'y a pas de voix).
+4. Un texte ou une réplique qui manque fait échouer le démarrage, l'erreur à l'écran. Vérifier
+   avec `node tools/jouer-partie.mjs --langue <code>` (la partie entière) et
+   `node tools/capturer.mjs <dossier> --langue <code>` (les textes du décor, qui ne doivent
+   pas déborder).
+
+Générer les voix d'une langue, plus tard : `tools/generer_voix.py` n'enregistre que le
+français (`LANGUAGE`), avec des timbres Piper, des tons et des contrôles (Whisper,
+prononciation) réglés pour lui. Pour une autre langue, il faudra ses timbres de référence, ses
+phrases d'amorce par ton, et la langue donnée à Chatterbox et à Whisper ; il écrira alors dans
+`assets/voix/<code>/`, que le jeu lit déjà.
+
 ## Organisation
 
 - `src/levels.js` : seule source du niveau. Cartes ASCII des sept niveaux, chambres et leur
@@ -195,7 +236,9 @@ se relit pas (format d'une autre version, données abîmées) est signalée à l
   Node. `src/monster-view.js` : ce qu'on en voit et entend (corps, animation, souffle, cris).
 - `src/story.js` : interactions, énigmes, appels. `src/puzzle.js` : les codes tirés à chaque
   partie. `src/inventory.js` : objets portés. `src/save.js` : profils et sauvegardes (`localStorage`). `src/title-menu.js` : choix du
-  joueur à l'écran titre. `src/lines.json` : les répliques. `src/game.js` : boucle, états, étages.
+  joueur et de la langue à l'écran titre. `src/lines.json` : les répliques. `src/game.js` : boucle, états, étages.
+- `src/i18n.js` et `src/i18n/<langue>.json` : la langue du jeu et tous ses textes (voir
+  « Langues »).
 - `src/voice.js` : lecture des voix enregistrées et sous-titres. `tools/` : génération des voix
   (`./tools/generer-voix.sh`, Chatterbox Multilingual sur GPU NVIDIA ; voir `docs/voix.md`).
 - `vendor/` : three.js r170 (licence MIT), et dans `vendor/addons/` les modules d'exemple de la
