@@ -2,7 +2,8 @@
 
 Ce que le rendu d'Hôtel Beauséjour s'impose, pourquoi, et où ça se règle. Le projet est un
 essai, mais il doit servir de base à un vrai jeu : ces normes valent pour la suite. Les règles
-à ne pas enfreindre sont rappelées dans `CLAUDE.md` ; ce document donne la méthode.
+à ne pas enfreindre sont résumées dans `CLAUDE.md` et détaillées au § 9 ; le reste du document
+donne la méthode.
 
 Le principe : des matières riches ne suffisent pas. Une image se lit comme « des boîtes bien
 tapissées » tant que rien ne brille, que rien n'a de relief, que les meubles ne touchent pas
@@ -324,6 +325,135 @@ modeste encore, par gain décroissant : l'occlusion ambiante (4,7 ms : `occlusio
 à 0, un dernier cran de résolution plus bas. Il n'y a pas encore de réglage de qualité en
 jeu. Le régulateur repart de la pleine résolution à chaque chargement et met quelques
 secondes à trouver son cran : retenir le dernier cran tenu sur la machine les épargnerait.
+
+## 9. Les règles à ne pas enfreindre, et les pièges connus
+
+Le détail des règles de rendu que `CLAUDE.md` résume. À lire avant toute modification du rendu
+(matériaux, textures, lumières, ombres, post-traitement, résolution, effets d'ambiance,
+caméras de surveillance). Le bilan du chantier et ce qu'un prochain jeu doit poser dès le
+premier jour : `docs/partir-de-cette-base.md`.
+
+### Les normes
+
+- **Matériaux** : tout matériau éclairé est physique (`MeshStandardMaterial`) et naît dans
+  `materials.js` (`material`, `flat`), avec une finition de `FINISH` (`matte`, `satin`,
+  `varnished`, `polished`, `steel`, `chrome`, `brass`). Aucun autre module n'en crée, jamais de
+  `MeshLambertMaterial`, pas de rugosité écrite à la main dans un module de décor. Ce qui
+  émet sa lumière (ampoules, voyants, écrans) reste un `MeshBasicMaterial`.
+- **Textures** : chacune déclare sa matière par `surface` (`{ finish, relief, clamp }`, dans
+  `canvasTexture` ou `imageTexture`) ; `material({ map })` la lit. Le relief est une carte de
+  normales tirée du dessin (la clarté tient lieu de hauteur).
+- **Post-traitement** (`postprocess.js`, chaîne tenue à la main, sans `EffectComposer`) : la
+  scène ne se dessine jamais droit sur l'écran. Elle est rendue une seule fois, en haute
+  dynamique, dans `post.sceneTarget`, puis l'occlusion ambiante (qui lit sa profondeur, à
+  demi-résolution, sans redessiner la scène), le bloom et une compression neutre des hautes
+  lumières (`NeutralToneMapping`, qui laisse intactes les teintes réglées par `matchColor`).
+  Seul ce qui dépasse le blanc rayonne : on rend une source plus lumineuse, on ne baisse pas
+  le seuil du bloom. Un objet transparent qui ne doit pas compter dans l'occlusion n'écrit pas
+  la profondeur (`depthWrite: false`). Rien d'autre que la scène ne se dessine dans
+  `sceneTarget`, multi-échantillonnée (chaque rendu de plus y refait la résolution de tous
+  ses échantillons) : les effets travaillent dans `post.workTarget`, sans anticrénelage.
+  Réglages dans `RENDER` de `config.js`.
+- **Ombres** : la torche quand elle éclaire (`Player.requestFlashlightShadow`, demandée avant
+  chaque rendu par `Game.#showOnly` ; éteinte, son ombre n'est pas refaite), et les
+  `RENDER.lampShadows.count` lampes les plus proches de l'œil.
+  Le moteur ne les calcule qu'une fois par rendu (`shadowMap.autoUpdate` coupé : tout nouveau
+  rendu de la scène qui en a besoin pose `shadowMap.needsUpdate`), et une ombre de lampe n'est
+  refaite que si sa lumière change de lampe ou si quelque chose bouge à sa portée
+  (`illuminate`, objets mobiles dressés par `Game.#motionOf` ; un monstre n'y compte que s'il
+  s'est déplacé, son ombre reste figée quand il remue sur place). Tout nouvel objet qui bouge
+  seul s'y déclare ; une animation du scénario passe par `game.tween` (pendant une animation,
+  toutes les ombres sont refaites).
+- **Cadence et résolution** (`resolution.js`) : le jeu tient `RENDER.resolution.target` images
+  par seconde (60), quitte à rendre moins de pixels. Le rendu compte au plus
+  `RENDER.resolution.pixels` pixels, sans dépasser `MAX_PIXEL_RATIO` ni la densité de l'écran,
+  et un régulateur choisit un cran de `steps`. Il juge par fenêtres d'une seconde de jeu : trop
+  lent deux fenêtres de suite, il descend d'un cran, et remonte aussitôt si la descente n'a
+  pas rapporté d'images (écran à 50 Hz, navigateur bridé, processeur : la résolution n'y est
+  pour rien, et la cadence atteinte devient le plafond qu'il vise) ; il ne remonte d'un cran
+  que si la carte graphique y tiendrait avec de la marge (`gpu-timer.js` mesure son temps par
+  image quand le navigateur le permet), et un mouvement qui a échoué n'est retenté qu'après un
+  délai qui double (un cran qui, retenté, tient la cadence efface son ardoise). Logique pure,
+  prouvée par `tests/regulateur.test.mjs`. Une seule fonction redimensionne (`Game.#resize`).
+  Une taille en pixels du rendu se rapporte à la hauteur du canvas.
+- **Rien ne se prépare en pleine partie** : `Game.#warmUp` rend chaque étage en entier une
+  fois au chargement, pièces fermées, objets cachés et ombres compris. Chaque programme est
+  compilé, chaque texture et chaque géométrie est sur la carte, chaque matrice est calculée
+  avant la partie : sinon ces coûts tombent au premier regard (des images de 40 à 100 ms).
+  Un objet que le scénario montre plus tard se construit donc au chargement, caché dans son
+  étage ; ce qui naît en cours de partie (objet lancé, débris) reprend des matériaux partagés.
+- Un shader écrit à la main (la poussière) écrit dans une image linéaire, pas dans l'écran.
+- **Architecture** : ce qui a une épaisseur est un volume, pas un dessin sur le mur. `trim.js`
+  pose plinthe, lambris, cimaise et corniche (chemin de câbles au parking) le long de chaque
+  face de mur, d'après la carte seule. Un objet fixé au mur tient entre la cimaise (0,985 m)
+  et la corniche (2,84 m).
+
+### Les pièges connus
+
+- Lampes et lumières sont deux choses. Une lampe d'étage (`Lamp` de `lighting.js` : plafonnier,
+  cabine d'ascenseur) n'a pas de lumière à elle : `illuminate(étage, œil, mouvement)` fait
+  jouer les lampes de l'étage affiché par les lumières de la scène, à chaque image. Les plus
+  proches de l'œil projettent des ombres ; les autres traverseraient les murs : `lighting.js`
+  découpe donc chaque étage en zones (pièces séparées par des murs ou des portes) et n'éclaire
+  un point que par les lampes de sa zone, ombre ou pas. La lumière d'ambiance (et ses reflets,
+  `buildReflections`) ne porte pas dans les `darkRooms`. Tout objet ajouté en cours de partie
+  passe par `applyZones` (objets lancés, débris, clé du coffre). Seule la lampe torche (un
+  projecteur) échappe au masque.
+- Allumer ou éteindre une lampe se fait par son intensité (`Lamp.intensity`), jamais en
+  ajoutant ou retirant une lumière de la scène : leur nombre est fixe.
+- Un groupe caché ne tient pas les matrices de ses objets (`SleepingGroup` de `world.js` :
+  le groupe de chaque étage et de chaque pièce), sinon three.js recompose à chaque rendu
+  celles des objets des sept étages. La position d'un objet dans le monde se lit donc par
+  `getWorldPosition`, qui remonte les parents, jamais dans `matrixWorld` s'il peut être caché.
+- Les murs, seuls maillages instanciés, ont leurs propres matériaux d'ombre (`WALL_SHADOW` de
+  `world.js`). Avec celui que three.js partage entre tous les objets, chaque passe d'ombre
+  changeait de programme en passant des murs au reste, et en recompilait en pleine partie. Un
+  autre maillage instancié qui projette une ombre doit avoir les siens.
+- Le correctif de la boucle des lumières ponctuelles (`LIGHTS_BEGIN` de `lighting.js`) saute
+  une lumière d'une autre zone ou hors de portée (ni ombre ni modèle physique). Si three.js
+  change ce code, `patch` fait échouer le démarrage : on adapte le correctif, on ne le retire
+  pas.
+- Le mobilier d'une chambre déclarée (gabarit de `ROOM_LAYOUTS`) vit dans le groupe de sa
+  pièce (`room.group`, transformation identité : on y pose en coordonnées du monde), dessiné
+  seulement si l'œil est dans la pièce ou sur un de ses seuils, ou si une porte qui touche ses
+  cases est entrouverte (`cullRooms` de `world.js`, pour l'œil de chaque vue). Ce qui doit se
+  voir porte fermée va dans `level.props`, qui restent dans le groupe de l'étage. Le rayon de
+  visée ne tient pas compte de la visibilité : un objet caché reste derrière sa porte.
+- Pas de look low poly ni rétro pixelisé (c'était celui de Crunch) : rendu à la densité de
+  l'écran dans la limite du budget de pixels, anticrénelé, et des textures aussi riches que
+  possible. Le régulateur ne baisse la résolution que si la machine ne suit pas.
+- Effets d'ambiance, tous visuels, réglés dans `ATMOSPHERE` de `config.js` : poussière en
+  suspension (`atmosphere.js`, des points qui suivent l'œil et ne brillent que dans le faisceau
+  de la torche ou près d'un plafonnier allumé de la même zone), halo des ampoules allumées
+  (`lights.js`, opacité liée à `setLit`), lampe qui grésille au passage d'un monstre
+  (`disturb`, même sous courant ; le monstre ne voit toujours rien), souffle de la caméra à
+  l'arrêt qui s'accélère avec la peur (`player.js`). La poussière est masquée pendant le rendu
+  des caméras de surveillance. Pas de grain ni de bruit d'image en jeu (Franck n'en veut pas) :
+  le grain et le balayage sont réservés à la vue des caméras.
+- La caméra de surveillance peut filmer un autre étage : on affiche cet étage (et ses zones)
+  le temps du rendu, en « vision nocturne » (`setNightVision` : elle voit aussi dans les pièces
+  noires), puis on rend l'étage du joueur.
+- Les textures se dessinent sur canvas (`textures.js`) à partir d'images générées par l'API
+  image d'OpenAI (outil `~/projets/ImageGen`, `--quality high`) qui donnent la matière : laine,
+  marbre, bois, plâtre, béton, damas, portes, tableaux, vue de la ville. Chaque image est un
+  WebP de `assets/textures/` (rangé par `tools/convertir-texture.py`), son prompt dans
+  `assets/textures/prompts/<nom>.md`, son nom dans `IMAGE_NAMES`. Elles se chargent
+  (`loadImages`) avant l'import de `game.js`, dont les modules dessinent leurs matériaux dès
+  leur chargement ; une image qui ne charge pas fait échouer le démarrage.
+  Le canvas garde ce qui doit varier ou se raccorder : joints, lames, damier, cimaise, taches,
+  usure, et tout le texte (contenu tiré à chaque partie compris). `matchColor` ramène chaque
+  matière à la couleur réglée de sa surface : les images sortent plus claires que l'éclairage
+  du jeu ne le veut. Une image qui se répète (sol, mur, plafond) doit se raccorder sur ses bords
+  (« seamless tileable » dans le prompt, vérifié en 2 × 2) et ne rien porter de reconnaissable.
+  Sol et plafond : une texture de 2 m par case, `SURFACE_VARIANTS` variantes par revêtement
+  (mêmes matières, taches différentes), partagées par tous les étages, la case en tire une au
+  hasard ; des marbrures douces passent d'une case à l'autre par la teinte des coins
+  (`cornerTints`). La moquette des couloirs a sa frise le long des murs (`carpetBorders`).
+  Textures filtrées en douceur (mipmaps, anisotropie), à `detail` pixels de canvas par unité,
+  jamais de `NearestFilter`. Les textures de texte gardent `detail: 1` (le post-it du coffre,
+  la feuille « HORS SERVICE ») ; le cadran du radio-réveil a son propre canvas.
+- Les pièges des tapis, des faces à fleur, des portes et de l'ascenseur sont dans
+  `docs/regles/cartes-et-meubles.md`.
 
 ## Pistes
 

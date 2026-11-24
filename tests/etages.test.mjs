@@ -2,7 +2,7 @@
 // (pas, chutes d'objets, sonneries, alarmes), des portes qu'on ouvre et ferme comme le ferait
 // un joueur. Rien ne doit casser, et à chaque pas : aucun monstre hors d'une case praticable
 // (ni dans un mur, ni dans le rideau baissé, ni dans la cabine fermée de l'ascenseur), aucun
-// ne franchit la limite de l'escalier (« L'escalier » dans CLAUDE.md), aucun n'entre dans la
+// ne franchit la limite de l'escalier (« L'escalier » dans docs/regles/cartes-et-meubles.md), aucun n'entre dans la
 // 508 (invariant 3 : seul le téléphone la joint), et le corps d'aucun ne mord sur un mur, le
 // battant d'une porte fermée ou un meuble (invariants 1 et 2 : il ne traverse pas une porte
 // fermée, même refermée sur lui, et reste hors du décor).

@@ -1,8 +1,8 @@
 # Son : les normes
 
 Ce que le moteur de son d'Hôtel Beauséjour (`src/audio.js`, Web Audio, tout procédural)
-s'impose, pourquoi, et comment le mesurer. Les règles à ne pas enfreindre sont rappelées dans
-`CLAUDE.md` ; ce document donne les mesures et la méthode. Les voix enregistrées ont leur
+s'impose, pourquoi, et comment le mesurer. Les règles à ne pas enfreindre sont résumées dans
+`CLAUDE.md` et détaillées au § 2 ; ce document donne aussi les mesures et la méthode. Les voix enregistrées ont leur
 document : `docs/voix.md`.
 
 Le principe : le son se calcule sur un fil à part, par blocs de quelques millisecondes, sans
@@ -40,6 +40,14 @@ calme) : le fil audio passe de 37 à 46 % de son budget (pointes à 89 %) à 9 �
 
 ## 2. Les normes
 
+- **Pas de nappe sonore continue** (pluie, souffle, bruit blanc) : Franck la trouve
+  désagréable, pas angoissante. La tension vient des sons ponctuels (pas, portes, sonneries,
+  monstres).
+- **Les bruits lointains de l'hôtel** (`#distantEvent` d'`audio.js`, réglés par
+  `DISTANT_SOUNDS` : plancher, gonds, pas à l'étage du dessus, tuyauterie, porte qui claque...)
+  ne viennent que d'une direction, sans murs comptés ni affaiblissement par la distance, sinon
+  on ne les entend plus. Ce ne sont pas des bruits du jeu : les monstres ne les entendent pas,
+  et ils attendent qu'aucune réplique ne passe.
 - **Un son ponctuel se débranche quand il s'est tu.** `launch(source, nodes, destination,
   start, stop)` est le seul point de départ d'une source : elle tient la chaîne de sa
   destination tant qu'elle joue, et à sa fin (`ended`) ses nœuds se débranchent. Une chaîne
@@ -51,12 +59,15 @@ calme) : le fil audio passe de 37 à 46 % de son budget (pointes à 89 %) à 9 �
 - **Un son continu n'existe que s'il s'entend.** Le souffle d'un monstre est créé quand le
   joueur arrive sur son étage et arrêté quand il le quitte (`MonsterView.#breathe`), par un
   fondu de 50 ms (le gain et sa modulation), puis l'arrêt des sources et le débranchement.
+  Un souffle par monstre qu'on entend, pas plus : un son continu coûte autant muet qu'audible.
+  Tout nouveau son continu suit la même règle.
 - **Une saturation rend zéro pour zéro.** `distortionCurve` est impaire, sur un nombre impair
   de points : celui du milieu vaut exactement 0. Toute nouvelle courbe suit la règle.
 - **On n'écrit dans un AudioParam que ce qui change** : position et réglages d'un souffle,
   position et regard de l'auditeur, niveau du néon. Relancer un `setTargetAtTime` vers la même
   cible redonne la même courbe : ne pas le refaire ne change rien à l'oreille.
-- **Tampon de sortie** : `AUDIO.latency` de `config.js` (50 ms). Au-delà de 60 ms, un pas
+- **Tampon de sortie** : `AUDIO.latency` de `config.js` (50 ms), plus long que celui par
+  défaut, parce que le fil audio de Chrome n'a pas de priorité temps réel sous Linux. Au-delà de 60 ms, un pas
   s'entendrait en retard sur l'image.
 - **La spatialisation reste en HRTF** : son coût est faible devant le reste (16,7 % d'un cœur
   contre 15,2 % en panoramique simple, pour le graphe d'avant correction).

@@ -224,7 +224,7 @@ l'anglais, paramétré par la langue), puis l'ajouter à `generer-voix.sh`.
   de son, `mesurer-son.mjs` mesure ce que son graphe coûte au fil audio ;
   `jouer-partie.mjs` est un robot qui joue la partie du réveil à la sortie. `monde.mjs` fait
   vivre les monstres d'un étage dans Node, sans rendu, pour les tests de `tests/`
-  (`node --test`), qui prouvent les règles de `CLAUDE.md`. Quand les lancer et comment les
+  (`node --test`), qui prouvent les invariants de `CLAUDE.md` (détail dans `docs/regles/`). Quand les lancer et comment les
   lire : `docs/outils.md`.
 - `src/models.js` : chargement des modèles 3D de `assets/modeles/` (kits réalistes de
   3dassets.dev en CC0, pour l'essentiel ; voir `assets/modeles/LICENCE.txt`), reteints aux

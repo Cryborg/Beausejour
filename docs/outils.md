@@ -103,8 +103,8 @@ refend de l'escalier, lits, sièges, monstres), `MonsterWorld` une arène dessin
 
 Lecture : une ligne `ok` ou `not ok` par test, puis le bilan (`# pass`, `# fail`, `# todo`).
 Sortie 0 si rien n'échoue. Un test qui échoue dit quelle règle ne tient plus, et où : on corrige
-le code, ou l'on change la règle dans `CLAUDE.md` en même temps que son test, jamais le test
-seul. Un écart constaté entre le jeu et sa règle écrite, laissé à trancher, se garde en test
+le code, ou l'on change la règle dans `CLAUDE.md` et `docs/regles/invariants.md` en même temps
+que son test, jamais le test seul. Un écart constaté entre le jeu et sa règle écrite, laissé à trancher, se garde en test
 marqué `{ todo: 'écart connu : …' }` : il s'affiche `not ok … # TODO` sans faire échouer
 (aucun aujourd'hui). La longue simulation dit à quelle seconde, quel monstre et quelle faute.
 `SEED=<n> node --test tests/etages.test.mjs` la rejoue sur une autre graine (dix graines
@@ -467,3 +467,22 @@ Il ne sauvegarde ni ne reprend une partie.
   voir `docs/voix.md`).
 - `publier-site.sh` : copie le jeu dans le dépôt du site ; la mise en ligne se fait depuis ce
   dépôt (voir `README.md`).
+
+## Déboguer dans le navigateur
+
+- `./jouer.sh`, puis jouer. `?debug` expose le jeu dans la console (`window.hotel`) :
+  `hotel.player.teleport(x, z, yaw)`, `hotel.floor.monsters`, `hotel.emitNoise({ x, z }, rayon)`,
+  `hotel.floors[i]` (rang 0 : parking).
+- En pilotant un navigateur : un onglet en arrière-plan ne reçoit plus `requestAnimationFrame`,
+  la capture de la souris n'y tient pas. Le navigateur intégré de l'app Claude n'a pas WebGL :
+  passer par Chrome, ou, si l'extension ne répond pas, par `node tools/capturer.mjs` (Chrome
+  sans interface, WebGL logiciel : captures de vues choisies, courant rétabli, jeu immobile).
+  Après une modification, redemander les modules par
+  `fetch('/src/<module>.js', { cache: 'reload' })`, puis recharger la page.
+- `window.top` est réservé par le navigateur : ne pas nommer ainsi une aide de débogage.
+- Pour afficher un autre étage depuis la console : changer `hotel.floor` et la visibilité des
+  groupes (`f.group.visible`). Le jeu éclaire `hotel.floor` de lui-même à chaque image.
+- Un monstre ne prend son poste qu'à sa première mise à jour, qui demande le son : hors
+  partie, il reste invisible à l'origine. `capturer.mjs` pose son corps lui-même (couché ou
+  assis pour un monstre au repos).
+- Vérifier la syntaxe sans navigateur : `node --input-type=module --check < src/fichier.js`.

@@ -2,8 +2,54 @@
 
 Retour d'expérience de Crunch (repris pour Beauséjour), à réutiliser pour tout jeu three.js qui embarque des répliques
 pré-enregistrées. Le code est dans `tools/` (`voix_commun.py`, puis un moteur par langue :
-`generer_voix.py` pour le français, `generer_voix_qwen.py` pour l'anglais), les règles dans
-`CLAUDE.md`.
+`generer_voix.py` pour le français, `generer_voix_qwen.py` pour l'anglais), les règles
+ci-dessous (`CLAUDE.md` les résume).
+
+## Les règles du projet
+
+À lire avant de toucher aux répliques (`src/lines.json`), à leur génération ou à leur lecture
+(`voice.js`).
+
+- Générées hors ligne sur GPU NVIDIA par `./tools/generer-voix.sh` (toutes les langues, ou
+  celles données : `fr`, `en`), un moteur par langue, chacun dans son environnement hors du
+  dépôt (leurs versions de transformers s'excluent) :
+  - français : Chatterbox Multilingual (`tools/generer_voix.py`), environnement (~6,5 Go)
+    partagé avec Crunch dans `~/.cache/crunch-chatterbox` ;
+  - anglais : Qwen3-TTS 1.7B (`tools/generer_voix_qwen.py`), environnement dans
+    `~/.cache/qwen3-tts` (~6,3 Go, plus 4,3 Go par modèle).
+  Ce qu'ils partagent (répliques d'une langue, découpage, contrôles, encodage, manifeste) est
+  dans `tools/voix_commun.py`, qui ne dépend d'aucun moteur : une modification qui y touche ne
+  doit changer aucune signature française (sinon tout le français est refait).
+  À relancer après toute modification de `src/lines.json` ; seules les répliques modifiées sont
+  refaites. Les MP3 et leur `manifest.json` sont versionnés, une langue par dossier
+  (`assets/voix/<langue>/`).
+- Personnages, en français (`VOICES` de `tools/generer_voix.py`) : `sorel` (timbre Piper
+  `fr_FR-tom-medium`, plus grave) et `nina` (`fr_FR-siwis-medium`). Tons dans `TONES`.
+- En anglais (`CHARACTERS`, `TONES` de `tools/generer_voix_qwen.py`) : VoiceDesign invente une
+  voix par personnage et par ton d'après sa description, Base la clone pour chaque réplique.
+  Jamais VoiceDesign seul : il change de voix à chaque appel. La référence d'un ton est choisie
+  parmi plusieurs graines : la plus proche du registre du personnage pour son ton d'ancrage
+  (premier de `TONES_OF`), la plus proche de la voix de l'ancrage pour les autres. Une question
+  anglaise qui commence par un mot interrogatif (« Who's there? ») descend : elle n'a pas à
+  monter.
+- Tout passe par un filtre téléphonique, quelle que soit la langue ; une réplique `via: 'pa'`
+  vient des haut-parleurs, annoncée par un carillon.
+- Sans enregistrement à jour, une réplique retombe sur la synthèse vocale du navigateur, dans
+  la langue du jeu (`utterance.lang`).
+- Une phrase dont une partie est tirée à chaque partie se dit d'une traite, en plusieurs
+  enregistrements enchaînés : `Voice.say` prend alors un tableau de répliques (un seul
+  sous-titre, une pause de virgule entre elles, `BREATH`, sans grésillement). Le code de Nina :
+  `codeStart<paire>` (« Le code de la porte, c'est 60, », la virgule finale laisse la voix en
+  suspens) puis `code<paire>` (« 64. »). On coupe la phrase là où une pause est naturelle, et
+  on n'enregistre jamais un nombre seul précédé d'une amorce qui finit par un point. En
+  anglais, même découpage : « The door code is twenty-two, » puis « Thirty. » (« zero five »
+  pour une paire qui commence par zéro).
+- Le générateur rejette une prise où Whisper entend plus que le texte (`added_speech` : la
+  fin d'une phrase redite, « … de nuit ? De nuit. », que la fidélité seule laissait passer).
+- Un mot que la synthèse prononce mal s'écrit en graphie phonétique dans `say` (le texte lu,
+  par le générateur comme par la synthèse du navigateur), le sous-titre restant `text`, et un
+  `pronounce` impose le son : « Beauséjour » se lit « Beausséjour » (`b o s [eɛ] ʒ`), jamais
+  « Beauzéjour ».
 
 ## La chaîne
 

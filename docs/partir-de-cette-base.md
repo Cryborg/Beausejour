@@ -3,7 +3,7 @@
 Hôtel Beauséjour est un essai, fait pour servir de base à un vrai jeu. Ce document dit ce que
 le chantier graphique de novembre 2026 a fait, ce qu'il a coûté de ne pas prévoir, et ce
 qu'un jeu qui part d'ici doit poser dès le premier jour. Les normes elles-mêmes sont dans
-`docs/graphismes.md`, les règles dans `CLAUDE.md`.
+`docs/graphismes.md`, les règles résumées dans `CLAUDE.md` et détaillées dans `docs/regles/`.
 
 ## Ce qui a été fait
 
@@ -195,7 +195,7 @@ premier.
 - **Comparer les images pixel à pixel** avec la version précédente, hasard à graine fixe,
   pour prouver qu'une optimisation ne change pas le rendu (`node tools/comparer-rendu.mjs`).
 - **Consigner au fil de l'eau** : chaque norme adoptée va dans `docs/graphismes.md` et
-  `CLAUDE.md` le jour même.
+  sa forme courte dans `CLAUDE.md` le jour même.
 
 ## Ce qui reste fragile
 
