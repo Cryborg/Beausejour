@@ -33,7 +33,7 @@ en forme courte ; le détail est dans les fichiers cités, à lire avant de touc
   garde aucun texte.
 - Pas de nappe sonore continue (pluie, souffle, bruit blanc) : la tension vient des sons
   ponctuels. Les bruits lointains de l'hôtel ne sont pas des bruits du jeu (`docs/son.md`).
-- Identifiants du code en anglais, commentaires et documentation en français.
+- Identifiants et commentaires du code en anglais, documentation en français. Le code écrit avant le 2026-11-25 a ses commentaires en français : on les passe en anglais en touchant leur code, pas en masse.
 - Commits à l'indicatif (« Ajoute la suite du 5e… »).
 
 ## Architecture : ce qui ne doit pas bouger sans raison
