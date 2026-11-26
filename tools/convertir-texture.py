@@ -1,4 +1,4 @@
-"""Range une image tirée par ImageGen dans assets/textures/<nom>.webp, réduite à `largeur` pixels.
+"""Range une image tirée par la Fabrique dans assets/textures/<nom>.webp, réduite à `largeur` pixels.
 
 usage : python3 tools/convertir-texture.py <nom> <image.png> <largeur> [--fondre PX]
 

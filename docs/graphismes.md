@@ -434,7 +434,7 @@ premier jour : `docs/partir-de-cette-base.md`.
   le temps du rendu, en « vision nocturne » (`setNightVision` : elle voit aussi dans les pièces
   noires), puis on rend l'étage du joueur.
 - Les textures se dessinent sur canvas (`textures.js`) à partir d'images générées par l'API
-  image d'OpenAI (outil `~/projets/ImageGen`, `--quality high`) qui donnent la matière : laine,
+  image d'OpenAI (outil `~/projets/Fabrique`, `--quality high`) qui donnent la matière : laine,
   marbre, bois, plâtre, béton, damas, portes, tableaux, vue de la ville. Chaque image est un
   WebP de `assets/textures/` (rangé par `tools/convertir-texture.py`), son prompt dans
   `assets/textures/prompts/<nom>.md`, son nom dans `IMAGE_NAMES`. Elles se chargent

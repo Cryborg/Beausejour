@@ -125,7 +125,7 @@ pièges : § 9 de `docs/graphismes.md`.
 - Une seule fonction redimensionne (`Game.#resize`) ; le régulateur de `resolution.js` est
   prouvé par `tests/regulateur.test.mjs`.
 - Pas de look low poly ni pixelisé, jamais de `NearestFilter`, pas de grain en jeu (réservé
-  aux caméras). Les images de textures passent par `~/projets/ImageGen` (`--quality high`).
+  aux caméras). Les images de textures passent par `~/projets/Fabrique` (`--quality high`).
 
 ## Modèles 3D : l'essentiel
 
